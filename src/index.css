@@ -1,0 +1,221 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif-en: "Source Serif 4", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif-ml: "Noto Serif Malayalam", "Noto Sans Malayalam", sans-serif;
+  --font-sans-ml: "Noto Sans Malayalam", system-ui, sans-serif;
+  --font-archive-sans: "Inter Tight", "Outfit", system-ui, sans-serif;
+  --font-archive-serif: "Newsreader", "Source Serif 4", Georgia, serif;
+
+  /* Warm Travertine & Espresso Architectural Tokens */
+  --canvas-light: #f3efe8;
+  --canvas-stone: #eae3d7;
+  --surface-ivory: #faf7f2;
+  --ink-espresso: #1b1815;
+  --ink-muted: #6b6257;
+  --accent-bronze: #9a743b;
+  --accent-gold: #c7a46b;
+  --band-dark: #1c1916;
+  --band-dark-elevated: #26221d;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #f3efe8;
+  color: #1b1815;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background-color: #12100e;
+  color: #f4efe6;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-serif-en {
+  font-family: var(--font-serif-en);
+  line-height: 1.78;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-archive-sans {
+  font-family: var(--font-archive-sans);
+}
+
+.font-archive-serif {
+  font-family: var(--font-archive-serif);
+}
+
+/* Curved 66-Book Big Bible Archival Stage — Warm Travertine & Obsidian Espresso */
+.bible-archive-stage {
+  --paper: #efeae1;
+  --sheet: #f7f4ee;
+  --ink: #1b1815;
+  --muted: #6b6257;
+  --accent: #9a743b;
+  --vermilion: #a6462b;
+  --gold: #b58d4c;
+  --line: rgba(27, 24, 21, 0.12);
+  --H: clamp(230px, 34vh, 330px);
+  --cy: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(239, 234, 225, 0.85) 0%,
+    rgba(243, 239, 232, 0.7) 100%
+  );
+  backdrop-filter: blur(18px) saturate(130%);
+  color: var(--ink);
+}
+
+.dark .bible-archive-stage {
+  --paper: #161310;
+  --sheet: #1d1a16;
+  --ink: #f4efe6;
+  --muted: #a99f92;
+  --accent: #d4b47b;
+  --vermilion: #de7a5f;
+  --gold: #d4b47b;
+  --line: rgba(244, 239, 230, 0.12);
+  background: linear-gradient(
+    180deg,
+    rgba(24, 21, 18, 0.88) 0%,
+    rgba(18, 16, 14, 0.76) 100%
+  );
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+.book-accent-text {
+  color: var(--book-accent, var(--accent));
+}
+
+.dark .book-accent-text {
+  color: color-mix(in srgb, var(--book-accent, var(--accent)) 56%, #f7f1e6 44%);
+}
+
+@media (max-width: 767px) {
+  .bible-archive-stage {
+    --H: clamp(190px, 28vh, 250px);
+    --cy: 48%;
+  }
+}
+
+.archive-halftone {
+  color: rgba(27, 24, 21, 0.18);
+  background-image: radial-gradient(circle, rgba(27, 24, 21, 0.22) 1.05px, transparent 1.15px);
+  background-size: 3.2px 3.2px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .archive-halftone {
+  background-image: radial-gradient(circle, rgba(244, 239, 230, 0.16) 1.05px, transparent 1.15px);
+}
+
+.bible-spine-card {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.scripture-ml,
+[lang="ml"] {
+  font-family: var(--font-sans-ml);
+  line-height: 1.88;
+  word-spacing: 0.03em;
+}
+
+.scripture-serif-ml {
+  font-family: var(--font-serif-ml);
+  line-height: 1.92;
+  word-spacing: 0.04em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural Travertine & Smoked Obsidian Surfaces */
+.surface-panel {
+  background-color: rgba(250, 247, 242, 0.84);
+  border: 1px solid rgba(27, 24, 21, 0.09);
+  box-shadow:
+    0 14px 36px -16px rgba(27, 24, 21, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px) saturate(135%);
+}
+
+.dark .surface-panel {
+  background-color: rgba(28, 25, 22, 0.78);
+  border: 1px solid rgba(244, 239, 230, 0.11);
+  box-shadow:
+    0 16px 40px -14px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px) saturate(135%);
+}
+
+.glass-card {
+  background-color: rgba(250, 247, 242, 0.78);
+  border: 1px solid rgba(27, 24, 21, 0.09);
+  box-shadow:
+    0 16px 38px -16px rgba(27, 24, 21, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+
+.dark .glass-card {
+  background-color: rgba(28, 25, 22, 0.74);
+  border: 1px solid rgba(244, 239, 230, 0.11);
+  box-shadow:
+    0 18px 42px -14px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* Organic architectural card silhouette inspired by sculptural travertine arches */
+.organic-arch-frame {
+  border-radius: 26px 26px 26px 64px;
+}
+
+.organic-wave-thumb {
+  border-radius: 18px 56px 22px 22px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  header, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

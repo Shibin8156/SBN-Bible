@@ -1,0 +1,1625 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import type { ExploreSection, Locale } from "../types/bible";
+import { UI_COPY } from "../data/i18n";
+import { CANON_66 } from "../data/canon";
+import { CURATED_CHAPTERS } from "../data/scripture-corpus";
+import { ORIGINAL_WORDS_DATA } from "../data/original-words";
+import { CROSS_REFERENCES_DATA } from "../data/cross-references";
+import {
+  BOOK_ENCYCLOPEDIA,
+  CHARACTERS_DATA,
+  PLACES_DATA,
+  QUIZZES_DATA,
+  TIMELINE_EVENTS,
+  TOPICS_CUSTOMS_DATA,
+  VISUAL_GALLERY,
+} from "../data/encyclopedia";
+import { BookOpen, Clock, Compass, MapPin, Quote, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
+import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
+
+interface Props {
+  locale: Locale;
+  activeSection: ExploreSection;
+  onChangeSection: (s: ExploreSection) => void;
+  initialVerseKey?: string;
+  selectedCharId?: string;
+  onSelectCharId?: (id: string) => void;
+  selectedPlaceId?: string;
+  onSelectPlaceId?: (id: string) => void;
+  initialSearchQuery?: string;
+  onOpenBibleRef: (bookSlug: string, chapter: number, verse?: number) => void;
+  onOpenStudyMentor: (refOrTopic: string) => void;
+  onOpenAtlasPlace?: (placeId: string) => void;
+}
+
+export function ExploreView({
+  locale,
+  activeSection,
+  onChangeSection,
+  initialVerseKey,
+  selectedCharId: controlledCharId,
+  onSelectCharId,
+  selectedPlaceId: controlledPlaceId,
+  onSelectPlaceId,
+  initialSearchQuery = "",
+  onOpenBibleRef,
+  onOpenStudyMentor,
+  onOpenAtlasPlace,
+}: Props) {
+  const copy = UI_COPY[locale].explore;
+
+  const [selectedBookId, setSelectedBookId] = useState(BOOK_ENCYCLOPEDIA[2].bookId);
+  const [localCharId, setLocalCharId] = useState(CHARACTERS_DATA[3].id);
+  const [localPlaceId, setLocalPlaceId] = useState(PLACES_DATA[1].id);
+  const [charSearch, setCharSearch] = useState("");
+  const [charTestamentFilter, setCharTestamentFilter] = useState<"ALL" | "OT" | "NT">("ALL");
+  const [placeSearch, setPlaceSearch] = useState("");
+  const [placeRegionFilter, setPlaceRegionFilter] = useState<string>("all");
+  const [wordFilterKey, setWordFilterKey] = useState(initialVerseKey || "ALL");
+  const [xrefFilterKey, setXrefFilterKey] = useState(initialVerseKey || "JHN.4.14");
+  const [timelinePeriod, setTimelinePeriod] = useState("all");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+
+  // Quiz & Visual Lightbox State
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [lightboxPlateId, setLightboxPlateId] = useState<string | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState<1 | 1.6 | 2.2>(1);
+
+  useEffect(() => {
+    if (!lightboxPlateId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxPlateId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxPlateId]);
+
+  const selectedCharId = controlledCharId || localCharId;
+  const setSelectedCharId = (id: string) => {
+    setLocalCharId(id);
+    onSelectCharId?.(id);
+  };
+
+  const selectedPlaceId = controlledPlaceId || localPlaceId;
+  const setSelectedPlaceId = (id: string) => {
+    setLocalPlaceId(id);
+    onSelectPlaceId?.(id);
+  };
+
+  const charProfileRef = useRef<HTMLElement | null>(null);
+  const placeProfileRef = useRef<HTMLElement | null>(null);
+
+  const scrollToMobileProfile = (ref: { current: HTMLElement | null }) => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      window.setTimeout(() => {
+        ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  };
+
+  function openVerseKeyRef(verseKey: string) {
+    const [bId, chStr, vStr] = verseKey.split(".");
+    const book = CANON_66.find((b) => b.id === bId);
+    if (!book) return;
+    onOpenBibleRef(book.slug, parseInt(chStr, 10) || 1, vStr ? parseInt(vStr, 10) : undefined);
+  }
+
+  const sectionTabs: Array<{ id: ExploreSection; label: string }> = [
+    { id: "books", label: copy.tabs.books },
+    { id: "patterns", label: copy.tabs.patterns },
+    { id: "characters", label: copy.tabs.characters },
+    { id: "places", label: copy.tabs.places },
+    { id: "languages", label: copy.tabs.languages },
+    { id: "crossrefs", label: copy.tabs.crossrefs },
+    { id: "timeline", label: copy.tabs.timeline },
+    { id: "topics", label: copy.tabs.topics },
+    { id: "visuals", label: copy.tabs.visuals },
+    { id: "quizzes", label: copy.tabs.quizzes },
+    { id: "search", label: copy.tabs.search },
+  ];
+
+  const activeBookEnc =
+    BOOK_ENCYCLOPEDIA.find((b) => b.bookId === selectedBookId) || BOOK_ENCYCLOPEDIA[0];
+  const activeChar =
+    CHARACTERS_DATA.find((c) => c.id === selectedCharId) || CHARACTERS_DATA[0];
+  const activePlace =
+    PLACES_DATA.find((p) => p.id === selectedPlaceId) || PLACES_DATA[0];
+
+  const filteredChars = useMemo(() => {
+    const q = charSearch.trim().toLowerCase();
+    return CHARACTERS_DATA.filter((c) => {
+      const matchesTestament =
+        charTestamentFilter === "ALL" ||
+        c.testament === charTestamentFilter ||
+        c.testament === "OT & NT";
+      const matchesQ =
+        !q ||
+        c.nameEn.toLowerCase().includes(q) ||
+        c.nameMl.includes(charSearch.trim()) ||
+        c.titleRoleEn.toLowerCase().includes(q) ||
+        c.period.toLowerCase().includes(q);
+      return matchesTestament && matchesQ;
+    });
+  }, [charSearch, charTestamentFilter]);
+
+  const filteredPlaces = useMemo(() => {
+    const q = placeSearch.trim().toLowerCase();
+    return PLACES_DATA.filter((p) => {
+      const matchesRegion = placeRegionFilter === "all" || p.region === placeRegionFilter;
+      const matchesQ =
+        !q ||
+        p.ancientNameEn.toLowerCase().includes(q) ||
+        p.ancientNameMl.includes(placeSearch.trim()) ||
+        p.modernName.toLowerCase().includes(q) ||
+        p.country.toLowerCase().includes(q);
+      return matchesRegion && matchesQ;
+    });
+  }, [placeSearch, placeRegionFilter]);
+
+  // Global Bilingual Search
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return null;
+
+    const verseMatches: Array<{ bookSlug: string; chapter: number; verse: number; verseKey: string; text: string; lang: string }> = [];
+    for (const [key, list] of Object.entries(CURATED_CHAPTERS)) {
+      const [tId, bId, chStr] = key.split(":");
+      const book = CANON_66.find((b) => b.id === bId);
+      if (!book) continue;
+      for (const v of list) {
+        if (v.text.toLowerCase().includes(q) || v.text.includes(searchQuery.trim())) {
+          verseMatches.push({
+            bookSlug: book.slug,
+            chapter: parseInt(chStr, 10),
+            verse: v.verse,
+            verseKey: v.verseKey,
+            text: v.text,
+            lang: tId,
+          });
+        }
+      }
+    }
+
+    const bookMatches = CANON_66.filter(
+      (b) => b.nameEn.toLowerCase().includes(q) || b.nameMl.includes(searchQuery.trim())
+    );
+    const charMatches = CHARACTERS_DATA.filter(
+      (c) => c.nameEn.toLowerCase().includes(q) || c.nameMl.includes(searchQuery.trim())
+    );
+    const placeMatches = PLACES_DATA.filter(
+      (p) =>
+        p.ancientNameEn.toLowerCase().includes(q) ||
+        p.ancientNameMl.includes(searchQuery.trim()) ||
+        p.modernName.toLowerCase().includes(q)
+    );
+
+    return {
+      verses: verseMatches.slice(0, 20),
+      books: bookMatches,
+      characters: charMatches,
+      places: placeMatches,
+    };
+  }, [searchQuery]);
+
+  const filteredWords = useMemo(() => {
+    if (wordFilterKey === "ALL") return ORIGINAL_WORDS_DATA;
+    const matches = ORIGINAL_WORDS_DATA.filter((w) => w.verseKey === wordFilterKey);
+    return matches.length > 0 ? matches : ORIGINAL_WORDS_DATA;
+  }, [wordFilterKey]);
+
+  const filteredXrefs = useMemo(() => {
+    const matches = CROSS_REFERENCES_DATA.filter((x) => x.fromVerseKey === xrefFilterKey);
+    return matches.length > 0 ? matches : CROSS_REFERENCES_DATA;
+  }, [xrefFilterKey]);
+
+  return (
+    <div className="mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
+      <header className="space-y-3.5 sm:space-y-4">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
+            {locale === "ml" ? "ഗവേഷണ ശേഖരങ്ങൾ" : "BIBLICAL RESEARCH ARCHIVES"}
+          </p>
+          <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
+            {copy.title}
+          </h1>
+        </div>
+
+        {/* Interactive Sub-navigation Tabs — Smoked Obsidian Architectural Strip */}
+        <div className="flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto no-scrollbar rounded-full sm:rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_34px_-16px_rgba(27,24,21,0.35)]">
+          {sectionTabs.map((tab) => {
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeSection(tab.id)}
+                className={`relative rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  isActive
+                    ? "text-[#1b1815]"
+                    : "text-[#d6cec2] hover:text-white"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="exploreSubTabIndicator"
+                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                    className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSection}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {/* 0. BIBLICAL PATTERNS & CONNECTIONS RESEARCH CENTER */}
+          {activeSection === "patterns" && (
+            <PatternsConnectionsView locale={locale} onOpenBibleRef={onOpenBibleRef} />
+          )}
+
+          {/* 1. 66 BOOKS ENCYCLOPEDIA */}
+          {activeSection === "books" && (
+            <div className="grid gap-6 lg:gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-5 space-y-5">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                  Featured Book Introductions
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {BOOK_ENCYCLOPEDIA.map((b) => (
+                    <button
+                      key={b.bookId}
+                      type="button"
+                      onClick={() => setSelectedBookId(b.bookId)}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
+                        selectedBookId === b.bookId
+                          ? "border-[#1b1815] bg-[#1b1815] dark:border-[#f3efe8] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-sm"
+                          : "border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                      }`}
+                    >
+                      {locale === "ml" ? b.nameMl : b.nameEn}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92] mb-2.5">
+                    All 66 Canonical Books (Click to Read)
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-60 sm:max-h-80 overflow-y-auto pr-1">
+                    {CANON_66.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => onOpenBibleRef(b.slug, 1)}
+                        className="rounded-xl px-2.5 py-1.5 text-left text-xs text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/70 dark:hover:bg-white/[0.08] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+                      >
+                        {locale === "ml" ? b.nameMl : b.nameEn}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <article className="lg:col-span-7 surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 shadow-sm">
+                <div className="space-y-1.5 border-b border-[#1b1815]/10 dark:border-white/10 pb-4">
+                  <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                    {activeBookEnc.dateRange} · {activeBookEnc.dateConfidence}
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                    {locale === "ml" ? activeBookEnc.nameMl : activeBookEnc.nameEn}
+                  </h2>
+                </div>
+
+                <div className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Author:</strong> {locale === "ml" ? activeBookEnc.authorMl : activeBookEnc.authorEn}</p>
+                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Scholarly Context:</strong> {locale === "ml" ? activeBookEnc.authorshipNoteMl : activeBookEnc.authorshipNoteEn}</p>
+                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Audience:</strong> {locale === "ml" ? activeBookEnc.audienceMl : activeBookEnc.audienceEn}</p>
+                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Purpose:</strong> {locale === "ml" ? activeBookEnc.purposeMl : activeBookEnc.purposeEn}</p>
+
+                  <div>
+                    <h3 className="font-semibold text-[#1b1815] dark:text-[#f4efe6] mb-1.5">Outline</h3>
+                    <ul className="list-disc pl-5 space-y-1">
+                      {activeBookEnc.outlineEn.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
+                      className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                    >
+                      Open {activeBookEnc.nameEn} in Reader →
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          )}
+
+          {/* 2. CHARACTER PROFILES & RELATIONSHIP EXPLORER */}
+          {activeSection === "characters" && (
+            <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
+              {/* Character Directory Sidebar */}
+              <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <input
+                    type="text"
+                    value={charSearch}
+                    onChange={(e) => setCharSearch(e.target.value)}
+                    placeholder={locale === "ml" ? "വ്യക്തിയെ തിരയുക..." : `Search ${CHARACTERS_DATA.length} biblical figures...`}
+                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
+                  {(["ALL", "OT", "NT"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setCharTestamentFilter(t)}
+                      className={`rounded-full py-1.5 cursor-pointer transition-colors ${
+                        charTestamentFilter === t
+                          ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                          : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                      }`}
+                    >
+                      {t === "ALL" ? (locale === "ml" ? "എല്ലാം" : "All") : t}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-1.5 max-h-[250px] lg:max-h-[560px] overflow-y-auto pr-1">
+                  {filteredChars.map((c) => {
+                    const isActive = selectedCharId === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCharId(c.id);
+                          scrollToMobileProfile(charProfileRef);
+                        }}
+                        className={`w-full rounded-[18px] border p-2.5 text-left cursor-pointer transition-all flex items-center gap-3 ${
+                          isActive
+                            ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#26221d] shadow-xs"
+                            : "border-transparent hover:bg-[#eae3d7]/60 dark:hover:bg-white/[0.06]"
+                        }`}
+                      >
+                        <img
+                          src={c.imageUrl}
+                          alt={c.imageAltEn}
+                          referrerPolicy="no-referrer"
+                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/12"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-medium text-[#9a743b] dark:text-[#d4b47b] truncate">
+                            {c.testament} · {c.period}
+                          </p>
+                          <h3 className="font-display text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                            {locale === "ml" ? c.nameMl : c.nameEn}
+                          </h3>
+                          <p className="text-xs text-[#6b6257] dark:text-[#a99f92] truncate">
+                            {locale === "ml" ? c.titleRoleMl : c.titleRoleEn}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+
+              {/* Character Profile Dossier */}
+              <article
+                ref={charProfileRef}
+                className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-20"
+              >
+                {/* Profile Hero Plate */}
+                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                  <img
+                    src={activeChar.imageUrl}
+                    alt={activeChar.imageAltEn}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/95 via-[#12100e]/45 to-transparent"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#f4efe6]">
+                    <p className="text-xs font-semibold tracking-wide text-[#d4b47b]">
+                      {activeChar.testament} · {activeChar.period} · {activeChar.imageClassification}
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold text-balance">
+                      {locale === "ml" ? activeChar.nameMl : activeChar.nameEn}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#e5ded3]">
+                      {locale === "ml" ? activeChar.titleRoleMl : activeChar.titleRoleEn}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-7 space-y-5 sm:space-y-6">
+                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
+                    {locale === "ml" ? activeChar.imageCaptionMl : activeChar.imageCaptionEn}
+                  </p>
+
+                  {/* Linguistic & Identity Fact Sheet */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "മൂലനാമവും അർത്ഥവും" : "Original Name & Meaning"}
+                      </p>
+                      <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">{activeChar.originalName}</p>
+                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                        {locale === "ml" ? activeChar.nameMeaningMl : activeChar.nameMeaningEn}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "കാലഘട്ടവും ഗോത്രവും" : "Timeline & Lineage"}
+                      </p>
+                      <p className="font-mono-tabular tabular-nums text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                        {activeChar.lifespanOrDate}
+                      </p>
+                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                        {locale === "ml" ? activeChar.tribeOrOriginMl : activeChar.tribeOrOriginEn}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "തൊഴിലും ശുശ്രൂഷയും" : "Occupation & Calling"}
+                      </p>
+                      <p className="text-sm text-[#1b1815] dark:text-[#e5ded3]">
+                        {locale === "ml" ? activeChar.occupationMl : activeChar.occupationEn}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ജന്മദേശവും പ്രധാന സ്ഥലങ്ങളും" : "Birthplace & Key Regions"}
+                      </p>
+                      {activeChar.birthplace.placeId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPlaceId(activeChar.birthplace.placeId!);
+                            onChangeSection("places");
+                          }}
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                        >
+                          <MapPin className="h-3.5 w-3.5" />
+                          <span>{locale === "ml" ? activeChar.birthplace.labelMl : activeChar.birthplace.labelEn}</span>
+                        </button>
+                      ) : (
+                        <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                          {locale === "ml" ? activeChar.birthplace.labelMl : activeChar.birthplace.labelEn}
+                        </p>
+                      )}
+                      {activeChar.keyLocations.length > 0 && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-xs">
+                          {activeChar.keyLocations.map((loc, idx) =>
+                            loc.placeId ? (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedPlaceId(loc.placeId!);
+                                  onChangeSection("places");
+                                }}
+                                className="text-[#574f46] dark:text-[#c7bfb4] hover:text-[#9a743b] dark:hover:text-[#d4b47b] hover:underline cursor-pointer"
+                              >
+                                {locale === "ml" ? loc.labelMl : loc.labelEn}
+                              </button>
+                            ) : (
+                              <span key={idx} className="text-[#6b6257] dark:text-[#a99f92]">
+                                {locale === "ml" ? loc.labelMl : loc.labelEn}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Biography & Key Quote */}
+                  <div className="space-y-4">
+                    <p className="text-sm sm:text-base leading-relaxed text-[#574f46] dark:text-[#d6cec2]">
+                      {locale === "ml" ? activeChar.bioMl : activeChar.bioEn}
+                    </p>
+
+                    <blockquote className="rounded-[22px] border border-[#9a743b]/25 dark:border-[#d4b47b]/28 bg-[#9a743b]/[0.07] dark:bg-[#d4b47b]/[0.08] p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-start gap-2.5">
+                        <Quote className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0 mt-1" />
+                        <p className={`text-sm sm:text-base text-[#1b1815] dark:text-[#f4efe6] ${locale === "ml" ? "scripture-serif-ml" : "font-serif-en italic"}`}>
+                          {locale === "ml" ? activeChar.memorableQuoteMl : activeChar.memorableQuoteEn}
+                        </p>
+                      </div>
+                      <p className="pl-6.5 text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                        — {activeChar.memorableQuoteRef}
+                      </p>
+                    </blockquote>
+                  </div>
+
+                  {/* Family Tree & Books Appearing In */}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "കുടുംബ പശ്ചാത്തലം" : "Family & Household"}
+                      </h3>
+                      <dl className="space-y-1.5 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                        {activeChar.family.parentsEn && (
+                          <div>
+                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              {locale === "ml" ? "മാതാപിതാക്കൾ: " : "Parents: "}
+                            </dt>
+                            <dd className="inline">{locale === "ml" ? activeChar.family.parentsMl : activeChar.family.parentsEn}</dd>
+                          </div>
+                        )}
+                        {activeChar.family.spouseEn && (
+                          <div>
+                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              {locale === "ml" ? "പങ്കാളി: " : "Spouse: "}
+                            </dt>
+                            <dd className="inline">{locale === "ml" ? activeChar.family.spouseMl : activeChar.family.spouseEn}</dd>
+                          </div>
+                        )}
+                        {activeChar.family.childrenEn && (
+                          <div>
+                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              {locale === "ml" ? "മക്കൾ: " : "Children: "}
+                            </dt>
+                            <dd className="inline">{locale === "ml" ? activeChar.family.childrenMl : activeChar.family.childrenEn}</dd>
+                          </div>
+                        )}
+                        {activeChar.family.siblingsEn && (
+                          <div>
+                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              {locale === "ml" ? "സഹോദരങ്ങൾ: " : "Siblings: "}
+                            </dt>
+                            <dd className="inline">{locale === "ml" ? activeChar.family.siblingsMl : activeChar.family.siblingsEn}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "തിരുവെഴുത്തു പുസ്തകങ്ങളും വാക്യങ്ങളും" : "Biblical Appearances & Key Verses"}
+                      </h3>
+                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                        {activeChar.booksAppearingIn.join(" · ")}
+                      </p>
+                      <div className="flex flex-wrap gap-2.5 pt-1">
+                        {activeChar.keyRefs.map((vk) => (
+                          <button
+                            key={vk}
+                            type="button"
+                            onClick={() => openVerseKeyRef(vk)}
+                            className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                          >
+                            {vk} →
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Defining Life Moments */}
+                  <div className="space-y-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                      {locale === "ml" ? "ജീവിതത്തിലെ നിർണ്ണായക ഘട്ടങ്ങൾ" : "Defining Moments in Scripture"}
+                    </h3>
+                    <div className="grid gap-3">
+                      {activeChar.definingMoments.map((m, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/55 dark:bg-[#26221d]/65 p-4 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h4 className="font-display text-base font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              {locale === "ml" ? m.titleMl : m.titleEn}
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => onOpenBibleRef(m.bookSlug, m.chapter, m.verse)}
+                              className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                            >
+                              <BookOpen className="h-3.5 w-3.5" />
+                              <span>{m.ref}</span>
+                            </button>
+                          </div>
+                          <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                            {locale === "ml" ? m.detailMl : m.detailEn}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Strengths, Challenges & Theological Significance */}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3a5a40] dark:text-[#a3c9a8]">
+                        {locale === "ml" ? "ആത്മീയ ശക്തികൾ" : "Character Strengths"}
+                      </h3>
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                        {(locale === "ml" ? activeChar.strengthsMl : activeChar.strengthsEn).map((s, i) => (
+                          <li key={i}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                        {locale === "ml" ? "ബലഹീനതകളും പാഠങ്ങളും" : "Struggles & Lessons"}
+                      </h3>
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                        {(locale === "ml" ? activeChar.weaknessesMl : activeChar.weaknessesEn).map((w, i) => (
+                          <li key={i}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 space-y-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                      {locale === "ml" ? "ദൈവശാസ്ത്രപരമായ പ്രാധാന്യം" : "Theological & Historical Significance"}
+                    </h3>
+                    <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                      {locale === "ml" ? activeChar.theologicalSignificanceMl : activeChar.theologicalSignificanceEn}
+                    </p>
+                  </div>
+
+                  {/* Interactive Relationship Network */}
+                  <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-5 space-y-4">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                      {locale === "ml" ? "ബന്ധങ്ങളുടെ ശൃംഖല" : "Interactive Relationship Network"}
+                    </h3>
+                    <div className="flex flex-col items-center">
+                      <div className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2 text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm">
+                        {locale === "ml" ? activeChar.nameMl : activeChar.nameEn}
+                      </div>
+                      <div className="h-5 w-px bg-[#1b1815]/15 dark:bg-white/15" />
+                      <div className="grid w-full gap-3 sm:grid-cols-2 border-t border-[#1b1815]/12 dark:border-white/12 pt-4">
+                        {activeChar.relations.map((rel, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setSelectedCharId(rel.targetId)}
+                            className="rounded-[18px] border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3.5 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                          >
+                            <p className="text-xs text-[#9a743b] dark:text-[#d4b47b] font-semibold">
+                              {rel.relationType}
+                            </p>
+                            <p className="font-semibold text-sm text-[#1b1815] dark:text-[#f4efe6] mt-0.5">
+                              {locale === "ml" ? rel.targetNameMl : rel.targetNameEn} →
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenStudyMentor(activeChar.nameEn)}
+                      className="inline-flex items-center gap-2 rounded-full bg-[#9a743b] dark:bg-[#c7a46b] px-5 py-2.5 text-xs font-semibold text-[#faf7f2] dark:text-[#12100e] hover:opacity-90 cursor-pointer transition-opacity"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>
+                        {locale === "ml" ? "ആഴത്തിലുള്ള വ്യക്തിത്വ പഠനം" : "Generate Deep Character Study"} →
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          )}
+
+          {/* 2B. BIBLICAL PLACES PROFILE ENCYCLOPEDIA */}
+          {activeSection === "places" && (
+            <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
+              {/* Place Directory Sidebar */}
+              <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <input
+                    type="text"
+                    value={placeSearch}
+                    onChange={(e) => setPlaceSearch(e.target.value)}
+                    placeholder={locale === "ml" ? "സ്ഥലം തിരയുക..." : `Search ${PLACES_DATA.length} biblical sites...`}
+                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                  />
+                </div>
+
+                <select
+                  aria-label="Filter place region"
+                  value={placeRegionFilter}
+                  onChange={(e) => setPlaceRegionFilter(e.target.value)}
+                  className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                >
+                  <option value="all">All Regions ({PLACES_DATA.length})</option>
+                  <option value="judea">Judea &amp; Dead Sea</option>
+                  <option value="samaria">Samaria</option>
+                  <option value="galilee">Galilee</option>
+                  <option value="mediterranean">Mediterranean / Apostolic</option>
+                  <option value="sinai">Sinai Peninsula</option>
+                  <option value="mesopotamia">Mesopotamia (Ur, Babylon, Nineveh &amp; Susa)</option>
+                </select>
+
+                <div className="space-y-1.5 max-h-[250px] lg:max-h-[560px] overflow-y-auto pr-1">
+                  {filteredPlaces.map((p) => {
+                    const isActive = selectedPlaceId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPlaceId(p.id);
+                          scrollToMobileProfile(placeProfileRef);
+                        }}
+                        className={`w-full rounded-[18px] border p-2.5 text-left cursor-pointer transition-all flex items-center gap-3 ${
+                          isActive
+                            ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#26221d] shadow-xs"
+                            : "border-transparent hover:bg-[#eae3d7]/60 dark:hover:bg-white/[0.06]"
+                        }`}
+                      >
+                        <img
+                          src={p.imageUrl}
+                          alt={p.imageAltEn}
+                          referrerPolicy="no-referrer"
+                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/12"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-medium text-[#9a743b] dark:text-[#d4b47b] truncate">
+                            {p.testament} · {p.country}
+                          </p>
+                          <h3 className="font-display text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                            {locale === "ml" ? p.ancientNameMl : p.ancientNameEn}
+                          </h3>
+                          <p className="text-xs text-[#6b6257] dark:text-[#a99f92] truncate">
+                            {p.modernName}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+
+              {/* Place Profile Dossier */}
+              <article
+                ref={placeProfileRef}
+                className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-20"
+              >
+                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                  <img
+                    src={activePlace.imageUrl}
+                    alt={activePlace.imageAltEn}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/95 via-[#12100e]/45 to-transparent"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#f4efe6]">
+                    <p className="text-xs font-semibold tracking-wide text-[#d4b47b]">
+                      {activePlace.testament} · {activePlace.confidence} · {activePlace.imageClassification}
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-bold text-balance">
+                      {locale === "ml" ? activePlace.ancientNameMl : activePlace.ancientNameEn}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#e5ded3]">
+                      {activePlace.modernName} · {activePlace.country}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 sm:p-7 space-y-5 sm:space-y-6">
+                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
+                    {locale === "ml" ? activePlace.imageCaptionMl : activePlace.imageCaptionEn}
+                  </p>
+
+                  {/* Geographic Metadata Grid */}
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "മറ്റു പേരുകൾ" : "Alternate Names"}
+                      </p>
+                      <p className="text-xs text-[#1b1815] dark:text-[#e5ded3] font-medium">
+                        {activePlace.alternateNames.join(" · ")}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ഭൂമിശാസ്ത്ര സ്ഥാനം" : "Coordinates"}
+                      </p>
+                      <p className="font-mono-tabular tabular-nums text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                        {activePlace.lat.toFixed(4)}° N, {activePlace.lon.toFixed(4)}° E
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ഉയരം" : "Elevation"}
+                      </p>
+                      <p className="font-mono-tabular tabular-nums text-xs text-[#1b1815] dark:text-[#e5ded3]">
+                        {activePlace.elevation}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Historical Context & Theological Significance */}
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ബൈബിൾ ചരിത്ര പശ്ചാത്തലം" : "Biblical & Historical Context"}
+                      </h3>
+                      <p className="text-sm sm:text-base leading-relaxed text-[#574f46] dark:text-[#d6cec2]">
+                        {locale === "ml" ? activePlace.contextMl : activePlace.contextEn}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                        {locale === "ml" ? "ദൈവശാസ്ത്ര പ്രാധാന്യം" : "Redemptive & Theological Significance"}
+                      </h3>
+                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                        {locale === "ml" ? activePlace.significanceMl : activePlace.significanceEn}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Archaeology & Modern Site */}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                        {locale === "ml" ? "പുരാവസ്തുശാസ്ത്ര തെളിവുകൾ" : "Archaeological Findings"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                        {locale === "ml" ? activePlace.archaeologyMl : activePlace.archaeologyEn}
+                      </p>
+                    </div>
+
+                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ഇന്നത്തെ അവസ്ഥ" : "Present-Day Site"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                        {locale === "ml" ? activePlace.modernStatusMl : activePlace.modernStatusEn}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Key Events & Associated Biblical Figures */}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "പ്രധാന സംഭവങ്ങൾ" : "Key Biblical Events"}
+                      </h3>
+                      <div className="space-y-2">
+                        {activePlace.keyEvents.map((ev, i) => (
+                          <div
+                            key={i}
+                            className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/55 dark:bg-[#26221d]/65 p-3 flex items-baseline justify-between gap-2"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                                {locale === "ml" ? ev.titleMl : ev.titleEn}
+                              </p>
+                              <p className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">{ev.era}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onOpenBibleRef(ev.bookSlug, ev.chapter, ev.verse)}
+                              className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline shrink-0 cursor-pointer"
+                            >
+                              {ev.ref}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "ബന്ധപ്പെട്ട വ്യക്തികൾ" : "Associated Biblical Figures"}
+                      </h3>
+                      <div className="space-y-2">
+                        {activePlace.associatedPeople.map((person, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => {
+                              if (person.characterId) {
+                                setSelectedCharId(person.characterId);
+                                onChangeSection("characters");
+                              }
+                            }}
+                            disabled={!person.characterId}
+                            className="w-full rounded-[18px] border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3 text-left flex items-center justify-between gap-2 hover:border-[#9a743b] dark:hover:border-[#d4b47b] disabled:hover:border-[#1b1815]/10 cursor-pointer disabled:cursor-default transition-colors"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <Users className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
+                              <div>
+                                <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                                  {locale === "ml" ? person.nameMl : person.nameEn}
+                                </p>
+                                <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                                  {locale === "ml" ? person.roleMl : person.roleEn}
+                                </p>
+                              </div>
+                            </div>
+                            {person.characterId && (
+                              <span className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">→</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Key Verses & Action Bar */}
+                  <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-xs font-semibold text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml" ? "പ്രധാന വാക്യങ്ങൾ:" : "Key Verses:"}
+                      </span>
+                      {activePlace.keyVerses.map((vk) => (
+                        <button
+                          key={vk}
+                          type="button"
+                          onClick={() => openVerseKeyRef(vk)}
+                          className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                        >
+                          {vk}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2.5">
+                      {onOpenAtlasPlace && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenAtlasPlace(activePlace.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                        >
+                          <Compass className="h-3.5 w-3.5" />
+                          <span>{locale === "ml" ? "ഭൂപടത്തിൽ കാണുക" : "Locate on Atlas Map"} →</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenStudyMentor(activePlace.ancientNameEn)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#9a743b] dark:bg-[#c7a46b] px-4 py-2 text-xs font-semibold text-[#faf7f2] dark:text-[#12100e] hover:opacity-90 cursor-pointer transition-opacity"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{locale === "ml" ? "ആഴത്തിലുള്ള സ്ഥലപഠനം" : "Deep Place Study"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          )}
+
+          {/* 3. ORIGINAL LANGUAGES EXPLORER */}
+          {activeSection === "languages" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-[#574f46] dark:text-[#c7bfb4]">
+                  Hebrew &amp; Koine Greek morphology distinguishing broad <strong className="text-[#1b1815] dark:text-[#f4efe6]">Lexical Range</strong> from specific <strong className="text-[#1b1815] dark:text-[#f4efe6]">Contextual Meaning</strong>.
+                </p>
+                <select
+                  aria-label="Filter verse key"
+                  value={wordFilterKey}
+                  onChange={(e) => setWordFilterKey(e.target.value)}
+                  className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                >
+                  <option value="ALL">All Word Studies</option>
+                  {Array.from(new Set(ORIGINAL_WORDS_DATA.map((w) => w.verseKey))).map((vk) => (
+                    <option key={vk} value={vk}>
+                      {vk}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid gap-5 md:grid-cols-2">
+                {filteredWords.map((w, idx) => (
+                  <article
+                    key={idx}
+                    className="surface-panel rounded-[26px] p-5 sm:p-6 space-y-3.5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
+                      <div>
+                        <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                          {w.verseKey} · {w.language.toUpperCase()} · {w.strongsId}
+                        </p>
+                        <h2
+                          dir={w.language === "greek" ? "ltr" : "rtl"}
+                          className="text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] mt-1"
+                        >
+                          {w.surfaceForm}
+                        </h2>
+                        <p className="text-sm font-medium text-[#1b1815] dark:text-[#f4efe6]">
+                          {w.transliteration} <span className="text-[#6b6257] dark:text-[#a99f92]">/{w.pronunciation}/</span>
+                        </p>
+                      </div>
+                      <div className="text-right text-xs font-mono-tabular tabular-nums text-[#6b6257] dark:text-[#a99f92]">
+                        <div>{w.partOfSpeech}</div>
+                        <div>{w.occurrenceCount}× in Scripture</div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">Lemma:</strong> {w.lemma} · <strong className="text-[#1b1815] dark:text-[#f4efe6]">Grammar:</strong>{" "}
+                      {locale === "ml" ? w.morphologyHumanMl : w.morphologyHumanEn} ({w.morphologyCode})
+                    </p>
+
+                    <div className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-3.5 space-y-1.5 text-sm text-[#1b1815] dark:text-[#e5ded3]">
+                      <p>
+                        <strong className="text-[#9a743b] dark:text-[#d4b47b]">Lexical Range:</strong>{" "}
+                        {locale === "ml" ? w.lexicalMeaningMl : w.lexicalMeaningEn}
+                      </p>
+                      <p>
+                        <strong className="text-[#3a5a40] dark:text-[#a3c9a8]">Contextual Sense:</strong>{" "}
+                        {locale === "ml" ? w.contextualMeaningMl : w.contextualMeaningEn}
+                      </p>
+                    </div>
+
+                    <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">{w.lexiconSource}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 4. CROSS-REFERENCE EXPLORER WITH VISUAL ARCS */}
+          {activeSection === "crossrefs" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-[#574f46] dark:text-[#c7bfb4]">
+                  Separating <strong className="text-[#1b1815] dark:text-[#f4efe6]">Established Textual Connections</strong> from <strong className="text-[#1b1815] dark:text-[#f4efe6]">Suggested Thematic Links</strong>.
+                </p>
+                <select
+                  aria-label="Anchor passage"
+                  value={xrefFilterKey}
+                  onChange={(e) => setXrefFilterKey(e.target.value)}
+                  className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                >
+                  {Array.from(new Set(CROSS_REFERENCES_DATA.map((x) => x.fromVerseKey))).map((vk) => (
+                    <option key={vk} value={vk}>
+                      Anchor: {vk}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Visual Arc Diagram */}
+              <div className="surface-panel rounded-[26px] p-5 overflow-x-auto shadow-sm">
+                <svg viewBox="0 0 760 170" className="w-full min-w-[520px] h-40">
+                  <circle cx="80" cy="135" r="7" className="fill-[#1b1815] dark:fill-[#f3efe8]" />
+                  <text x="80" y="156" textAnchor="middle" fontSize="11" fontWeight="700" className="fill-[#1b1815] dark:fill-[#f4efe6]">
+                    {xrefFilterKey}
+                  </text>
+                  {filteredXrefs.slice(0, 6).map((xr, idx) => {
+                    const targetX = 190 + idx * 100;
+                    const midX = (80 + targetX) / 2;
+                    const curveY = 115 - idx * 18;
+                    const est = xr.connectionStatus === "established";
+                    return (
+                      <g key={xr.id}>
+                        <path
+                          d={`M 80 135 Q ${midX} ${curveY} ${targetX} 135`}
+                          fill="none"
+                          stroke={est ? "#9a743b" : "#4f6f52"}
+                          strokeWidth={est ? "2.2" : "1.6"}
+                          strokeDasharray={est ? undefined : "4 3"}
+                        />
+                        <circle cx={targetX} cy="135" r="5" fill={est ? "#9a743b" : "#4f6f52"} />
+                        <text x={targetX} y="156" textAnchor="middle" fontSize="10" className="fill-[#574f46] dark:fill-[#c7bfb4]">
+                          {xr.toVerseKey}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {filteredXrefs.map((xr) => (
+                  <article
+                    key={xr.id}
+                    className="surface-panel rounded-[24px] p-5 space-y-2 shadow-sm"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpenBibleRef(xr.toBookSlug, xr.toChapter, xr.toVerse)}
+                        className="font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                      >
+                        {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn} →
+                      </button>
+                      <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        {xr.relationType.replace(/_/g, " ")} · {xr.connectionStatus}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#574f46] dark:text-[#d6cec2]">
+                      {locale === "ml" ? xr.explanationMl : xr.explanationEn}
+                    </p>
+                    <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">{xr.sourceName}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 5. CHRONOLOGICAL TIMELINE */}
+          {activeSection === "timeline" && (
+            <div className="space-y-6">
+              <div className="flex sm:inline-flex flex-nowrap sm:flex-wrap max-w-full overflow-x-auto no-scrollbar gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5">
+                {[
+                  { id: "all", label: "All Eras" },
+                  { id: "patriarchs", label: "Patriarchs" },
+                  { id: "exodus", label: "Exodus" },
+                  { id: "monarchy", label: "Monarchy" },
+                  { id: "exile", label: "Exile & Return" },
+                  { id: "life_of_jesus", label: "Life of Jesus" },
+                  { id: "early_church", label: "Early Church" },
+                ].map((p) => {
+                  const isActive = timelinePeriod === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setTimelinePeriod(p.id)}
+                      className={`relative rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        isActive
+                          ? "text-[#1b1815]"
+                          : "text-[#d6cec2] hover:text-white"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="timelinePeriodIndicator"
+                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                          className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                        />
+                      )}
+                      <span className="relative z-10">{p.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Interactive Horizontal Chronological Milestone Ribbon */}
+              <div className="glass-card rounded-[26px] p-5 overflow-x-auto">
+                <div className="relative min-w-[660px] flex items-start justify-between gap-4 pt-3 pb-1">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-[21px] left-6 right-6 h-0.5 bg-gradient-to-r from-[#c7a46b]/70 via-[#9a743b]/60 to-[#4f6f52]/75"
+                  />
+                  {TIMELINE_EVENTS.map((ev) => {
+                    const isActive = timelinePeriod === ev.period || timelinePeriod === "all";
+                    return (
+                      <button
+                        key={`ribbon-${ev.id}`}
+                        type="button"
+                        onClick={() =>
+                          setTimelinePeriod((prev) =>
+                            prev === ev.period ? "all" : ev.period
+                          )
+                        }
+                        className={`relative flex-1 min-w-[100px] flex flex-col items-center text-center group cursor-pointer transition-opacity ${
+                          isActive ? "opacity-100" : "opacity-45 hover:opacity-80"
+                        }`}
+                      >
+                        <span
+                          className={`relative z-10 h-4 w-4 rounded-full border-2 border-[#faf7f2] dark:border-[#1c1916] transition-transform group-hover:scale-125 ${
+                            timelinePeriod === ev.period
+                              ? "bg-[#1b1815] dark:bg-[#f3efe8] scale-125 shadow-[0_0_0_4px_rgba(154,116,59,0.28)]"
+                              : "bg-[#c7a46b]"
+                          }`}
+                        />
+                        <span className="mt-2 font-mono-tabular text-[11px] font-bold text-[#9a743b] dark:text-[#d4b47b]">
+                          {ev.dateDisplay}
+                        </span>
+                        <span className="mt-0.5 text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] line-clamp-2 leading-tight">
+                          {locale === "ml" ? ev.titleMl : ev.titleEn}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {TIMELINE_EVENTS.filter((e) => timelinePeriod === "all" || e.period === timelinePeriod).map(
+                  (ev) => (
+                    <article
+                      key={ev.id}
+                      className="glass-card rounded-[24px] p-5 sm:p-6 space-y-2"
+                    >
+                      <p className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {ev.dateDisplay} · {ev.confidence} · {ev.eventType}
+                        </span>
+                      </p>
+                      <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                        {locale === "ml" ? ev.titleMl : ev.titleEn}
+                      </h2>
+                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                        {locale === "ml" ? ev.descriptionMl : ev.descriptionEn}
+                      </p>
+                      <p className="font-mono-tabular text-xs font-medium text-[#9a743b] dark:text-[#d4b47b]">
+                        Refs: {ev.verseRefs.join(" · ")}
+                      </p>
+                    </article>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 6. THEOLOGICAL TOPICS & BIBLICAL CUSTOMS */}
+          {activeSection === "topics" && (
+            <div className="grid gap-6 md:grid-cols-2">
+              {TOPICS_CUSTOMS_DATA.map((item) => (
+                <article
+                  key={item.id}
+                  className="surface-panel rounded-[26px] p-6 space-y-3.5 shadow-sm"
+                >
+                  <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                    {item.kind === "topic" ? "Theological Topic" : "Biblical Custom & Festival"} · {item.keyVerses.join(", ")}
+                  </p>
+                  <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                    {locale === "ml" ? item.titleMl : item.titleEn}
+                  </h2>
+                  <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                    {locale === "ml" ? item.summaryMl : item.summaryEn}
+                  </p>
+                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-t border-[#1b1815]/10 dark:border-white/10 pt-3">
+                    <strong className="text-[#1b1815] dark:text-[#f4efe6]">Cross-Tradition Perspective:</strong>{" "}
+                    {locale === "ml" ? item.traditionsNoteMl : item.traditionsNoteEn}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onOpenStudyMentor(item.titleEn)}
+                    className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                  >
+                    Explore in Study Mentor →
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {/* 7. VISUAL BIBLE GALLERY + FULLSCREEN ZOOM LIGHTBOX */}
+          {activeSection === "visuals" && (
+            <>
+              <div className="grid gap-6 md:grid-cols-2">
+                {VISUAL_GALLERY.map((plate) => (
+                  <figure
+                    key={plate.id}
+                    className="glass-card overflow-hidden rounded-[26px] flex flex-col group"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLightboxPlateId(plate.id);
+                        setLightboxZoom(1);
+                      }}
+                      className="relative h-52 sm:h-64 w-full overflow-hidden cursor-zoom-in text-left"
+                    >
+                      <img
+                        src={plate.imageUrl}
+                        alt={plate.titleEn}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#1c1916]/78 backdrop-blur-md border border-white/18 px-3 py-1 text-[11px] font-semibold text-[#f4efe6] opacity-90 group-hover:opacity-100">
+                        <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{locale === "ml" ? "സൂം ചെയ്യുക" : "Inspect Plate"}</span>
+                      </span>
+                    </button>
+                    <figcaption className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                          {plate.classification} · Ref: {plate.relatedPlaceOrRef}
+                        </p>
+                        <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                          {locale === "ml" ? plate.titleMl : plate.titleEn}
+                        </h2>
+                        <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                          {locale === "ml" ? plate.captionMl : plate.captionEn}
+                        </p>
+                      </div>
+                      <p className="border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        Provenance: {plate.provenanceNoteEn}
+                      </p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+
+              {/* Frosted Fullscreen Lightbox Modal — Deep Obsidian Espresso */}
+              <AnimatePresence>
+                {lightboxPlateId && (() => {
+                  const plate = VISUAL_GALLERY.find((p) => p.id === lightboxPlateId);
+                  if (!plate) return null;
+                  return (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setLightboxPlateId(null)}
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={plate.titleEn}
+                      className="fixed inset-0 z-50 bg-[#12100e]/85 backdrop-blur-2xl p-3 sm:p-8 flex items-center justify-center"
+                    >
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="relative max-w-5xl w-full max-h-[92vh] rounded-[24px] sm:rounded-[28px] border border-white/16 bg-[#1c1916]/96 text-[#f4efe6] shadow-2xl overflow-hidden flex flex-col"
+                      >
+                        <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border-b border-white/12">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#d4b47b] truncate">
+                              {plate.classification} · {plate.relatedPlaceOrRef}
+                            </p>
+                            <h3 className="font-display text-base sm:text-lg font-bold truncate">
+                              {locale === "ml" ? plate.titleMl : plate.titleEn}
+                            </h3>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxZoom((z) =>
+                                  z === 1 ? 1.6 : z === 1.6 ? 2.2 : 1
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20 cursor-pointer transition-colors"
+                            >
+                              {lightboxZoom > 1 ? (
+                                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              <span className="font-mono-tabular">{Math.round(lightboxZoom * 100)}%</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setLightboxPlateId(null)}
+                              aria-label="Close plate preview"
+                              className="rounded-full border border-white/18 bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer transition-colors"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 overflow-auto bg-[#12100e]/80 flex items-center justify-center p-4 min-h-[260px]">
+                          <img
+                            src={plate.imageUrl}
+                            alt={plate.titleEn}
+                            referrerPolicy="no-referrer"
+                            onClick={() =>
+                              setLightboxZoom((z) =>
+                                z === 1 ? 1.6 : z === 1.6 ? 2.2 : 1
+                              )
+                            }
+                            style={{ transform: `scale(${lightboxZoom})` }}
+                            className="max-h-[58vh] w-auto rounded-2xl object-contain transition-transform duration-300 ease-out cursor-zoom-in origin-center"
+                          />
+                        </div>
+
+                        <div className="px-5 py-4 border-t border-white/12 bg-[#161310]/90 space-y-2 text-xs sm:text-sm">
+                          <p className="text-[#e5ded3] leading-relaxed">
+                            {locale === "ml" ? plate.captionMl : plate.captionEn}
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a99f92]">
+                            <span>Provenance: {plate.provenanceNoteEn}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLightboxPlateId(null);
+                                onOpenStudyMentor(plate.titleEn);
+                              }}
+                              className="font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                            >
+                              {locale === "ml" ? "പഠന സഹായിയിൽ തുറക്കുക →" : "Study in Mentor →"}
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    </motion.div>
+                  );
+                })()}
+              </AnimatePresence>
+            </>
+          )}
+
+          {/* 8. SCRIPTURE QUIZZES */}
+          {activeSection === "quizzes" && (
+            <div className="space-y-5 max-w-3xl">
+              {QUIZZES_DATA.map((q, idx) => {
+                const chosen = quizAnswers[q.id];
+                const isCorrect = chosen === q.correctIndex;
+                const opts = locale === "ml" ? q.optionsMl : q.optionsEn;
+                return (
+                  <article
+                    key={q.id}
+                    className="surface-panel rounded-[26px] p-6 space-y-4 shadow-sm"
+                  >
+                    <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                      Question {idx + 1} · {q.category} · {q.difficulty}
+                    </p>
+                    <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                      {locale === "ml" ? q.questionMl : q.questionEn}
+                    </h2>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {opts.map((opt, optIdx) => {
+                        const selected = chosen === optIdx;
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                            className={`rounded-[18px] border px-4 py-2.5 text-left text-sm cursor-pointer transition-all ${
+                              selected
+                                ? optIdx === q.correctIndex
+                                  ? "border-emerald-600 bg-emerald-600/12 font-semibold text-emerald-900 dark:text-emerald-200"
+                                  : "border-rose-600 bg-rose-600/12 text-rose-900 dark:text-rose-200"
+                                : "border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/65 dark:bg-[#1c1916]/65 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {chosen !== undefined && (
+                      <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 text-sm text-[#574f46] dark:text-[#d6cec2]">
+                        <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                          {isCorrect ? "Correct" : "Review"} · {q.reference}
+                        </p>
+                        <p className="mt-0.5">{locale === "ml" ? q.explanationMl : q.explanationEn}</p>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 9. BILINGUAL GLOBAL SEARCH */}
+          {activeSection === "search" && (
+            <div className="space-y-6">
+              <div className="relative max-w-xl group">
+                <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92] group-focus-within:text-[#9a743b] dark:group-focus-within:text-[#d4b47b] transition-colors" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Scripture (living water, ജീവനുള്ള വെള്ളം, shepherd), books, people, places..."
+                  className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] pl-11 pr-5 py-3 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none focus:ring-2 focus:ring-[#9a743b]/15"
+                />
+              </div>
+
+              {!searchResults ? (
+                <p className="text-sm text-[#6b6257] dark:text-[#a99f92]">
+                  Type at least 2 characters in English or Malayalam.
+                </p>
+              ) : (
+                <div className="grid gap-8 lg:grid-cols-12">
+                  <section className="lg:col-span-7 space-y-3">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                      Exact Scripture Matches ({searchResults.verses.length})
+                    </h2>
+                    {searchResults.verses.length === 0 ? (
+                      <p className="text-sm text-[#6b6257] dark:text-[#a99f92]">
+                        No curated verses matched that exact phrase.
+                      </p>
+                    ) : (
+                      searchResults.verses.map((v, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => onOpenBibleRef(v.bookSlug, v.chapter, v.verse)}
+                          className="surface-panel w-full rounded-[22px] p-4 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer space-y-1 transition-colors"
+                        >
+                          <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                            {v.verseKey} · {v.lang.toUpperCase()}
+                          </p>
+                          <p className="text-sm text-[#1b1815] dark:text-[#e5ded3]">{v.text}</p>
+                        </button>
+                      ))
+                    )}
+                  </section>
+
+                  <section className="lg:col-span-5 space-y-3.5">
+                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                      Encyclopedia &amp; Archive Matches
+                    </h2>
+                    {searchResults.books.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => onOpenBibleRef(b.slug, 1)}
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                      >
+                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">Book · </span>
+                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">{locale === "ml" ? b.nameMl : b.nameEn}</strong>
+                      </button>
+                    ))}
+                    {searchResults.characters.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCharId(c.id);
+                          onChangeSection("characters");
+                        }}
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                      >
+                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">Character · </span>
+                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">{locale === "ml" ? c.nameMl : c.nameEn}</strong>
+                      </button>
+                    ))}
+                    {searchResults.places.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPlaceId(p.id);
+                          onChangeSection("places");
+                        }}
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                      >
+                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">Place · </span>
+                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                          {locale === "ml" ? p.ancientNameMl : p.ancientNameEn}
+                        </strong>{" "}
+                        <span className="text-[#6b6257] dark:text-[#a99f92]">({p.modernName})</span>
+                      </button>
+                    ))}
+                  </section>
+                </div>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}

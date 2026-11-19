@@ -1,0 +1,8 @@
+{
+  "name": "SBN BIBLE",
+  "description": "Bilingual English and Malayalam Scripture reader, parallel study workspace, historical atlas, timeline, original-language lexicon, and source-grounded Study Mentor.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

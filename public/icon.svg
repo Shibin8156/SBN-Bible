@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="sbnBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f1523" />
+      <stop offset="100%" stop-color="#090b10" />
+    </linearGradient>
+    <linearGradient id="sbnGold" x1="128" y1="120" x2="384" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3d893" />
+      <stop offset="50%" stop-color="#d4af63" />
+      <stop offset="100%" stop-color="#a8812d" />
+    </linearGradient>
+    <radialGradient id="sbnGlow" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#sbnBg)" />
+  <circle cx="256" cy="240" r="196" fill="url(#sbnGlow)" />
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#d4af63" stroke-opacity="0.22" stroke-width="4" />
+  <!-- Open Scripture Pages -->
+  <path
+    d="M256 154C224 134 166 130 116 146C106 149 100 158 100 168V344C100 356 111 365 123 362C170 349 224 352 256 372C288 352 342 349 389 362C401 365 412 356 412 344V168C412 158 406 149 396 146C346 130 288 134 256 154Z"
+    stroke="url(#sbnGold)"
+    stroke-width="18"
+    stroke-linejoin="round"
+    fill="#111827"
+    fill-opacity="0.72"
+  />
+  <!-- Center Spine -->
+  <path d="M256 154V372" stroke="url(#sbnGold)" stroke-width="12" stroke-linecap="round" />
+  <!-- Cross Accent above Book -->
+  <path d="M256 84V128M236 104H276" stroke="#60a5fa" stroke-width="14" stroke-linecap="round" />
+  <!-- Page Text Lines -->
+  <path d="M138 198C166 192 198 193 224 202" stroke="#d4af63" stroke-opacity="0.65" stroke-width="10" stroke-linecap="round" />
+  <path d="M138 238C166 232 198 233 224 242" stroke="#d4af63" stroke-opacity="0.5" stroke-width="10" stroke-linecap="round" />
+  <path d="M138 278C166 272 198 273 224 282" stroke="#d4af63" stroke-opacity="0.4" stroke-width="10" stroke-linecap="round" />
+  <path d="M374 198C346 192 314 193 288 202" stroke="#60a5fa" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round" />
+  <path d="M374 238C346 232 314 233 288 242" stroke="#60a5fa" stroke-opacity="0.65" stroke-width="10" stroke-linecap="round" />
+  <path d="M374 278C346 272 314 273 288 282" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round" />
+  <!-- Bookmark Ribbon -->
+  <path d="M294 358V414L314 398L334 414V352" fill="#3b82f6" />
+</svg>
