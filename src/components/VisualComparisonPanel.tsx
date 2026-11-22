@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { motion } from "motion/react";
 import type { Locale } from "../types/bible";
+import type { Measure3DDomain } from "../lib/measures-ai";
+import { Measure3DStage } from "./Measure3DStage";
 import {
   ArrowRight,
   Building2,
@@ -116,32 +119,32 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
     >
       {/* Domain Selector Toolbar */}
       <div className="surface-panel rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1b1815]/10 dark:border-white/10 pb-3.5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0d9488] dark:text-[#2dd4bf]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9a743b] dark:text-[#d4b47b]">
               {locale === "ml"
-                ? "ആനുപാതിക ദൃശ്യ താരതമ്യ സ്റ്റുഡിയോ"
-                : "Side-by-Side Proportional Scale Workbench"}
+                ? "ദൃശ്യ താരതമ്യ സഹായി"
+                : "Visual Size Guide"}
             </p>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 dark:text-white mt-0.5">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#1b1815] dark:text-[#f4efe6] mt-0.5">
               {locale === "ml"
-                ? "പൗരാണിക ഏകകങ്ങളും ആധുനിക അളവുകോലുകളും ഒരേ സ്കെയിലിൽ"
-                : "Ancient Biblical Units Compared Side-by-Side with Modern Standards"}
+                ? "ബൈബിൾ അളവുകളും ആധുനിക വസ്തുക്കളും നേർക്കുനേർ"
+                : "See How Bible Measures Compare to Modern Things"}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={() => setImperialTicks((prev) => !prev)}
-            className="rounded-xl border border-slate-300/80 dark:border-white/15 bg-white dark:bg-[#141923] px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:border-[#3b82f6] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="rounded-xl border border-[#1b1815]/15 dark:border-white/15 bg-white dark:bg-[#1c1916] px-3 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             {imperialTicks
               ? locale === "ml"
-                ? "ഇംപീരിയൽ അളവുകൾ (in / ft) കാണിക്കുന്നു"
-                : "Scale Ticks: Imperial (in / ft)"
+                ? "ഇംപീരിയൽ അളവുകൾ (in / ft)"
+                : "Show: Inches / Feet"
               : locale === "ml"
-                ? "മെട്രിക് അളവുകൾ (cm / m) കാണിക്കുന്നു"
-                : "Scale Ticks: Metric (cm / m)"}
+                ? "മെട്രിക് അളവുകൾ (cm / m)"
+                : "Show: Centimetres / Metres"}
           </button>
         </div>
 
@@ -162,19 +165,19 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               },
               {
                 id: "volume",
-                labelEn: "Vessels vs. 1 Litre",
+                labelEn: "Jars vs. 1 Litre",
                 labelMl: "പാത്രങ്ങൾ vs 1 ലിറ്റർ",
                 Icon: Droplets,
               },
               {
                 id: "architecture",
-                labelEn: "Ark & Temple Scale",
+                labelEn: "Ark & Temple Size",
                 labelMl: "പെട്ടകവും ആലയവും",
                 Icon: Building2,
               },
               {
                 id: "distance",
-                labelEn: "Land & Journeys",
+                labelEn: "Land & Walks",
                 labelMl: "ഭൂമിയും യാത്രാദൂരവും",
                 Icon: MapPin,
               },
@@ -188,8 +191,8 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                 onClick={() => setDomain(id)}
                 className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
                   active
-                    ? "border-[#2563eb] bg-[#2563eb] text-white shadow-sm"
-                    : "border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-white/[0.03] text-slate-700 dark:text-slate-300 hover:border-[#3b82f6]"
+                    ? "border-[#9a743b] bg-[#9a743b] dark:border-[#d4b47b] dark:bg-[#d4b47b] text-white dark:text-[#1b1815] shadow-sm"
+                    : "border-[#1b1815]/12 dark:border-white/12 bg-white/75 dark:bg-white/[0.03] text-[#3a332b] dark:text-[#d6cec2] hover:border-[#9a743b]/60"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -199,6 +202,71 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
           })}
         </div>
       </div>
+
+      {/* Synced Interactive 3D Object Comparison Studio */}
+      {(() => {
+        const mapped3DDomain: Measure3DDomain =
+          domain === "weight"
+            ? "weight"
+            : domain === "volume"
+              ? "volume"
+              : "length";
+        const metricVal =
+          domain === "length"
+            ? totalSelectedM
+            : domain === "weight"
+              ? selectedWeightId === "talent-weight"
+                ? 34200
+                : selectedWeightId === "mina-weight"
+                  ? 570
+                  : selectedWeightId === "bekah"
+                    ? 5.7
+                    : selectedWeightId === "gerah"
+                      ? 0.57
+                      : 11.33
+              : domain === "volume"
+                ? selectedVolumeId === "log"
+                  ? 0.306
+                  : selectedVolumeId === "cab"
+                    ? 1.22
+                    : selectedVolumeId === "omer"
+                      ? 2.2
+                      : selectedVolumeId === "hin"
+                        ? 3.67
+                        : selectedVolumeId === "seah"
+                          ? 7.33
+                          : selectedVolumeId === "metretes"
+                            ? 39.4
+                            : 22
+                : 1.5;
+
+        return (
+          <Measure3DStage
+            locale={locale}
+            domain={mapped3DDomain}
+            onSelectDomain={(d) => {
+              if (d === "weight") setDomain("weight");
+              else if (d === "volume") setDomain("volume");
+              else if (d === "length") setDomain("length");
+            }}
+            unitId={
+              domain === "weight"
+                ? selectedWeightId
+                : domain === "volume"
+                  ? selectedVolumeId
+                  : cubitKey === "royal_518"
+                    ? "royal-cubit"
+                    : "common-cubit"
+            }
+            metricValue={metricVal}
+            labelEn="Interactive 3D Measure Model"
+            labelMl="സംവേദനാത്മക 3D മാതൃക"
+            subtitleEn="Drag to rotate · Changes automatically when you adjust sliders or weights below"
+            subtitleMl="തിരിക്കാൻ ഡ്രാഗ് ചെയ്യുക · താഴെയുള്ള സ്ലൈഡറുകൾ മാറ്റുമ്പോൾ 3D മാതൃകയും മാറും"
+            heightClass="h-[300px] sm:h-[340px]"
+          />
+        );
+      })()}
 
       {/* LAB 1: LENGTH & ANATOMICAL SCALE VS 1-METRE STICK */}
       {domain === "length" && (
@@ -219,8 +287,8 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                       onClick={() => setCubitKey(key)}
                       className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                         active
-                          ? "border-[#0d9488] bg-[#0d9488] text-white"
-                          : "border-slate-200 dark:border-white/12 bg-white/70 dark:bg-white/[0.03] text-slate-700 dark:text-slate-300 hover:border-[#0d9488]"
+                          ? "border-[#9a743b] bg-[#9a743b] dark:border-[#d4b47b] dark:bg-[#d4b47b] text-white dark:text-[#1b1815]"
+                          : "border-slate-200 dark:border-white/12 bg-white/70 dark:bg-white/[0.03] text-slate-700 dark:text-slate-300 hover:border-[#9a743b]"
                       }`}
                     >
                       {locale === "ml" ? CUBIT_STANDARDS[key].labelMl : CUBIT_STANDARDS[key].labelEn}
@@ -244,7 +312,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   step={0.5}
                   value={cubitQty}
                   onChange={(e) => setCubitQty(parseFloat(e.target.value))}
-                  className="flex-1 accent-[#2563eb] cursor-pointer"
+                  className="flex-1 accent-[#9a743b] cursor-pointer"
                 />
               </div>
             </div>
@@ -264,8 +332,8 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   }}
                   className={`rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                     Math.abs(cubitQty - b.cubits) < 0.01
-                      ? "border-[#3b82f6] bg-[#3b82f6]/12 text-[#2563eb] dark:text-[#60a5fa]"
-                      : "border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#3b82f6]"
+                      ? "border-[#9a743b] bg-[#9a743b]/14 text-[#7c5d2f] dark:border-[#d4b47b] dark:text-[#f4efe6]"
+                      : "border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#9a743b]"
                   }`}
                 >
                   {locale === "ml" ? b.labelMl : b.labelEn} ({b.ref})
@@ -288,9 +356,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                     onClick={() =>
                       onSelectUnitId(cubitKey === "royal_518" ? "royal-cubit" : "common-cubit")
                     }
-                    className="inline-flex items-center gap-1 font-semibold text-[#2563eb] dark:text-[#60a5fa] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
                   >
-                    <span>{locale === "ml" ? "വിശദാംശം" : "Open Dossier"}</span>
+                    <span>{locale === "ml" ? "വിശദാംശം" : "Open Guide"}</span>
                     <ArrowRight className="h-3 w-3" />
                   </button>
                 </div>
@@ -309,7 +377,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               </div>
 
               {/* Exact Scaled SVG Ruler (100 cm coordinate width so 44.5 cm vs 100 cm are true 1:1!) */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a] p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310] p-4 space-y-3">
                 <svg
                   viewBox="0 0 560 190"
                   role="img"
@@ -383,9 +451,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                     width={spanCm * 5}
                     height="24"
                     rx="3"
-                    fill="#2563eb"
+                    fill="#9a743b"
                     fillOpacity="0.2"
-                    stroke="#3b82f6"
+                    stroke="#9a743b"
                     strokeWidth="1.4"
                   />
                   <text x="36" y="104" fontSize="10" fontWeight="600" fill="currentColor">
@@ -399,9 +467,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                     width={handbreadthCm * 5}
                     height="22"
                     rx="3"
-                    fill="#0d9488"
+                    fill="#2f6f5e"
                     fillOpacity="0.24"
-                    stroke="#0d9488"
+                    stroke="#2f6f5e"
                     strokeWidth="1.4"
                   />
                   <text x={36 + handbreadthCm * 5} y="137" fontSize="10" fontWeight="600" fill="currentColor">
@@ -437,12 +505,12 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                       key={sub.id}
                       type="button"
                       onClick={() => onSelectUnitId(sub.id)}
-                      className="text-left rounded-lg border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#131926] px-2.5 py-1.5 hover:border-[#3b82f6] cursor-pointer transition-colors"
+                      className="text-left rounded-lg border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#1c1916] px-2.5 py-1.5 hover:border-[#9a743b] cursor-pointer transition-colors"
                     >
                       <p className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                         {locale === "ml" ? sub.nameMl : sub.nameEn}
                       </p>
-                      <p className="font-mono-tabular tabular-nums text-[11px] text-[#0d9488] dark:text-[#2dd4bf]">
+                      <p className="font-mono-tabular tabular-nums text-[11px] text-[#9a743b] dark:text-[#d4b47b]">
                         {sub.val}
                       </p>
                     </button>
@@ -454,12 +522,12 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
             {/* RIGHT: Modern 1-Metre Stick & Yardstick Side-by-Side Comparison */}
             <div className="surface-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2563eb] dark:text-[#60a5fa]">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9a743b] dark:text-[#d4b47b]">
                   {locale === "ml" ? "ആധുനിക 1-മീറ്റർ സ്കെയിൽ താരതമ്യം" : "Modern 1-Metre Stick & Stacked Scale"}
                 </p>
                 <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
                   {cubitQty.toFixed(1)} {locale === "ml" ? "മുഴം" : "Cubits"} ={" "}
-                  <span className="font-mono-tabular tabular-nums text-[#2563eb] dark:text-[#60a5fa]">
+                  <span className="font-mono-tabular tabular-nums text-[#9a743b] dark:text-[#d4b47b]">
                     {imperialTicks
                       ? `${totalSelectedFt.toFixed(2)} ft (${totalSelectedIn.toFixed(1)} in)`
                       : `${totalSelectedM.toFixed(2)} m (${totalSelectedCm.toFixed(0)} cm)`}
@@ -472,7 +540,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a] p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310] p-4 space-y-3">
                 {/* 1-Metre Stick SVG (exact 100 cm width = 500 px at 1 cm = 5 px) */}
                 <svg
                   viewBox="0 0 560 190"
@@ -542,7 +610,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                           width={clampedCm * 5 - 1}
                           height="24"
                           rx="3"
-                          fill={isPartial ? "#0d9488" : "#2563eb"}
+                          fill={isPartial ? "#2f6f5e" : "#9a743b"}
                           fillOpacity={isPartial ? 0.35 : 0.72}
                         />
                         <text
@@ -579,7 +647,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                     width={Math.min(500, (totalSelectedCm / 550) * 500)}
                     height="18"
                     rx="3"
-                    fill="#0d9488"
+                    fill="#2f6f5e"
                   />
                   <text
                     x={Math.min(480, 36 + (totalSelectedCm / 550) * 500)}
@@ -608,7 +676,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   </div>
                   <div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">1-Metre Ratio</p>
-                    <p className="font-mono-tabular tabular-nums font-semibold text-[#0d9488] dark:text-[#2dd4bf]">
+                    <p className="font-mono-tabular tabular-nums font-semibold text-[#9a743b] dark:text-[#d4b47b]">
                       {totalSelectedM.toFixed(2)}× metre sticks
                     </p>
                   </div>
@@ -659,7 +727,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
 
           <div className="grid gap-6 md:grid-cols-2 items-stretch">
             {/* Sub-Kilogram Domed Stone Weights vs 1 kg */}
-            <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a] p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310] p-4 space-y-3">
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 {locale === "ml"
                   ? "1 കിലോഗ്രാം (1,000 ഗ്രാം) ഉള്ളിലെ ചെറു തൂക്കങ്ങൾ"
@@ -671,11 +739,11 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                 <text x="28" y="36" fontSize="10.5" fontWeight="600" fill="currentColor">1 Kilogram Reference = 1,000 g (2.20 lb)</text>
 
                 {/* Israelite 50-shekel Mina = 570 g => 205 px */}
-                <rect x="20" y="60" width="205" height="24" rx="4" fill="#2563eb" fillOpacity="0.78" />
+                <rect x="20" y="60" width="205" height="24" rx="4" fill="#9a743b" fillOpacity="0.78" />
                 <text x="28" y="76" fontSize="10" fontWeight="600" fill="#ffffff">OT 50-Shekel Mina = 570 g (1.26 lb)</text>
 
                 {/* 30 Shekels (Judas / Exodus) = 340 g => 122 px */}
-                <rect x="20" y="100" width="122" height="24" rx="4" fill="#0d9488" fillOpacity="0.82" />
+                <rect x="20" y="100" width="122" height="24" rx="4" fill="#2f6f5e" fillOpacity="0.82" />
                 <text x="148" y="116" fontSize="10" fontWeight="600" fill="currentColor">30 Shekels Silver = 340 g (12 oz)</text>
 
                 {/* 1 Shekel = 11.33 g => 4.1 px visible marker + domed stone icon */}
@@ -685,14 +753,14 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               <button
                 type="button"
                 onClick={() => onSelectUnitId(selectedWeightId)}
-                className="text-xs font-semibold text-[#2563eb] dark:text-[#60a5fa] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
               >
-                {locale === "ml" ? "തിരഞ്ഞെടുത്ത ഭാരം തുറക്കുക" : "Open Weight Dossier"} →
+                {locale === "ml" ? "തിരഞ്ഞെടുത്ത ഭാരം തുറക്കുക" : "Open Weight Guide"} →
               </button>
             </div>
 
             {/* Heavy Scale: 1 Talent (34.2 kg) & Goliath's Armor (57 kg) vs 1 kg & 70 kg Person */}
-            <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a] p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310] p-4 space-y-3">
               <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 {locale === "ml"
                   ? "വൻ ഭാരങ്ങൾ: താലന്ത് (34.2 കി.ഗ്രാം) & ഗോല്യാത്തിന്റെ കവചം (57 കി.ഗ്രാം)"
@@ -712,7 +780,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   </span>
                 </div>
                 <div className="col-span-3 flex flex-col items-center gap-1">
-                  <div className="w-full h-28 rounded-md bg-gradient-to-t from-[#0d9488] to-[#2dd4bf] flex items-center justify-center text-[10px] font-bold text-[#090b10]">
+                  <div className="w-full h-28 rounded-md bg-gradient-to-t from-[#2f6f5e] to-[#5aa38e] flex items-center justify-center text-[10px] font-bold text-white">
                     56.7 kg
                   </div>
                   <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 text-center">
@@ -756,7 +824,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
           <div className="surface-panel rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#0d9488] dark:text-[#2dd4bf]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#9a743b] dark:text-[#d4b47b]">
                   {locale === "ml" ? "ധാന്യ-ദ്രാവക പാത്രങ്ങളുടെ ദൃശ്യ സ്കെയിൽ" : "Proportional Vessel Profiles vs. 1-Litre Units"}
                 </p>
                 <h3 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-white">
@@ -768,16 +836,16 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               <button
                 type="button"
                 onClick={() => onSelectUnitId(activeVessel.id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563eb] dark:text-[#60a5fa] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
               >
-                <span>{locale === "ml" ? "പൂർണ്ണ വിവരങ്ങൾ" : "Open Vessel Dossier"}</span>
+                <span>{locale === "ml" ? "പൂർണ്ണ വിവരങ്ങൾ" : "Open Vessel Guide"}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12 items-stretch">
               {/* Left CSS Grid of Proportional SVG Amphorae / Vessels */}
-              <div className="lg:col-span-7 grid grid-cols-7 gap-2 items-end rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a] p-4 min-h-[210px]">
+              <div className="lg:col-span-7 grid grid-cols-7 gap-2 items-end rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310] p-4 min-h-[210px]">
                 {vesselDefs.map((v) => {
                   const selected = v.id === activeVessel.id;
                   return (
@@ -786,7 +854,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                       type="button"
                       onClick={() => setSelectedVolumeId(v.id)}
                       className={`flex flex-col items-center justify-end gap-1.5 h-full rounded-lg p-1.5 cursor-pointer transition-colors ${
-                        selected ? "bg-[#0d9488]/12 ring-1 ring-[#0d9488]" : "hover:bg-slate-200/50 dark:hover:bg-white/[0.04]"
+                        selected ? "bg-[#9a743b]/14 ring-1 ring-[#9a743b]" : "hover:bg-[#1b1815]/5 dark:hover:bg-white/[0.04]"
                       }`}
                     >
                       <svg
@@ -797,9 +865,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                       >
                         <path
                           d="M14 6 L26 6 L24 14 C32 20, 34 38, 27 54 L13 54 C6 38, 8 20, 16 14 Z"
-                          fill={selected ? "#0d9488" : "#3b82f6"}
+                          fill={selected ? "#9a743b" : "#c7a46b"}
                           fillOpacity={selected ? 0.78 : 0.35}
-                          stroke={selected ? "#0f766e" : "#2563eb"}
+                          stroke={selected ? "#7c5d2f" : "#9a743b"}
                           strokeWidth="1.5"
                         />
                       </svg>
@@ -815,12 +883,12 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               </div>
 
               {/* Right CSS Grid of 1-Litre Reference Bottles */}
-              <div className="lg:col-span-5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/70 dark:bg-[#0d111a] p-4 flex flex-col justify-between space-y-3">
+              <div className="lg:col-span-5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-[#161310] p-4 flex flex-col justify-between space-y-3">
                 <div>
                   <p className="font-display text-base font-semibold text-slate-900 dark:text-white">
                     {locale === "ml" ? activeVessel.nameMl : activeVessel.nameEn}
                   </p>
-                  <p className="font-mono-tabular text-xs text-[#0d9488] dark:text-[#2dd4bf] mt-0.5">
+                  <p className="font-mono-tabular text-xs text-[#9a743b] dark:text-[#d4b47b] mt-0.5">
                     {activeVessel.ratioEn}
                   </p>
                 </div>
@@ -829,19 +897,22 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   {activeVessel.liters < 1 ? (
                     <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
                       <div className="h-12 w-7 rounded border border-slate-300 dark:border-white/20 overflow-hidden flex flex-col justify-end bg-slate-100 dark:bg-white/[0.04]">
-                        <div className="h-[31%] bg-[#0d9488]" />
+                        <div className="h-[31%] bg-[#9a743b]" />
                       </div>
                       <span>30.6% of one 1-Litre bottle (≈ 306 mL)</span>
                     </div>
                   ) : (
                     Array.from({ length: Math.min(40, bottleCount) }).map((_, i) => (
-                      <div
+                      <motion.div
                         key={i}
+                        initial={{ scaleY: 0, opacity: 0 }}
+                        animate={{ scaleY: 1, opacity: 0.9 }}
+                        transition={{ duration: 0.22, delay: Math.min(0.4, i * 0.012) }}
                         title="1 Litre"
-                        className="h-7 w-4 rounded-sm bg-gradient-to-t from-[#0d9488] to-[#3b82f6] opacity-85 flex items-center justify-center text-[8px] font-bold text-white"
+                        className="h-7 w-4 origin-bottom rounded-sm bg-gradient-to-t from-[#9a743b] to-[#c7a46b] flex items-center justify-center text-[8px] font-bold text-white"
                       >
                         1L
-                      </div>
+                      </motion.div>
                     ))
                   )}
                 </div>
@@ -879,7 +950,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   onClick={() => setCubitKey(key)}
                   className={`rounded-lg border px-2.5 py-1 font-semibold cursor-pointer ${
                     cubitKey === key
-                      ? "border-[#2563eb] bg-[#2563eb] text-white"
+                      ? "border-[#9a743b] bg-[#9a743b] dark:border-[#d4b47b] dark:bg-[#d4b47b] text-white dark:text-[#1b1815]"
                       : "border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-300"
                   }`}
                 >
@@ -893,7 +964,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
             viewBox="0 0 720 265"
             role="img"
             aria-label="Scale side-by-side comparison of Noah's Ark, FIFA football pitch, Tabernacle courtyard, Solomon's Temple, and Olympic pool"
-            className="w-full h-auto rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a]"
+            className="w-full h-auto rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310]"
           >
             {/* Scale: 1 metre = 4 px, start x = 35 */}
             {/* 1. Noah's Ark: 300 x 50 cubits */}
@@ -913,7 +984,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
             </text>
 
             {/* 2. Modern Soccer Field (105 m) for direct width alignment */}
-            <rect x="35" y="102" width={105 * 4} height="34" rx="3" fill="#0d9488" fillOpacity="0.16" stroke="#0d9488" strokeWidth="1.4" strokeDasharray="4 2" />
+            <rect x="35" y="102" width={105 * 4} height="34" rx="3" fill="#2f6f5e" fillOpacity="0.16" stroke="#2f6f5e" strokeWidth="1.4" strokeDasharray="4 2" />
             <text x="45" y="123" fontSize="11" fontWeight="600" fill="currentColor">
               Standard Soccer Pitch (105 m long — shorter than Noah&apos;s Ark!)
             </text>
@@ -925,9 +996,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               width={100 * (cubitStd.cm / 100) * 4}
               height="48"
               rx="3"
-              fill="#3b82f6"
+              fill="#9a743b"
               fillOpacity="0.14"
-              stroke="#3b82f6"
+              stroke="#9a743b"
               strokeWidth="1.5"
               strokeDasharray="4 2"
             />
@@ -937,7 +1008,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               width={30 * (cubitStd.cm / 100) * 4}
               height="16"
               rx="2"
-              fill="#2563eb"
+              fill="#9a743b"
               fillOpacity="0.55"
             />
             <text x="35" y="216" fontSize="10.5" fill="currentColor">
@@ -951,9 +1022,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               width={60 * (cubitStd.cm / 100) * 4}
               height="36"
               rx="2"
-              fill="#0d9488"
+              fill="#2f6f5e"
               fillOpacity="0.25"
-              stroke="#0d9488"
+              stroke="#2f6f5e"
               strokeWidth="1.5"
             />
             <text x="255" y="216" fontSize="10.5" fill="currentColor">
@@ -983,10 +1054,10 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                 key={link.id}
                 type="button"
                 onClick={() => onSelectUnitId(link.id)}
-                className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 font-semibold text-slate-800 dark:text-slate-200 hover:border-[#3b82f6] cursor-pointer transition-colors"
+                className="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 font-semibold text-slate-800 dark:text-slate-200 hover:border-[#9a743b] cursor-pointer transition-colors"
               >
                 <span>{locale === "ml" ? link.titleMl : link.titleEn}</span>
-                <ArrowRight className="h-3.5 w-3.5 text-[#2563eb] dark:text-[#60a5fa]" />
+                <ArrowRight className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
               </button>
             ))}
           </div>
@@ -998,7 +1069,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
         <div className="grid gap-6 md:grid-cols-2 items-stretch">
           <div className="surface-panel rounded-2xl p-5 space-y-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#2563eb] dark:text-[#60a5fa]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#9a743b] dark:text-[#d4b47b]">
                 {locale === "ml" ? "യാത്രാദൂര താരതമ്യം" : "Travel Distances vs. 1 km / 10 km"}
               </p>
               <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
@@ -1023,7 +1094,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   className="w-full text-left space-y-1 group cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-slate-800 dark:text-slate-200 group-hover:text-[#2563eb]">
+                    <span className="font-medium text-slate-800 dark:text-slate-200 group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b]">
                       {locale === "ml" ? d.labelMl : d.labelEn}
                     </span>
                     <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
@@ -1033,7 +1104,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                   <div className="h-2.5 w-full rounded-md bg-slate-200/75 dark:bg-white/8 overflow-hidden">
                     <div
                       style={{ width: `${d.pct}%` }}
-                      className="h-full rounded-md bg-gradient-to-r from-[#2563eb] to-[#0d9488]"
+                      className="h-full rounded-md bg-gradient-to-r from-[#9a743b] to-[#c7a46b]"
                     />
                   </div>
                 </button>
@@ -1043,7 +1114,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
 
           <div className="surface-panel rounded-2xl p-5 space-y-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#0d9488] dark:text-[#2dd4bf]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#9a743b] dark:text-[#d4b47b]">
                 {locale === "ml" ? "കാർഷിക ഭൂമി വിസ്തീർണ്ണം" : "Biblical Land Area vs. 1 Hectare (10,000 m²)"}
               </p>
               <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
@@ -1053,7 +1124,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               </h3>
             </div>
 
-            <div className="grid grid-cols-10 gap-1 p-3 rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#f8fafc] dark:bg-[#0d111a]">
+            <div className="grid grid-cols-10 gap-1 p-3 rounded-xl border border-slate-200/80 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310]">
               {Array.from({ length: 100 }).map((_, idx) => {
                 // 1 yoke/acre ≈ 2,500 m2 (25% of 10,000 m2 hectare = 25 cells of 100 m2 each)
                 const inYoke = idx < 25;
@@ -1063,7 +1134,7 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
                     title={inYoke ? "Within 1 Biblical Yoke / Tsemed (~2,500 m²)" : "Remaining 1 Hectare"}
                     className={`h-3.5 rounded-[2px] ${
                       inYoke
-                        ? "bg-[#0d9488]"
+                        ? "bg-[#9a743b]"
                         : "bg-slate-200/80 dark:bg-white/10"
                     }`}
                   />
@@ -1078,9 +1149,9 @@ export function VisualComparisonPanel({ locale, onSelectUnitId }: Props) {
               <button
                 type="button"
                 onClick={() => onSelectUnitId("yoke-acre")}
-                className="font-semibold text-[#2563eb] dark:text-[#60a5fa] hover:underline cursor-pointer whitespace-nowrap"
+                className="font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer whitespace-nowrap"
               >
-                {locale === "ml" ? "തുറക്കുക" : "Open Dossier"} →
+                {locale === "ml" ? "തുറക്കുക" : "Open Guide"} →
               </button>
             </div>
           </div>

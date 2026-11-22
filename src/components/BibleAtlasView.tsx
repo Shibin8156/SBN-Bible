@@ -303,9 +303,14 @@ export function BibleAtlasView({
   async function runMapsGrounding(customPrompt?: string) {
     const promptToSend = (customPrompt ?? groundingQuery).trim();
     const cacheKey = `${selected.id}|${promptToSend.toLowerCase()}|${groundingBias}|${locale}`;
-    const memStore = (runMapsGrounding as unknown as { _cache?: Map<string, MapsGroundingResponse> })._cache
-      ?? ((runMapsGrounding as unknown as { _cache?: Map<string, MapsGroundingResponse> })._cache = new Map());
-    const cached = memStore.get(cacheKey);
+    const fnWithCache = runMapsGrounding as unknown as {
+      _cache?: Record<string, MapsGroundingResponse>;
+    };
+    if (!fnWithCache._cache) {
+      fnWithCache._cache = Object.create(null) as Record<string, MapsGroundingResponse>;
+    }
+    const memStore = fnWithCache._cache;
+    const cached = memStore[cacheKey];
     if (cached) {
       setGroundingError(null);
       setGroundingResult(cached);
@@ -355,7 +360,7 @@ export function BibleAtlasView({
         summary: data.summary || "",
         mapsLinks: Array.isArray(data.mapsLinks) ? data.mapsLinks : [],
       };
-      memStore.set(cacheKey, nextResult);
+      memStore[cacheKey] = nextResult;
       setGroundingResult(nextResult);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -559,7 +564,7 @@ export function BibleAtlasView({
                     <span>Loading Google Maps Platform...</span>
                   </div>
                 ) : mapsApiKey ? (
-                  <div className="h-[340px] sm:h-[480px] w-full relative">
+                  <div data-testid="atlas-map-container" className="h-[340px] sm:h-[480px] w-full relative">
                     <APIProvider
                       apiKey={mapsApiKey}
                       language={locale === "ml" ? "ml" : "en"}

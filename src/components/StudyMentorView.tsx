@@ -327,7 +327,7 @@ export function StudyMentorView({
 
     setLoading(true);
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 55000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 75000);
 
     try {
       const resp = await fetch("/api/study/generate", {
@@ -886,13 +886,22 @@ export function StudyMentorView({
                 aria-label="Scripture translation"
                 value={translationId}
                 onChange={(e) => setTranslationId(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-white/14 bg-white/[0.06] px-3 py-2 text-xs font-medium text-[#e7dfd3] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6]"
+                className="min-h-[40px] rounded-xl border border-white/14 bg-white/[0.06] px-3 py-2 text-xs font-medium text-[#e7dfd3] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92]"
               >
-                {TRANSLATIONS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.code} ({t.languageCode.toUpperCase()})
-                  </option>
-                ))}
+                <optgroup label="English Editions">
+                  {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code} — {t.fullName}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Malayalam Editions (മലയാളം)">
+                  {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code} — {t.nativeName}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
 
               <select

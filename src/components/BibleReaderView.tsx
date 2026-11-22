@@ -687,11 +687,20 @@ export function BibleReaderView({
               onChange={(e) => setPrimaryId(e.target.value)}
               className="max-w-[140px] sm:max-w-none truncate rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/92 dark:bg-[#1c1916] px-3 sm:px-3.5 py-1.5 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
             >
-              {TRANSLATIONS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code} — {t.nativeName}
-                </option>
-              ))}
+              <optgroup label={locale === "ml" ? "English Editions" : "English Editions"}>
+                {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.code} — {t.nativeName}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={locale === "ml" ? "മലയാളം പതിപ്പുകൾ" : "Malayalam Editions"}>
+                {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.code} — {t.nativeName}
+                  </option>
+                ))}
+              </optgroup>
             </select>
 
             <button
@@ -716,11 +725,20 @@ export function BibleReaderView({
                 onChange={(e) => setCompareId(e.target.value)}
                 className="max-w-[88px] sm:max-w-none truncate rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/92 dark:bg-[#1c1916] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
               >
-                {TRANSLATIONS.filter((t) => t.id !== primaryId).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.code}
-                  </option>
-                ))}
+                <optgroup label="English">
+                  {TRANSLATIONS.filter((t) => t.languageCode === "en" && t.id !== primaryId).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="മലയാളം">
+                  {TRANSLATIONS.filter((t) => t.languageCode === "ml" && t.id !== primaryId).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             )}
 
@@ -1012,36 +1030,25 @@ export function BibleReaderView({
         ) : verseNumbers.length === 0 ? (
           <div className="surface-panel rounded-2xl p-8 text-center space-y-3">
             <p className="font-display text-xl font-semibold text-slate-900 dark:text-white">
-              {metaByTrans[primaryId]?.requiresLicenseOrImport
-                ? `${TRANSLATIONS.find((t) => t.id === primaryId)?.code || primaryId} requires a licensed API key or local pack`
-                : "Chapter not yet cached for this translation"}
+              {locale === "ml"
+                ? "ഈ അധ്യായം ഇപ്പോൾ ഓഫ്‌ലൈനിൽ ലഭ്യമല്ല"
+                : "Chapter unavailable offline for this translation"}
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-              SBN BIBLE never invents or scrapes copyrighted Scripture text.{" "}
-              {metaByTrans[primaryId]?.requiresLicenseOrImport
-                ? "Configure API_BIBLE_KEY in AI Studio Secrets for live licensed NKJV, MSG, or MALOVBSI access, or import your licensed JSON pack in Display Settings. Open-licensed WEB, KJV, IRVMAL, and ML-1910 load all 1,189 chapters immediately."
-                : "Switch to WEB, KJV, IRVMAL, or ML-1910 to read all 1,189 chapters, or import a local JSON pack in Display Settings."}
+              {locale === "ml"
+                ? "ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിക്കുക അല്ലെങ്കിൽ മറ്റ് ഇംഗ്ലീഷ് / മലയാളം പതിപ്പുകൾ (WEB, BSB, KJV, IRVMAL, ML-MCB, ML-1910) തിരഞ്ഞെടുക്കുക."
+                : "Check your internet connection to load this chapter, or save the book for offline reading in Display Settings."}
             </p>
           </div>
         ) : (
           <div className="space-y-2">
-            {/* Parallel Headers & Unloaded Column Notice */}
+            {/* Parallel Headers */}
             {activeIds.length > 1 && (
               <div className="hidden md:grid grid-cols-2 gap-8 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
                 {activeIds.map((tId) => {
                   const meta = TRANSLATIONS.find((t) => t.id === tId);
                   return <div key={tId}>{meta?.nativeName || tId}</div>;
                 })}
-              </div>
-            )}
-
-            {activeIds.some((tId) => (versesByTrans[tId]?.length || 0) === 0 && metaByTrans[tId]?.requiresLicenseOrImport) && (
-              <div className="surface-panel rounded-2xl px-4 py-3 text-xs text-[#574f46] dark:text-[#c7bfb4]">
-                {activeIds
-                  .filter((tId) => (versesByTrans[tId]?.length || 0) === 0 && metaByTrans[tId]?.requiresLicenseOrImport)
-                  .map((tId) => TRANSLATIONS.find((t) => t.id === tId)?.code || tId)
-                  .join(", ")}{" "}
-                is a copyrighted edition. Add <span className="font-mono-tabular font-semibold">API_BIBLE_KEY</span> in AI Studio Secrets or import a licensed JSON pack in Display Settings.
               </div>
             )}
 

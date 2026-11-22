@@ -651,6 +651,8 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
 
   return (
     <div
+      data-testid="sanctuary-3d-canvas"
+      data-exhibit-id={exhibitId}
       className="fixed inset-0 z-50 bg-[#0b0e14] text-slate-100 overflow-hidden select-none"
       role="region"
       aria-label={locale === "ml" ? "3D ബൈബിൾ ശില്പശാല" : "3D Sacred Architecture Studio"}

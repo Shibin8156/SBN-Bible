@@ -14,9 +14,11 @@ import {
   TIMELINE_EVENTS,
   TOPICS_CUSTOMS_DATA,
   VISUAL_GALLERY,
+  type VisualGalleryPlate,
 } from "../data/encyclopedia";
-import { BookOpen, Clock, Compass, MapPin, Quote, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
+import { BookOpen, Clock, Compass, Film, MapPin, Quote, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
+import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
 
 interface Props {
   locale: Locale;
@@ -65,6 +67,7 @@ export function ExploreView({
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [lightboxPlateId, setLightboxPlateId] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState<1 | 1.6 | 2.2>(1);
+  const [animatePlate, setAnimatePlate] = useState<VisualGalleryPlate | null>(null);
 
   useEffect(() => {
     if (!lightboxPlateId) return;
@@ -226,7 +229,7 @@ export function ExploreView({
         </div>
 
         {/* Interactive Sub-navigation Tabs — Smoked Obsidian Architectural Strip */}
-        <div className="flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto no-scrollbar rounded-full sm:rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_34px_-16px_rgba(27,24,21,0.35)]">
+        <div className="flex flex-nowrap items-center justify-between gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_34px_-16px_rgba(27,24,21,0.35)]">
           {sectionTabs.map((tab) => {
             const isActive = activeSection === tab.id;
             return (
@@ -234,7 +237,7 @@ export function ExploreView({
                 key={tab.id}
                 type="button"
                 onClick={() => onChangeSection(tab.id)}
-                className={`relative rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`relative rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   isActive
                     ? "text-[#1b1815]"
                     : "text-[#d6cec2] hover:text-white"
@@ -1315,9 +1318,15 @@ export function ExploreView({
             </div>
           )}
 
-          {/* 7. VISUAL BIBLE GALLERY + FULLSCREEN ZOOM LIGHTBOX */}
+          {/* 7. VISUAL BIBLE GALLERY + IMAGE-TO-VIDEO STUDIO + FULLSCREEN ZOOM LIGHTBOX */}
           {activeSection === "visuals" && (
-            <>
+            <div className="space-y-8">
+              <PhotoAnimateStudio
+                locale={locale}
+                externalPlate={animatePlate}
+                onClearExternalPlate={() => setAnimatePlate(null)}
+              />
+
               <div className="grid gap-6 md:grid-cols-2">
                 {VISUAL_GALLERY.map((plate) => (
                   <figure
@@ -1343,7 +1352,7 @@ export function ExploreView({
                         <span>{locale === "ml" ? "സൂം ചെയ്യുക" : "Inspect Plate"}</span>
                       </span>
                     </button>
-                    <figcaption className="p-5 sm:p-6 space-y-2.5 flex-1 flex flex-col justify-between">
+                    <figcaption className="p-5 sm:p-6 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-1.5">
                         <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
                           {plate.classification} · Ref: {plate.relatedPlaceOrRef}
@@ -1355,9 +1364,17 @@ export function ExploreView({
                           {locale === "ml" ? plate.captionMl : plate.captionEn}
                         </p>
                       </div>
-                      <p className="border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 text-xs text-[#6b6257] dark:text-[#a99f92]">
-                        Provenance: {plate.provenanceNoteEn}
-                      </p>
+                      <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        <span className="flex-1 min-w-[180px]">Provenance: {plate.provenanceNoteEn}</span>
+                        <button
+                          type="button"
+                          onClick={() => setAnimatePlate(plate)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/10 dark:bg-[#d4b47b]/12 px-3 py-1 text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:bg-[#9a743b] hover:text-white dark:hover:bg-[#d4b47b] dark:hover:text-[#12100e] cursor-pointer transition-colors shrink-0"
+                        >
+                          <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{locale === "ml" ? "വീഡിയോയാക്കുക" : "Animate"}</span>
+                        </button>
+                      </div>
                     </figcaption>
                   </figure>
                 ))}
@@ -1447,16 +1464,29 @@ export function ExploreView({
                           </p>
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a99f92]">
                             <span>Provenance: {plate.provenanceNoteEn}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setLightboxPlateId(null);
-                                onOpenStudyMentor(plate.titleEn);
-                              }}
-                              className="font-semibold text-[#d4b47b] hover:underline cursor-pointer"
-                            >
-                              {locale === "ml" ? "പഠന സഹായിയിൽ തുറക്കുക →" : "Study in Mentor →"}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLightboxPlateId(null);
+                                  setAnimatePlate(plate);
+                                }}
+                                className="inline-flex items-center gap-1 font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                              >
+                                <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{locale === "ml" ? "വീഡിയോയാക്കുക" : "Animate Plate"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLightboxPlateId(null);
+                                  onOpenStudyMentor(plate.titleEn);
+                                }}
+                                className="font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                              >
+                                {locale === "ml" ? "പഠന സഹായിയിൽ തുറക്കുക →" : "Study in Mentor →"}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </motion.div>
@@ -1464,7 +1494,7 @@ export function ExploreView({
                   );
                 })()}
               </AnimatePresence>
-            </>
+            </div>
           )}
 
           {/* 8. SCRIPTURE QUIZZES */}

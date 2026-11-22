@@ -16,16 +16,24 @@ import type {
   PatternCategoryId,
   PatternStudy,
 } from "./src/types/patterns.ts";
+import { validateVideoAnimationRequest } from "./src/lib/video-animate.ts";
+import { MEASUREMENTS_DATA } from "./src/data/measurements.ts";
+import {
+  buildMeasureExplainPrompt,
+  normalizeMeasureAiResponse,
+  validateMeasureExplainRequest,
+  type MeasureAiExplainResponse,
+} from "./src/lib/measures-ai.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(express.json({ limit: "15mb" }));
+app.use(express.json({ limit: "25mb" }));
 
-function createGeminiClient(apiKey: string) {
+function createGeminiClient(apiKey: string, timeoutMs = 45000) {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      timeout: 35000,
+      timeout: timeoutMs,
       headers: {
         "User-Agent": "aistudio-build",
       },
@@ -70,6 +78,7 @@ class TimedAiCache<T> {
 const studyAiCache = new TimedAiCache<Record<string, any>>(120);
 const patternAiCache = new TimedAiCache<PatternStudy>(120);
 const mapsAiCache = new TimedAiCache<{ summary: string; mapsLinks: any[] }>(100);
+const measuresAiCache = new TimedAiCache<MeasureAiExplainResponse>(120);
 const inFlightAiTasks = new Map<string, Promise<any>>();
 
 function runDeduplicated<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -127,11 +136,11 @@ function classifyGeminiError(err: unknown, fallbackMessage: string): {
 } {
   const msg = err instanceof Error ? err.message : String(err || fallbackMessage);
   console.error("[Gemini AI Error]", msg);
-  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(msg)) {
+  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|billing|paid|FAILED_PRECONDITION|NOT_FOUND|404/i.test(msg)) {
     return {
-      status: 503,
+      status: 403,
       message:
-        "Gemini API key is invalid or unauthorized. Please verify GEMINI_API_KEY in Settings > Secrets.",
+        "Video and paid-tier Gemini models require a valid paid Gemini API key in Settings > Secrets.",
     };
   }
   if (/RESOURCE_EXHAUSTED|429|quota/i.test(msg)) {
@@ -550,13 +559,24 @@ function normalizePatternStudy(
 
 // In-memory cache for fetched chapters
 const chapterFetchCache = new Map<string, VerseEntry[]>();
-const apiBibleIdCache = new Map<string, string>();
 
 const HELLOAO_MAP: Record<string, { remoteId: string; label: string }> = {
   "ml-irvmal": { remoteId: "mal_irv", label: "HelloAO (IRVMAL CC BY-SA 4.0)" },
+  "ml-mcb": { remoteId: "mal_bib", label: "HelloAO (Malayalam Contemporary Bible CC BY-SA 4.0)" },
   "ml-sat": { remoteId: "mal_fbf", label: "HelloAO (Satyavedapusthakam 1910)" },
   "en-web": { remoteId: "ENGWEBP", label: "HelloAO (WEB)" },
+  "en-bsb": { remoteId: "BSB", label: "HelloAO (Berean Standard Bible)" },
   "en-kjv": { remoteId: "eng_kjv", label: "HelloAO (KJV)" },
+  "en-asv": { remoteId: "eng_asv", label: "HelloAO (ASV 1901)" },
+  "en-bbe": { remoteId: "eng_bbe", label: "HelloAO (Bible in Basic English)" },
+  "en-fbv": { remoteId: "eng_fbv", label: "HelloAO (Free Bible Version)" },
+};
+
+const BIBLE_API_TRANS_MAP: Record<string, string> = {
+  "en-web": "web",
+  "en-kjv": "kjv",
+  "en-asv": "asv",
+  "en-bbe": "bbe",
 };
 
 async function fetchHelloAoChapter(
@@ -603,90 +623,6 @@ async function fetchHelloAoChapter(
   }
 }
 
-async function resolveApiBibleId(translationId: string, apiKey: string): Promise<string | null> {
-  const envMap: Record<string, string | undefined> = {
-    "en-nkjv": process.env.API_BIBLE_NKJV_ID,
-    "en-msg": process.env.API_BIBLE_MSG_ID,
-    "ml-ovbsi": process.env.API_BIBLE_MALOVBSI_ID,
-  };
-  if (envMap[translationId]) return envMap[translationId]!;
-  if (apiBibleIdCache.has(translationId)) return apiBibleIdCache.get(translationId)!;
-
-  const abbrMap: Record<string, string[]> = {
-    "en-nkjv": ["NKJV"],
-    "en-msg": ["MSG"],
-    "ml-ovbsi": ["MALOVBSI", "MALOV"],
-  };
-  const targets = abbrMap[translationId];
-  if (!targets) return null;
-
-  try {
-    const resp = await fetch("https://rest.api.bible/v1/bibles", {
-      headers: { "api-key": apiKey },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as {
-      data?: Array<{ id: string; abbreviation?: string; abbreviationLocal?: string; name?: string }>;
-    };
-    const match = json.data?.find((b) =>
-      targets.some(
-        (t) =>
-          b.abbreviation?.toUpperCase() === t ||
-          b.abbreviationLocal?.toUpperCase() === t ||
-          b.name?.toUpperCase().includes(t)
-      )
-    );
-    if (match?.id) {
-      apiBibleIdCache.set(translationId, match.id);
-      return match.id;
-    }
-  } catch {
-    // Fall through cleanly
-  }
-  return null;
-}
-
-async function fetchApiBibleChapter(
-  translationId: string,
-  bookId: string,
-  chapter: number
-): Promise<VerseEntry[] | null> {
-  const apiKey = process.env.API_BIBLE_KEY;
-  if (!apiKey) return null;
-
-  const bibleId = await resolveApiBibleId(translationId, apiKey);
-  if (!bibleId) return null;
-
-  try {
-    const resp = await fetch(
-      `https://rest.api.bible/v1/bibles/${encodeURIComponent(bibleId)}/chapters/${encodeURIComponent(`${bookId}.${chapter}`)}?content-type=text&include-verse-numbers=true&include-titles=false`,
-      {
-        headers: { "api-key": apiKey },
-        signal: AbortSignal.timeout(9000),
-      }
-    );
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as { data?: { content?: string } };
-    const raw = json.data?.content;
-    if (!raw) return null;
-
-    // Parse "[1] text [2] text" format returned by API.Bible text endpoint
-    const matches = Array.from(raw.matchAll(/\[(\d+)\]\s*([\s\S]*?)(?=\[\d+\]|$)/g));
-    const verses: VerseEntry[] = matches
-      .map((m) => ({
-        verse: parseInt(m[1], 10),
-        verseKey: `${bookId}.${chapter}.${parseInt(m[1], 10)}`,
-        text: m[2].replace(/\s+/g, " ").trim(),
-      }))
-      .filter((v) => v.text.length > 0);
-
-    return verses.length > 0 ? verses : null;
-  } catch {
-    return null;
-  }
-}
-
 async function getChapterVerses(
   translationId: string,
   bookSlug: string,
@@ -699,19 +635,19 @@ async function getChapterVerses(
     return { verses: chapterFetchCache.get(key)!, sourceNote: "Cached Chapter" };
   }
 
-  // 1. Open-licensed full-chapter fetch via HelloAO (IRVMAL, ML-1910, and EN fallback)
-  if (translationId === "ml-irvmal" || translationId === "ml-sat") {
-    const cfg = HELLOAO_MAP[translationId];
-    const remoteVerses = await fetchHelloAoChapter(cfg.remoteId, book.id, chapter);
+  // 1. Open-licensed full-chapter fetch via HelloAO across all supported EN & ML editions
+  const helloCfg = HELLOAO_MAP[translationId];
+  if (helloCfg) {
+    const remoteVerses = await fetchHelloAoChapter(helloCfg.remoteId, book.id, chapter);
     if (remoteVerses && remoteVerses.length > 0) {
       chapterFetchCache.set(key, remoteVerses);
-      return { verses: remoteVerses, sourceNote: cfg.label };
+      return { verses: remoteVerses, sourceNote: helloCfg.label };
     }
   }
 
-  // 2. English Public Domain chapters via bible-api.com with HelloAO fallback
-  if (translationId === "en-web" || translationId === "en-kjv") {
-    const apiTrans = translationId === "en-kjv" ? "kjv" : "web";
+  // 2. Fallback for Public Domain English chapters via bible-api.com
+  const apiTrans = BIBLE_API_TRANS_MAP[translationId];
+  if (apiTrans) {
     try {
       const resp = await fetch(
         `https://bible-api.com/${book.apiName}+${chapter}?translation=${apiTrans}`,
@@ -732,40 +668,16 @@ async function getChapterVerses(
         }
       }
     } catch {
-      // Fallback to HelloAO below
-    }
-
-    const cfg = HELLOAO_MAP[translationId];
-    if (cfg) {
-      const remoteVerses = await fetchHelloAoChapter(cfg.remoteId, book.id, chapter);
-      if (remoteVerses && remoteVerses.length > 0) {
-        chapterFetchCache.set(key, remoteVerses);
-        return { verses: remoteVerses, sourceNote: cfg.label };
-      }
+      // Fall through to local curated corpus below
     }
   }
 
-  // 3. Licensed copyrighted editions via API.Bible (when API_BIBLE_KEY is configured)
-  if (translationId === "en-nkjv" || translationId === "en-msg" || translationId === "ml-ovbsi") {
-    const licensed = await fetchApiBibleChapter(translationId, book.id, chapter);
-    if (licensed && licensed.length > 0) {
-      chapterFetchCache.set(key, licensed);
-      return { verses: licensed, sourceNote: "API.Bible Licensed Stream" };
-    }
-    return {
-      verses: [],
-      sourceNote:
-        "Copyrighted edition — configure API_BIBLE_KEY in server Secrets or import a licensed JSON pack in Display Settings.",
-      requiresLicenseOrImport: true,
-    };
-  }
-
-  // 4. Verified local curated corpus fallback
+  // 3. Verified local curated corpus fallback
   if (CURATED_CHAPTERS[key]) {
     return { verses: CURATED_CHAPTERS[key], sourceNote: "Verified Local Corpus" };
   }
 
-  return { verses: [], sourceNote: "Not yet imported locally" };
+  return { verses: [], sourceNote: "Not available offline yet" };
 }
 
 // Endpoint: Fetch chapter in 1 or more translations (supports parallel reading)
@@ -1081,6 +993,7 @@ STRICT ACCURACY & EPISTEMIC RULES:
   };
 
   try {
+    const startMs = Date.now();
     const parsed = await runDeduplicated(cacheKey, () =>
       generateJsonWithRetry(
         (model, thinkingLevel) =>
@@ -1089,14 +1002,17 @@ STRICT ACCURACY & EPISTEMIC RULES:
             contents: `Generate an accurate inductive Bible study JSON from this context:\n${groundedPayload}`,
             config: {
               systemInstruction,
-              thinkingConfig: { thinkingLevel },
+              ...(model === "gemini-3.1-flash-lite"
+                ? {}
+                : { thinkingConfig: { thinkingLevel } }),
               responseMimeType: "application/json",
               responseSchema,
             },
           }),
-        "gemini-4-hydrogen"
+        "gemini-3.1-flash-lite"
       )
     );
+    console.log(`[Study AI] synthesized "${trimmedQuery}" (${depth}) in ${Date.now() - startMs}ms`);
     const normalizedStudy = {
       title: String(parsed.title || trimmedQuery),
       passageOrTopic: String(parsed.passageOrTopic || trimmedQuery),
@@ -1534,6 +1450,7 @@ BIBLICAL INTEGRITY RULES:
   };
 
   try {
+    const startMs = Date.now();
     const study = await runDeduplicated(cacheKey, async () => {
       const raw = await generateJsonWithRetry(
         (model, thinkingLevel) =>
@@ -1555,13 +1472,16 @@ ${JSON.stringify({
 Pick dotGridMotif from: "number_forty", "number_seven", "number_twelve", "wilderness", "creation", "water", "lamb", "crossing", "servant", "covenant_bridge", "sanctuary", "three_days", "contrast_scales", "eden_city", "scroll_pattern".`,
             config: {
               systemInstruction,
-              thinkingConfig: { thinkingLevel },
+              ...(model === "gemini-3.1-flash-lite"
+                ? {}
+                : { thinkingConfig: { thinkingLevel } }),
               responseMimeType: "application/json",
               responseSchema,
             },
           }),
-        "gemini-4-hydrogen"
+        "gemini-3.1-flash-lite"
       );
+      console.log(`[Patterns AI] synthesized "${trimmed}" in ${Date.now() - startMs}ms`);
       return normalizePatternStudy(raw, trimmed, categoryId, studyLanguage);
     });
 
@@ -1769,6 +1689,186 @@ app.post("/api/audio/transcribe", async (req, res) => {
     });
   } catch (err) {
     const classified = classifyGeminiError(err, "Audio transcription failed");
+    res.status(classified.status).json({ error: classified.message });
+  }
+});
+
+// Endpoint: Animate an uploaded/selected still photo into video via Gemini Interactions API (gemini-omni-1.2-flash)
+app.post("/api/video/animate", async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(503).json({
+      error:
+        "GEMINI_API_KEY is not configured in Settings > Secrets. Video generation with Gemini Omni Flash requires a paid Gemini API key.",
+    });
+    return;
+  }
+
+  const validation = validateVideoAnimationRequest(req.body ?? {});
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    apiVersion: "v1beta",
+    httpOptions: {
+      timeout: 310000,
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+
+  try {
+    const interaction = await ai.interactions.create(
+      {
+        model: "gemini-omni-1.2-flash",
+        input: [
+          {
+            type: "image",
+            mime_type: validation.mimeType,
+            data: validation.imageBase64,
+          },
+          {
+            type: "text",
+            text: validation.prompt,
+          },
+        ],
+        background: false,
+        store: false,
+        stream: false,
+        response_format: {
+          type: "video",
+          aspect_ratio: validation.aspectRatio,
+        },
+      },
+      { timeout: 300000 }
+    );
+
+    const videoPart = interaction.output_video;
+    if (videoPart?.data) {
+      const mimeType = videoPart.mime_type || "video/mp4";
+      res.json({
+        videoDataUrl: `data:${mimeType};base64,${videoPart.data}`,
+        mimeType,
+        aspectRatio: validation.aspectRatio,
+      });
+      return;
+    }
+
+    if (videoPart?.uri) {
+      const mimeType = videoPart.mime_type || "video/mp4";
+      res.json({
+        videoUri: videoPart.uri,
+        mimeType,
+        aspectRatio: validation.aspectRatio,
+      });
+      return;
+    }
+
+    res.status(502).json({
+      error: "Video generation completed without a playable video output.",
+    });
+  } catch (err) {
+    const classified = classifyGeminiError(err, "Video generation failed");
+    res.status(classified.status).json({ error: classified.message });
+  }
+});
+
+// Endpoint: AI Visual & Everyday Explainer for Biblical Measures
+app.post("/api/measures/explain", async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(503).json({
+      error: "GEMINI_API_KEY is not configured in Settings > Secrets. Add a Gemini API key to use AI Measures Explanations.",
+    });
+    return;
+  }
+
+  const validation = validateMeasureExplainRequest(req.body ?? {});
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const reqVal = validation.value;
+  const cacheKey = `measure:${reqVal.unitId}:${reqVal.qty}:${reqVal.locale}:${reqVal.question.toLowerCase()}`;
+  const cached = measuresAiCache.get(cacheKey);
+  if (cached) {
+    res.json({ explanation: cached, cached: true });
+    return;
+  }
+
+  const unit = MEASUREMENTS_DATA.find((m) => m.id === reqVal.unitId);
+  const groundedPayload = buildMeasureExplainPrompt(reqVal, unit);
+  const isMl = reqVal.locale === "ml";
+
+  const systemInstruction = `You are a friendly, vivid teacher helping an everyday Bible reader picture biblical weights, lengths, coins, jars, and times clearly in real life.
+GUIDELINES:
+1. Keep language super clear, warm, concrete, and jargon-free so even a 12-year-old or first-time reader immediately pictures the scale.
+2. Anchor your analogies to ordinary objects around a home, grocery store, kitchen, sports field, or a single day's honest wage.
+3. Ground historical numbers accurately using the provided context (do not invent fake conversions). Note clearly when historical standards varied slightly.
+4. Write ALL fields naturally in ${isMl ? "simple, clear everyday Malayalam (മലയാളം)" : "plain everyday English"}.
+5. Keep output concise: simpleAnswer (2-3 sentences), visualPicture (1-2 vivid sentences), realLifeAnalogies (3 crisp single-line comparisons), bibleMeaningNote (1-2 sentences), quickQuizTip (1 memorable fact).`;
+
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      simpleAnswer: { type: Type.STRING },
+      visualPicture: { type: Type.STRING },
+      realLifeAnalogies: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+      },
+      bibleMeaningNote: { type: Type.STRING },
+      quickQuizTip: { type: Type.STRING },
+    },
+    required: [
+      "simpleAnswer",
+      "visualPicture",
+      "realLifeAnalogies",
+      "bibleMeaningNote",
+      "quickQuizTip",
+    ],
+  };
+
+  try {
+    const startMs = Date.now();
+    const explainClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: 45000,
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+    const parsed = await runDeduplicated(cacheKey, () =>
+      generateJsonWithRetry(
+        (model, thinkingLevel) =>
+          explainClient.models.generateContent({
+            model,
+            contents: `Explain this biblical measurement simply and visually in JSON:\n${groundedPayload}`,
+            config: {
+              systemInstruction,
+              ...(model === "gemini-3.1-flash-lite"
+                ? {}
+                : { thinkingConfig: { thinkingLevel } }),
+              responseMimeType: "application/json",
+              responseSchema,
+            },
+          }),
+        "gemini-3.1-flash-lite"
+      )
+    );
+    console.log(`[Measures AI] explained ${reqVal.unitId} in ${Date.now() - startMs}ms`);
+    const normalized = normalizeMeasureAiResponse(parsed, reqVal.unitName);
+    measuresAiCache.set(cacheKey, normalized);
+    res.json({ explanation: normalized });
+  } catch (err) {
+    const classified = classifyGeminiError(err, "Failed to generate measure explanation");
     res.status(classified.status).json({ error: classified.message });
   }
 });
