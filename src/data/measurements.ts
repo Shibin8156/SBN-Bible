@@ -3,8 +3,8 @@ import {
   HEBREW_CALENDAR_MONTHS,
   MEASUREMENT_CATEGORIES,
   MEASUREMENTS_PART1,
-} from "./measurements-part1";
-import { MEASUREMENTS_PART2 } from "./measurements-part2";
+} from "./measurements-part1.ts";
+import { MEASUREMENTS_PART2 } from "./measurements-part2.ts";
 
 export { MEASUREMENT_CATEGORIES, HEBREW_CALENDAR_MONTHS };
 

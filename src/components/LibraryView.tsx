@@ -121,22 +121,22 @@ export function LibraryView({ locale, onOpenBibleRef }: Props) {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 sm:py-8 space-y-5 sm:space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 dark:border-white/10 pb-4 sm:pb-5">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2563eb] dark:text-[#60a5fa]">
+    <div className="mx-auto max-w-6xl px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3">
+        <div className="space-y-0.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2563eb] dark:text-[#60a5fa]">
             {locale === "ml" ? "ഓഫ്‌ലൈൻ സ്വകാര്യ ശേഖരം" : "Local-First Personal Archive"}
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white">
             {copy.title}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{copy.subtitle}</p>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">{copy.subtitle}</p>
         </div>
 
         <button
           type="button"
           onClick={handleExportJson}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300/80 dark:border-white/12 bg-white/90 dark:bg-[#141923] px-4 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:border-[#3b82f6] dark:hover:border-[#60a5fa] cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-300/80 dark:border-white/12 bg-white/90 dark:bg-[#141923] px-3.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 hover:border-[#3b82f6] dark:hover:border-[#60a5fa] cursor-pointer transition-colors"
         >
           <Download className="h-3.5 w-3.5" />
           <span>{copy.exportBackup}</span>
@@ -144,7 +144,7 @@ export function LibraryView({ locale, onOpenBibleRef }: Props) {
       </header>
 
       {/* Segmented Tabs with Motion Sliding Indicator */}
-      <div className="flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto no-scrollbar rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-1.5">
+      <div className="inline-flex flex-nowrap sm:flex-wrap gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-1 max-w-full">
         {tabs.map((t) => {
           const isActive = tab === t.id;
           return (
@@ -152,7 +152,7 @@ export function LibraryView({ locale, onOpenBibleRef }: Props) {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`relative rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer tabular-nums transition-colors ${
+              className={`relative rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer tabular-nums transition-colors ${
                 isActive
                   ? "text-slate-950 dark:text-white"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -162,7 +162,7 @@ export function LibraryView({ locale, onOpenBibleRef }: Props) {
                 <motion.span
                   layoutId="librarySubTabIndicator"
                   transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                  className="absolute inset-0 rounded-xl bg-white dark:bg-[#1b2232] border border-slate-200/60 dark:border-white/12 shadow-sm"
+                  className="absolute inset-0 rounded-full bg-white dark:bg-[#1b2232] border border-slate-200/60 dark:border-white/12 shadow-sm"
                 />
               )}
               <span className="relative z-10">

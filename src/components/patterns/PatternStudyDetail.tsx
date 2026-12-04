@@ -14,6 +14,7 @@ import {
   Compass,
   Globe,
   Languages,
+  Loader2,
   Scale,
   Sparkles,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
 interface PatternStudyDetailProps {
   study: PatternStudy;
   locale: Locale;
+  isStreaming?: boolean;
   onBack: () => void;
   onOpenBibleRef: (bookSlug: string, chapter: number, verse?: number) => void;
   onSelectRelatedStudy: (study: PatternStudy) => void;
@@ -66,6 +68,7 @@ const SECTION_LINKS = [
 export function PatternStudyDetail({
   study,
   locale,
+  isStreaming = false,
   onBack,
   onOpenBibleRef,
   onSelectRelatedStudy,
@@ -211,8 +214,18 @@ export function PatternStudyDetail({
               <>
                 <span className="text-[#6b6257]">·</span>
                 <span className="inline-flex items-center gap-1 text-[#9a743b] dark:text-[#d4b47b]">
-                  <Sparkles className="h-3 w-3" />
-                  <span>AI Research Synthesis</span>
+                  {isStreaming ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" />
+                  )}
+                  <span>
+                    {isStreaming
+                      ? locale === "ml"
+                        ? "ബാക്കി വിവരങ്ങൾ ചേർക്കുന്നു..."
+                        : "Completing deeper sections..."
+                      : "AI Research Synthesis"}
+                  </span>
                 </span>
               </>
             )}

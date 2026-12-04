@@ -165,7 +165,7 @@ export default function App() {
         onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
       />
 
-      <main className="flex-1 pb-6 md:pb-12">
+      <main className="flex-1 pb-4 md:pb-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -198,13 +198,19 @@ export default function App() {
                 bookSlug={readerBookSlug}
                 chapter={readerChapter}
                 highlightVerse={highlightVerse}
-                onChangeLocation={(b, c) => handleOpenBible(b, c)}
+                onChangeLocation={(b, c, v) => handleOpenBible(b, c, v)}
                 onOpenStudyMentor={(keys, trans) => handleOpenStudy(keys.join(","), trans)}
                 onOpenOriginalLang={handleOpenOriginalLang}
                 onOpenCrossRefs={handleOpenCrossRefs}
                 onOpenCharacterProfile={handleOpenCharacterProfile}
                 onOpenPlaceProfile={handleOpenPlaceProfile}
+                onOpenAtlasPlace={handleOpenPlaceOnAtlas}
                 onOpenMeasurementProfile={handleOpenMeasurementProfile}
+                onOpenPatterns={() => {
+                  setExploreSection("patterns");
+                  setActiveTab("explore");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
               />
             )}
 
@@ -271,8 +277,8 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-6 pb-24 md:py-6 text-xs">
-        <div className="mx-auto flex max-w-[1280px] flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8">
+      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-20 md:py-4 text-xs">
+        <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 lg:px-6">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-display font-semibold tracking-wider text-[#f4efe6]">
               {UI_COPY[locale].brand}

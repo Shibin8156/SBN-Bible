@@ -153,11 +153,11 @@ export function BiblicalMeasurementsView({
   })();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
+    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5">
       {/* Return to Bible Passage Banner (when opened from Scripture Reader) */}
       {returnPassage && (
-        <div className="surface-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-[#9a743b]/35 bg-[#9a743b]/8">
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+        <div className="surface-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-[#9a743b]/35 bg-[#9a743b]/8">
+          <div className="flex items-center gap-2 text-xs sm:text-sm">
             <BookOpen className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
             <span className="text-[#1b1815] dark:text-[#f4efe6]">
               {locale === "ml"
@@ -165,7 +165,7 @@ export function BiblicalMeasurementsView({
                 : `Reading Scripture passage: ${returnPassage.label}`}
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() =>
@@ -175,7 +175,7 @@ export function BiblicalMeasurementsView({
                   returnPassage.verse
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#9a743b] dark:bg-[#d4b47b] px-3 py-1.5 text-xs font-semibold text-white dark:text-[#1b1815] hover:brightness-110 cursor-pointer transition-all"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#9a743b] dark:bg-[#d4b47b] px-3 py-1 text-xs font-semibold text-white dark:text-[#1b1815] hover:brightness-110 cursor-pointer transition-all"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>
@@ -198,14 +198,14 @@ export function BiblicalMeasurementsView({
       )}
 
       {/* Simple, Approachable Header */}
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+      <header className="space-y-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
           {locale === "ml" ? "ലളിതമായ അളവ് സഹായി" : "Simple Everyday Guide"}
         </p>
-        <h1 className="font-display text-2xl sm:text-4xl font-semibold text-[#1b1815] dark:text-[#f4efe6] [text-wrap:balance]">
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#1b1815] dark:text-[#f4efe6] [text-wrap:balance]">
           {locale === "ml" ? "ബൈബിൾ അളവുകൾ ലളിതമായി" : "Bible Measures Made Simple"}
         </h1>
-        <p className="max-w-2xl text-sm sm:text-base text-[#6b6257] dark:text-[#b7ada0] leading-relaxed">
+        <p className="max-w-2xl text-xs sm:text-sm text-[#6b6257] dark:text-[#b7ada0] leading-relaxed">
           {locale === "ml"
             ? "മുഴം, ശേക്കെൽ, ദീനാർ, ഏഫാ പോലുള്ള ബൈബിൾ അളവുകളെ ഇന്നത്തെ മീറ്റർ, കിലോ, ലിറ്റർ എന്നിവയിലേക്കും നിത്യജീവിത ഉദാഹരണങ്ങളിലേക്കും മാറ്റുക."
             : "Turn cubits, shekels, denarii, and ephahs into metres, kilograms, and everyday things you can easily picture."}
@@ -215,13 +215,13 @@ export function BiblicalMeasurementsView({
       {/* Step 1: Plain Quick Converter */}
       <section
         aria-label={locale === "ml" ? "ലളിത അളവ് കൺവെർട്ടർ" : "Quick Bible Measure Converter"}
-        className="surface-panel rounded-2xl p-4 sm:p-6 space-y-5"
+        className="surface-panel rounded-2xl p-3.5 sm:p-5 space-y-3.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1b1815]/10 dark:border-white/10 pb-3.5">
-          <div className="flex items-center gap-2.5">
-            <Calculator className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Calculator className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
             <div>
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#1b1815] dark:text-[#f4efe6]">
                 {locale === "ml" ? "വേഗത്തിലുള്ള കൺവെർട്ടർ" : "Quick Converter"}
               </h2>
               <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
@@ -235,12 +235,12 @@ export function BiblicalMeasurementsView({
           <div
             role="group"
             aria-label="Measurement display system"
-            className="inline-flex items-center rounded-xl border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/70 dark:bg-white/[0.04] p-1 text-xs font-semibold"
+            className="inline-flex items-center rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/70 dark:bg-white/[0.04] p-0.5 text-xs font-semibold"
           >
             <button
               type="button"
               onClick={() => setUnitSystem("metric")}
-              className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+              className={`rounded-full px-3 py-1 cursor-pointer transition-colors whitespace-nowrap ${
                 unitSystem === "metric"
                   ? "bg-white dark:bg-[#2a2520] text-[#1b1815] dark:text-[#f4efe6] shadow-sm"
                   : "text-[#6b6257] dark:text-[#a99f92]"
@@ -251,7 +251,7 @@ export function BiblicalMeasurementsView({
             <button
               type="button"
               onClick={() => setUnitSystem("imperial")}
-              className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+              className={`rounded-full px-3 py-1 cursor-pointer transition-colors whitespace-nowrap ${
                 unitSystem === "imperial"
                   ? "bg-white dark:bg-[#2a2520] text-[#1b1815] dark:text-[#f4efe6] shadow-sm"
                   : "text-[#6b6257] dark:text-[#a99f92]"
@@ -345,8 +345,8 @@ export function BiblicalMeasurementsView({
         </div>
 
         {/* One-Click Everyday Examples */}
-        <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0 text-xs">
-          <span className="font-semibold text-[#6b6257] dark:text-[#a99f92] mr-1 whitespace-nowrap shrink-0">
+        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar pb-0.5 sm:pb-0 text-xs">
+          <span className="font-semibold text-[#6b6257] dark:text-[#a99f92] mr-0.5 whitespace-nowrap shrink-0">
             {locale === "ml" ? "ഉദാഹരണങ്ങൾ:" : "Famous examples:"}
           </span>
           {CALCULATOR_PRESETS.map((preset) => {
@@ -364,7 +364,7 @@ export function BiblicalMeasurementsView({
                   selectUnit(preset.unitId);
                 }}
                 title={locale === "ml" ? preset.scriptureHintMl : preset.scriptureHintEn}
-                className={`rounded-lg border px-2.5 py-1.5 font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                className={`rounded-full border px-2.5 py-1 font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   isCurrent
                     ? "border-[#9a743b] bg-[#9a743b]/14 text-[#7c5d2f] dark:border-[#d4b47b] dark:bg-[#d4b47b]/15 dark:text-[#f4efe6]"
                     : "border-[#1b1815]/12 dark:border-white/12 text-[#1b1815] dark:text-[#d6cec2] hover:border-[#9a743b]/60"
@@ -451,8 +451,8 @@ export function BiblicalMeasurementsView({
       </section>
 
       {/* Step 2: Simple Search, 2-Tab View Switch & 6 Everyday Topics */}
-      <section className="space-y-4">
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <section className="space-y-3">
+        <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
           <div className="relative flex-1 max-w-xl">
             <Search
               className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8e8477]"
@@ -470,21 +470,21 @@ export function BiblicalMeasurementsView({
                   ? "തിരയുക: മുഴം, ശേക്കെൽ, ദീനാർ, മത്തായി 17..."
                   : "Search by name or verse (e.g. cubit, shekel, coin, Gen 6)..."
               }
-              className="w-full rounded-xl border border-[#1b1815]/14 dark:border-white/14 bg-white/85 dark:bg-[#1c1916] pl-10 pr-4 py-2.5 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#8e8477] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+              className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-white/85 dark:bg-[#1c1916] pl-9 pr-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#8e8477] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
             />
           </div>
 
           <div
             role="tablist"
             aria-label="Measures view mode"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#1c1916] p-1 text-xs font-semibold shrink-0"
+            className="inline-flex items-center gap-0.5 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#1c1916] p-0.5 text-xs font-semibold shrink-0"
           >
             <button
               type="button"
               role="tab"
               aria-selected={viewTab === "guide"}
               onClick={() => setViewTab("guide")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 whitespace-nowrap cursor-pointer transition-colors ${
                 viewTab === "guide"
                   ? "bg-white dark:bg-[#2a2520] text-[#1b1815] dark:text-[#f4efe6] shadow-sm"
                   : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
@@ -498,7 +498,7 @@ export function BiblicalMeasurementsView({
               role="tab"
               aria-selected={viewTab === "visual"}
               onClick={() => setViewTab("visual")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 whitespace-nowrap cursor-pointer transition-colors ${
                 viewTab === "visual"
                   ? "bg-white dark:bg-[#2a2520] text-[#1b1815] dark:text-[#f4efe6] shadow-sm"
                   : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
@@ -512,7 +512,7 @@ export function BiblicalMeasurementsView({
 
         {/* 6 Plain-Language Topic Chips */}
         {viewTab === "guide" && (
-          <div className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar pb-1 sm:pb-0">
+          <div className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar pb-0.5 sm:pb-0">
             {SIMPLE_TOPIC_GROUPS.map((group) => {
               const count =
                 group.id === "all"
@@ -540,7 +540,7 @@ export function BiblicalMeasurementsView({
                     }
                   }}
                   title={locale === "ml" ? group.shortHintMl : group.shortHintEn}
-                  className={`rounded-lg border px-3 py-1.5 text-xs cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  className={`rounded-full border px-3 py-1 text-xs cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     isSelected
                       ? "border-[#9a743b] bg-[#9a743b] text-white font-semibold dark:border-[#d4b47b] dark:bg-[#d4b47b] dark:text-[#1b1815]"
                       : "border-[#1b1815]/12 dark:border-white/12 bg-white/75 dark:bg-[#1c1916] text-[#1b1815] dark:text-[#d6cec2] hover:border-[#9a743b]/60 font-medium"
@@ -564,16 +564,16 @@ export function BiblicalMeasurementsView({
           }}
         />
       ) : (
-        <section className="grid gap-6 lg:grid-cols-12 items-start">
+        <section className="grid gap-4 lg:grid-cols-12 items-start">
           {/* Left Column: Simple Scannable Unit List */}
           <aside className="lg:col-span-4 min-w-0">
             <div
               role="list"
               aria-label="Bible measures list"
-              className="space-y-2 max-h-[260px] lg:max-h-[75vh] overflow-y-auto pr-1"
+              className="space-y-1.5 max-h-[250px] lg:max-h-[75vh] overflow-y-auto pr-1"
             >
               {filteredEntries.length === 0 ? (
-                <div className="surface-panel rounded-2xl p-6 text-center text-xs text-[#6b6257] dark:text-[#a99f92] space-y-2">
+                <div className="surface-panel rounded-2xl p-5 text-center text-xs text-[#6b6257] dark:text-[#a99f92] space-y-2">
                   <p>
                     {locale === "ml"
                       ? "അനുയോജ്യമായ അളവുകളൊന്നും കണ്ടെത്തിയില്ല."
@@ -599,7 +599,7 @@ export function BiblicalMeasurementsView({
                       key={item.id}
                       type="button"
                       onClick={() => selectUnit(item.id)}
-                      className={`w-full text-left rounded-2xl border p-3.5 transition-all cursor-pointer ${
+                      className={`w-full text-left rounded-2xl border p-3 transition-all cursor-pointer ${
                         isActive
                           ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#9a743b]/12 dark:bg-[#d4b47b]/14 shadow-sm"
                           : "border-[#1b1815]/10 dark:border-white/10 bg-white/75 dark:bg-[#1c1916]/80 hover:border-[#9a743b]/50"
@@ -614,7 +614,7 @@ export function BiblicalMeasurementsView({
                       <h3 className="font-display text-base font-semibold text-[#1b1815] dark:text-[#f4efe6] mt-0.5">
                         {locale === "ml" ? item.nameMl : item.nameEn}
                       </h3>
-                      <p className="font-mono-tabular text-xs font-medium text-[#7c5d2f] dark:text-[#d4b47b] mt-1">
+                      <p className="font-mono-tabular text-xs font-medium text-[#7c5d2f] dark:text-[#d4b47b] mt-0.5">
                         {locale === "ml" ? item.shortEquivalentMl : item.shortEquivalentEn}
                       </p>
                     </button>
@@ -625,10 +625,10 @@ export function BiblicalMeasurementsView({
           </aside>
 
           {/* Right Column: Clear Plain-Language Unit Guide */}
-          <article className="lg:col-span-8 min-w-0 space-y-6">
-            <div className="surface-panel rounded-2xl p-4 sm:p-7 space-y-6 min-w-0">
+          <article className="lg:col-span-8 min-w-0 space-y-4">
+            <div className="surface-panel rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
               {/* Calm Unit Title & Plain Description */}
-              <div className="space-y-3 border-b border-[#1b1815]/10 dark:border-white/10 pb-5">
+              <div className="space-y-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b6257] dark:text-[#a99f92]">
                   <span>
                     {locale === "ml"

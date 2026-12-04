@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ExploreSection, Locale } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
+import { getSubtleEntrancePreset } from "../lib/entrance-motion";
 import { CANON_66 } from "../data/canon";
 import { CURATED_CHAPTERS } from "../data/scripture-corpus";
 import { ORIGINAL_WORDS_DATA } from "../data/original-words";
@@ -16,9 +17,38 @@ import {
   VISUAL_GALLERY,
   type VisualGalleryPlate,
 } from "../data/encyclopedia";
-import { BookOpen, Clock, Compass, Film, MapPin, Quote, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
+import { BookOpen, ChevronDown, Clock, Compass, Film, Landmark, MapPin, Quote, ScrollText, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
 import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
+import {
+  EXPLORE_FEATURE_PLATES,
+  getBookVisualPlate,
+  QUIZ_PLATE_MAP,
+  TIMELINE_PLATE_MAP,
+  TOPIC_PLATE_MAP,
+} from "../lib/explore-visuals";
+import {
+  BOOK_CATEGORY_LABELS,
+  estimateBookReadingMinutes,
+  filterBookEncyclopedia,
+  getBookCategoryLabel,
+  getBookTestamentCounts,
+  type BookCategoryFilter,
+  type BookEvidenceTab,
+  type BookTestamentFilter,
+} from "../data/books-encyclopedia-66";
+import {
+  BookStructureModel,
+  CharacterConstellationSvg,
+  ElevationProfileModel,
+  ResilientPlateImage,
+  WordMorphologyDiagram,
+} from "./ExploreVisualModels";
+import {
+  filterTopicsAndCustoms,
+  getTopicKindCounts,
+  type TopicKindFilter,
+} from "../lib/topics-filter";
 
 interface Props {
   locale: Locale;
@@ -51,7 +81,13 @@ export function ExploreView({
 }: Props) {
   const copy = UI_COPY[locale].explore;
 
-  const [selectedBookId, setSelectedBookId] = useState(BOOK_ENCYCLOPEDIA[2].bookId);
+  const [selectedBookId, setSelectedBookId] = useState(
+    BOOK_ENCYCLOPEDIA.find((b) => b.bookId === "JHN")?.bookId || BOOK_ENCYCLOPEDIA[0].bookId
+  );
+  const [bookSearch, setBookSearch] = useState("");
+  const [bookTestamentFilter, setBookTestamentFilter] = useState<BookTestamentFilter>("ALL");
+  const [bookCategoryFilter, setBookCategoryFilter] = useState<BookCategoryFilter>("ALL");
+  const [bookEvidenceTab, setBookEvidenceTab] = useState<BookEvidenceTab>("all");
   const [localCharId, setLocalCharId] = useState(CHARACTERS_DATA[3].id);
   const [localPlaceId, setLocalPlaceId] = useState(PLACES_DATA[1].id);
   const [charSearch, setCharSearch] = useState("");
@@ -59,8 +95,12 @@ export function ExploreView({
   const [placeSearch, setPlaceSearch] = useState("");
   const [placeRegionFilter, setPlaceRegionFilter] = useState<string>("all");
   const [wordFilterKey, setWordFilterKey] = useState(initialVerseKey || "ALL");
+  const [wordLangFilter, setWordLangFilter] = useState<"all" | "hebrew" | "greek">("all");
   const [xrefFilterKey, setXrefFilterKey] = useState(initialVerseKey || "JHN.4.14");
   const [timelinePeriod, setTimelinePeriod] = useState("all");
+  const [topicKindFilter, setTopicKindFilter] = useState<TopicKindFilter>("ALL");
+  const [topicSearch, setTopicSearch] = useState("");
+  const reducedMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
 
   // Quiz & Visual Lightbox State
@@ -90,6 +130,11 @@ export function ExploreView({
     onSelectPlaceId?.(id);
   };
 
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [activeSection]);
+
+  const bookProfileRef = useRef<HTMLElement | null>(null);
   const charProfileRef = useRef<HTMLElement | null>(null);
   const placeProfileRef = useRef<HTMLElement | null>(null);
 
@@ -121,6 +166,21 @@ export function ExploreView({
     { id: "quizzes", label: copy.tabs.quizzes },
     { id: "search", label: copy.tabs.search },
   ];
+
+  const bookTestamentCounts = useMemo(
+    () => getBookTestamentCounts(BOOK_ENCYCLOPEDIA),
+    []
+  );
+
+  const filteredBooks = useMemo(
+    () =>
+      filterBookEncyclopedia(BOOK_ENCYCLOPEDIA, {
+        testament: bookTestamentFilter,
+        category: bookCategoryFilter,
+        query: bookSearch,
+      }),
+    [bookTestamentFilter, bookCategoryFilter, bookSearch]
+  );
 
   const activeBookEnc =
     BOOK_ENCYCLOPEDIA.find((b) => b.bookId === selectedBookId) || BOOK_ENCYCLOPEDIA[0];
@@ -206,10 +266,21 @@ export function ExploreView({
   }, [searchQuery]);
 
   const filteredWords = useMemo(() => {
-    if (wordFilterKey === "ALL") return ORIGINAL_WORDS_DATA;
-    const matches = ORIGINAL_WORDS_DATA.filter((w) => w.verseKey === wordFilterKey);
-    return matches.length > 0 ? matches : ORIGINAL_WORDS_DATA;
-  }, [wordFilterKey]);
+    let list = ORIGINAL_WORDS_DATA;
+    if (wordLangFilter !== "all") {
+      list = list.filter((w) => w.language === wordLangFilter);
+    }
+    if (wordFilterKey !== "ALL") {
+      const matches = list.filter((w) => w.verseKey === wordFilterKey);
+      if (matches.length > 0) return matches;
+    }
+    return list;
+  }, [wordFilterKey, wordLangFilter]);
+
+  const maxWordOccurrences = useMemo(
+    () => Math.max(1, ...ORIGINAL_WORDS_DATA.map((w) => w.occurrenceCount)),
+    []
+  );
 
   const filteredXrefs = useMemo(() => {
     const matches = CROSS_REFERENCES_DATA.filter((x) => x.fromVerseKey === xrefFilterKey);
@@ -217,19 +288,19 @@ export function ExploreView({
   }, [xrefFilterKey]);
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
-      <header className="space-y-3.5 sm:space-y-4">
-        <div className="space-y-1.5">
+    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <header className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-0.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
             {locale === "ml" ? "ഗവേഷണ ശേഖരങ്ങൾ" : "BIBLICAL RESEARCH ARCHIVES"}
           </p>
-          <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
             {copy.title}
           </h1>
         </div>
 
         {/* Interactive Sub-navigation Tabs — Smoked Obsidian Architectural Strip */}
-        <div className="flex flex-nowrap items-center justify-between gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_34px_-16px_rgba(27,24,21,0.35)]">
+        <div className="flex flex-nowrap items-center justify-between gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1 shadow-[0_12px_28px_-14px_rgba(27,24,21,0.35)]">
           {sectionTabs.map((tab) => {
             const isActive = activeSection === tab.id;
             return (
@@ -237,7 +308,7 @@ export function ExploreView({
                 key={tab.id}
                 type="button"
                 onClick={() => onChangeSection(tab.id)}
-                className={`relative rounded-full px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`relative rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   isActive
                     ? "text-[#1b1815]"
                     : "text-[#d6cec2] hover:text-white"
@@ -272,83 +343,529 @@ export function ExploreView({
 
           {/* 1. 66 BOOKS ENCYCLOPEDIA */}
           {activeSection === "books" && (
-            <div className="grid gap-6 lg:gap-8 lg:grid-cols-12">
-              <div className="lg:col-span-5 space-y-5">
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
-                  Featured Book Introductions
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {BOOK_ENCYCLOPEDIA.map((b) => (
-                    <button
-                      key={b.bookId}
-                      type="button"
-                      onClick={() => setSelectedBookId(b.bookId)}
-                      className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
-                        selectedBookId === b.bookId
-                          ? "border-[#1b1815] bg-[#1b1815] dark:border-[#f3efe8] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-sm"
-                          : "border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
-                      }`}
-                    >
-                      {locale === "ml" ? b.nameMl : b.nameEn}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92] mb-2.5">
-                    All 66 Canonical Books (Click to Read)
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-60 sm:max-h-80 overflow-y-auto pr-1">
-                    {CANON_66.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => onOpenBibleRef(b.slug, 1)}
-                        className="rounded-xl px-2.5 py-1.5 text-left text-xs text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/70 dark:hover:bg-white/[0.08] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
-                      >
-                        {locale === "ml" ? b.nameMl : b.nameEn}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <article className="lg:col-span-7 surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 shadow-sm">
-                <div className="space-y-1.5 border-b border-[#1b1815]/10 dark:border-white/10 pb-4">
-                  <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                    {activeBookEnc.dateRange} · {activeBookEnc.dateConfidence}
-                  </p>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
-                    {locale === "ml" ? activeBookEnc.nameMl : activeBookEnc.nameEn}
+            <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-start">
+              {/* Unified 66-Book Archive Sidebar */}
+              <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <div className="flex items-baseline justify-between gap-2 px-0.5">
+                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                    {locale === "ml" ? "66 പുസ്തകങ്ങളുടെ വിജ്ഞാനകോശം" : "Featured Book Introductions"}
                   </h2>
+                  <span className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                    {filteredBooks.length}/{BOOK_ENCYCLOPEDIA.length}
+                  </span>
                 </div>
 
-                <div className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Author:</strong> {locale === "ml" ? activeBookEnc.authorMl : activeBookEnc.authorEn}</p>
-                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Scholarly Context:</strong> {locale === "ml" ? activeBookEnc.authorshipNoteMl : activeBookEnc.authorshipNoteEn}</p>
-                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Audience:</strong> {locale === "ml" ? activeBookEnc.audienceMl : activeBookEnc.audienceEn}</p>
-                  <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Purpose:</strong> {locale === "ml" ? activeBookEnc.purposeMl : activeBookEnc.purposeEn}</p>
-
-                  <div>
-                    <h3 className="font-semibold text-[#1b1815] dark:text-[#f4efe6] mb-1.5">Outline</h3>
-                    <ul className="list-disc pl-5 space-y-1">
-                      {activeBookEnc.outlineEn.map((line, i) => (
-                        <li key={i}>{line}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 flex flex-wrap gap-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <input
+                    type="text"
+                    value={bookSearch}
+                    onChange={(e) => setBookSearch(e.target.value)}
+                    aria-label={locale === "ml" ? "66 പുസ്തകങ്ങളിൽ തിരയുക" : "Search all 66 books"}
+                    placeholder={
+                      locale === "ml"
+                        ? "പുസ്തകം, കർത്താവ്, സ്ഥലം, ചുരുൾ..."
+                        : "Search 66 books, authors, scrolls..."
+                    }
+                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-8 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                  />
+                  {bookSearch && (
                     <button
                       type="button"
-                      onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
-                      className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                      onClick={() => setBookSearch("")}
+                      aria-label={locale === "ml" ? "തിരച്ചിൽ മായ്ക്കുക" : "Clear book search"}
+                      className="absolute right-2.5 top-2 rounded-full p-1 text-[#6b6257] hover:text-[#1b1815] dark:text-[#a99f92] dark:hover:text-white cursor-pointer"
                     >
-                      Open {activeBookEnc.nameEn} in Reader →
+                      <X className="h-3.5 w-3.5" />
                     </button>
-                  </div>
+                  )}
                 </div>
-              </article>
+
+                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
+                  {(["ALL", "OT", "NT"] as const).map((t) => {
+                    const count = bookTestamentCounts[t];
+                    const label =
+                      t === "ALL"
+                        ? locale === "ml"
+                          ? `എല്ലാം (${count})`
+                          : `All (${count})`
+                        : `${t} (${count})`;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          setBookTestamentFilter(t);
+                          setBookCategoryFilter("ALL");
+                        }}
+                        className={`rounded-full py-1.5 cursor-pointer transition-colors ${
+                          bookTestamentFilter === t
+                            ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1510] shadow-xs"
+                            : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative">
+                  <select
+                    value={bookCategoryFilter}
+                    onChange={(e) => setBookCategoryFilter(e.target.value as BookCategoryFilter)}
+                    aria-label={locale === "ml" ? "വിഭാഗം തിരഞ്ഞെടുക്കുക" : "Filter by canonical division"}
+                    className="w-full appearance-none rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#161310] pl-3.5 pr-9 py-1.5 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none cursor-pointer"
+                  >
+                    <option value="ALL">
+                      {locale === "ml" ? "എല്ലാ വിഭാഗങ്ങളും (66 പുസ്തകങ്ങൾ)" : "All Canonical Divisions"}
+                    </option>
+                    {(Object.keys(BOOK_CATEGORY_LABELS) as Array<keyof typeof BOOK_CATEGORY_LABELS>).map(
+                      (cat) => (
+                        <option key={cat} value={cat}>
+                          {BOOK_CATEGORY_LABELS[cat][locale]}
+                        </option>
+                      )
+                    )}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-2 h-3.5 w-3.5 text-[#6b6257] dark:text-[#a99f92]"
+                  />
+                </div>
+
+                <div
+                  data-testid="books-catalog-list"
+                  className="space-y-1 max-h-[260px] lg:max-h-[540px] overflow-y-auto pr-1"
+                >
+                  {filteredBooks.length === 0 ? (
+                    <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 p-4 text-center space-y-2">
+                      <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        {locale === "ml"
+                          ? "ഈ തിരച്ചിലിൽ പുസ്തകങ്ങളൊന്നും കണ്ടെത്തിയില്ല."
+                          : "No books match that filter."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBookSearch("");
+                          setBookTestamentFilter("ALL");
+                          setBookCategoryFilter("ALL");
+                        }}
+                        className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                      >
+                        {locale === "ml" ? "ഫിൽട്ടറുകൾ മാറ്റുക" : "Reset filters"}
+                      </button>
+                    </div>
+                  ) : (
+                    filteredBooks.map((b) => {
+                      const isActive = selectedBookId === b.bookId;
+                      return (
+                        <button
+                          key={b.bookId}
+                          type="button"
+                          onClick={() => {
+                            setSelectedBookId(b.bookId);
+                            scrollToMobileProfile(bookProfileRef);
+                          }}
+                          className={`w-full rounded-2xl px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                            isActive
+                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                              : "hover:bg-[#eae3d7]/75 dark:hover:bg-white/[0.06] text-[#1b1815] dark:text-[#f4efe6]"
+                          }`}
+                        >
+                          <div className="min-w-0 flex items-baseline gap-2">
+                            <span
+                              className={`font-mono-tabular text-[11px] font-semibold shrink-0 ${
+                                isActive
+                                  ? "text-[#d4b47b] dark:text-[#8c6429]"
+                                  : "text-[#9a743b] dark:text-[#d4b47b]"
+                              }`}
+                            >
+                              {String(b.bookNumber).padStart(2, "0")}
+                            </span>
+                            <span className="text-sm font-semibold truncate">
+                              {locale === "ml" ? b.nameMl : b.nameEn}
+                            </span>
+                          </div>
+                          <span
+                            className={`font-mono-tabular text-[11px] shrink-0 ${
+                              isActive
+                                ? "text-[#d6cec2] dark:text-[#574f46]"
+                                : "text-[#6b6257] dark:text-[#a99f92]"
+                            }`}
+                          >
+                            {b.testament} · {b.chapterCount}c
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </aside>
+
+              {(() => {
+                const bookPlate = getBookVisualPlate(
+                  activeBookEnc.bookId,
+                  activeBookEnc.category
+                );
+                const bookDisplay = locale === "ml" ? activeBookEnc.nameMl : activeBookEnc.nameEn;
+                const readMinutes = estimateBookReadingMinutes(activeBookEnc.verseCount);
+                const divisionLabel = getBookCategoryLabel(activeBookEnc.category, locale);
+
+                return (
+                  <article
+                    ref={bookProfileRef}
+                    data-testid="book-dossier"
+                    className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-24"
+                  >
+                    {/* Book Editorial Museum Plate */}
+                    <div className="relative h-48 sm:h-56 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                      <ResilientPlateImage
+                        src={bookPlate.imageUrl}
+                        alt={bookPlate.altEn}
+                        fallbackTitle={bookDisplay}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-gradient-to-t from-[#0d0b09]/96 via-[#0d0b09]/68 to-[#0d0b09]/15"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 space-y-1 text-[#f4efe6]">
+                        <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e4c68e] drop-shadow-xs">
+                          {locale === "ml"
+                            ? `പുസ്തകം ${String(activeBookEnc.bookNumber).padStart(2, "0")}/66`
+                            : `Book ${String(activeBookEnc.bookNumber).padStart(2, "0")} of 66`}
+                          {" · "}
+                          {activeBookEnc.testament}
+                          {" · "}
+                          {divisionLabel}
+                          {" · "}
+                          {activeBookEnc.chapterCount} {locale === "ml" ? "അദ്ധ്യായങ്ങൾ" : "ch"}
+                          {" · "}
+                          {activeBookEnc.verseCount.toLocaleString()} {locale === "ml" ? "വാക്യങ്ങൾ" : "v"}
+                          {" · "}
+                          ~{readMinutes} {locale === "ml" ? "മിനിറ്റ്" : "min read"}
+                        </p>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h2 className="font-display text-2xl sm:text-3xl font-bold text-balance drop-shadow-xs">
+                            {bookDisplay}
+                          </h2>
+                          <span className="text-xs sm:text-sm font-medium text-[#ede6da]">
+                            {activeBookEnc.originalTitle}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-6 space-y-4">
+                      {/* Compact Plate Subtitle & Date Provenance */}
+                      <p className="text-xs text-[#6b6257] dark:text-[#a99f92] leading-relaxed">
+                        {locale === "ml" ? bookPlate.captionMl : bookPlate.captionEn}
+                        <span aria-hidden="true"> · </span>
+                        <span className="font-medium text-[#1b1815] dark:text-[#f4efe6]">
+                          {activeBookEnc.dateRange}
+                        </span>
+                        <span aria-hidden="true"> · </span>
+                        <span>{activeBookEnc.dateConfidence}</span>
+                      </p>
+
+                      {/* Focused Evidence Tabs + Reader / Mentor CTAs on One Balanced Bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div
+                          role="tablist"
+                          aria-label={locale === "ml" ? "വിവര വിഭാഗങ്ങൾ" : "Book evidence sections"}
+                          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold"
+                        >
+                          {(
+                            [
+                              {
+                                id: "all" as const,
+                                label: locale === "ml" ? "സമ്പൂർണ്ണ വിവരങ്ങൾ" : "All Details",
+                              },
+                              {
+                                id: "inside" as const,
+                                label: locale === "ml" ? "വേദപുസ്തകത്തിൽ നിന്ന്" : "Inside the Bible",
+                              },
+                              {
+                                id: "outside" as const,
+                                label: locale === "ml" ? "പുരാവസ്തു & ചരിത്ര തെളിവുകൾ" : "Outside the Bible",
+                              },
+                            ]
+                          ).map((tab) => (
+                            <button
+                              key={tab.id}
+                              role="tab"
+                              aria-selected={bookEvidenceTab === tab.id}
+                              type="button"
+                              onClick={() => setBookEvidenceTab(tab.id)}
+                              className={`rounded-full px-3.5 py-1.5 cursor-pointer transition-colors ${
+                                bookEvidenceTab === tab.id
+                                  ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                                  : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenStudyMentor(
+                                `${activeBookEnc.nameEn} historical background, internal message, and archaeological evidence`
+                              )
+                            }
+                            className="rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                          >
+                            {locale === "ml" ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക" : "Study in Mentor"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
+                            className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                          >
+                            {locale === "ml"
+                              ? `${activeBookEnc.nameMl} വായിക്കുക →`
+                              : `Open ${activeBookEnc.nameEn} in Reader →`}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Museum Accession Ledger (<dl> grid with clean hairlines) */}
+                      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 border-y border-[#1b1815]/10 dark:border-white/10 py-4 text-sm">
+                        <div className="space-y-0.5">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "മൂലഭാഷയും സാഹിത്യശൈലിയും" : "Original Language & Genre"}
+                          </dt>
+                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                            {locale === "ml"
+                              ? `${activeBookEnc.originalLanguageMl} · ${activeBookEnc.genreMl}`
+                              : `${activeBookEnc.originalLanguageEn} · ${activeBookEnc.genreEn}`}
+                          </dd>
+                        </div>
+
+                        <div className="space-y-0.5">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "കർത്താവ്" : "Author & Tradition"}
+                          </dt>
+                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                            {locale === "ml" ? activeBookEnc.authorMl : activeBookEnc.authorEn}
+                          </dd>
+                        </div>
+
+                        <div className="space-y-0.5">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "ചരിത്ര-ഭൂമിശാസ്ത്ര പശ്ചാത്തലം" : "Historical & Geographical Setting"}
+                          </dt>
+                          <dd className="text-[#574f46] dark:text-[#c7bfb4] leading-snug">
+                            {locale === "ml"
+                              ? activeBookEnc.historicalSettingMl
+                              : activeBookEnc.historicalSettingEn}
+                          </dd>
+                        </div>
+
+                        <div className="space-y-0.5">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "പ്രഥമ വായനക്കാർ" : "Original Audience"}
+                          </dt>
+                          <dd className="text-[#574f46] dark:text-[#c7bfb4] leading-snug">
+                            {locale === "ml" ? activeBookEnc.audienceMl : activeBookEnc.audienceEn}
+                          </dd>
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "പുസ്തകത്തിന്റെ പ്രധാന ലക്ഷ്യം" : "Core Purpose & Message"}
+                          </dt>
+                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-relaxed">
+                            {locale === "ml" ? activeBookEnc.purposeMl : activeBookEnc.purposeEn}
+                          </dd>
+                        </div>
+
+                        <div className="space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "പ്രധാന വ്യക്തികൾ" : "Key Biblical Figures"}
+                          </dt>
+                          <dd className="text-[#574f46] dark:text-[#c7bfb4] text-xs leading-relaxed">
+                            {activeBookEnc.keyFiguresEn.join(" · ")}
+                          </dd>
+                        </div>
+
+                        <div className="space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                            {locale === "ml" ? "പ്രധാന സ്ഥലങ്ങൾ" : "Key Locations"}
+                          </dt>
+                          <dd className="text-[#574f46] dark:text-[#c7bfb4] text-xs leading-relaxed">
+                            {activeBookEnc.keyPlacesEn.join(" · ")}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {/* INSIDE THE BIBLE SECTION */}
+                      {(bookEvidenceTab === "all" || bookEvidenceTab === "inside") && (
+                        <section
+                          aria-label={locale === "ml" ? "വേദപുസ്തകത്തിനുള്ളിലെ വിവരങ്ങൾ" : "Inside the Bible"}
+                          className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#161310]/70 p-4 sm:p-5 space-y-3.5"
+                        >
+                          <div className="flex items-center gap-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
+                            <BookOpen className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b]" />
+                            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                              {locale === "ml"
+                                ? "വേദപുസ്തകത്തിനുള്ളിൽ നിന്ന് (ആന്തരിക തെളിവുകളും ബന്ധങ്ങളും)"
+                                : "Inside the Bible · Internal Evidence & Cross-Testament Links"}
+                            </h3>
+                          </div>
+
+                          <div className="space-y-2.5 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                            <p>
+                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                                {locale === "ml" ? "ആന്തരിക സാക്ഷ്യം: " : "Biblical Witness: "}
+                              </strong>
+                              {locale === "ml"
+                                ? activeBookEnc.internalEvidenceMl
+                                : activeBookEnc.internalEvidenceEn}
+                            </p>
+                            <p>
+                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                                {locale === "ml" ? "കർത്തൃത്വ പാരമ്പര്യം: " : "Authorship & Literary Context: "}
+                              </strong>
+                              {locale === "ml"
+                                ? activeBookEnc.authorshipNoteMl
+                                : activeBookEnc.authorshipNoteEn}
+                            </p>
+                          </div>
+
+                          <div className="pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92] mb-2">
+                              {locale === "ml" ? "സവിശേഷതകൾ" : "Distinctive Biblical Features"}
+                            </p>
+                            <ul className="space-y-1.5 text-xs sm:text-sm text-[#1b1815] dark:text-[#f4efe6]">
+                              {(locale === "ml"
+                                ? activeBookEnc.distinctiveFeaturesMl
+                                : activeBookEnc.distinctiveFeaturesEn
+                              ).map((feat, idx) => (
+                                <li key={idx} className="flex items-baseline gap-2.5">
+                                  <span className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] shrink-0">
+                                    0{idx + 1}
+                                  </span>
+                                  <span>{feat}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </section>
+                      )}
+
+                      {/* OUTSIDE THE BIBLE SECTION */}
+                      {(bookEvidenceTab === "all" || bookEvidenceTab === "outside") && (
+                        <section
+                          aria-label={
+                            locale === "ml"
+                              ? "വേദപുസ്തകത്തിന് പുറത്തുനിന്നുള്ള തെളിവുകൾ"
+                              : "Outside the Bible"
+                          }
+                          className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/45 dark:bg-[#221e1a]/75 p-4 sm:p-5 space-y-3.5"
+                        >
+                          <div className="flex items-center gap-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
+                            <Landmark className="h-4 w-4 text-[#4f6f52] dark:text-[#86b38a]" />
+                            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4f6f52] dark:text-[#86b38a]">
+                              {locale === "ml"
+                                ? "വേദപുസ്തകത്തിന് പുറത്തുനിന്ന് (പുരാവസ്തു, കൈയെഴുത്തുപ്രതികൾ & ചരിത്രം)"
+                                : "Outside the Bible · Archaeology, Manuscripts & Extra-Biblical History"}
+                            </h3>
+                          </div>
+
+                          <div className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5">
+                                {locale === "ml"
+                                  ? "പുരാവസ്തു & സമകാലിക ചരിത്ര രേഖകൾ"
+                                  : "Archaeology, Inscriptions & Ancient Records"}
+                              </p>
+                              <p>
+                                {locale === "ml"
+                                  ? activeBookEnc.archaeologyAndExternalMl
+                                  : activeBookEnc.archaeologyAndExternalEn}
+                              </p>
+                            </div>
+
+                            <div className="pt-2.5 border-t border-[#1b1815]/8 dark:border-white/8">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5 flex items-center gap-1.5">
+                                <ScrollText className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+                                <span>
+                                  {locale === "ml"
+                                    ? "പുരാതന കൈയെഴുത്തുപ്രതികളും പാപ്പിറസ് ശേഖരങ്ങളും"
+                                    : "Dead Sea Scrolls, Papyri & Manuscript Witnesses"}
+                                </span>
+                              </p>
+                              <p>
+                                {locale === "ml"
+                                  ? activeBookEnc.manuscriptEvidenceMl
+                                  : activeBookEnc.manuscriptEvidenceEn}
+                              </p>
+                            </div>
+
+                            <div className="pt-2.5 border-t border-[#1b1815]/8 dark:border-white/8">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5">
+                                {locale === "ml"
+                                  ? "കാനോൻ രൂപീകരണവും ചരിത്രപരമായ സ്വീകാര്യതയും"
+                                  : "Canon Formation & Historical Reception"}
+                              </p>
+                              <p>
+                                {locale === "ml"
+                                  ? activeBookEnc.canonAndReceptionMl
+                                  : activeBookEnc.canonAndReceptionEn}
+                              </p>
+                            </div>
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Interactive Architectural Structure Visual Model */}
+                      {(bookEvidenceTab === "all" || bookEvidenceTab === "inside") && (
+                        <BookStructureModel
+                          locale={locale}
+                          bookSlug={activeBookEnc.slug}
+                          bookName={bookDisplay}
+                          outline={activeBookEnc.outlineEn}
+                          themes={locale === "ml" ? activeBookEnc.themesMl : activeBookEnc.themesEn}
+                          onOpenChapter={(slug, ch) => onOpenBibleRef(slug, ch)}
+                        />
+                      )}
+
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b1815]/10 dark:border-white/10">
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs pt-2">
+                          <span className="text-[#6b6257] dark:text-[#a99f92] font-medium">
+                            {locale === "ml" ? "പ്രധാന വാക്യങ്ങൾ:" : "Key Passages:"}
+                          </span>
+                          {activeBookEnc.keyVerses.map((vk) => (
+                            <button
+                              key={vk}
+                              type="button"
+                              onClick={() => openVerseKeyRef(vk)}
+                              className="font-mono-tabular font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                            >
+                              {vk}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
+                          className="mt-2 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+                        >
+                          {locale === "ml"
+                            ? `${activeBookEnc.nameMl} അദ്ധ്യായം 1 തുറക്കുക →`
+                            : `Read ${activeBookEnc.nameEn} Chapter 1 →`}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })()}
             </div>
           )}
 
@@ -689,34 +1206,17 @@ export function ExploreView({
                     </p>
                   </div>
 
-                  {/* Interactive Relationship Network */}
+                  {/* Interactive Relationship Network Constellation */}
                   <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-5 space-y-4">
                     <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
-                      {locale === "ml" ? "ബന്ധങ്ങളുടെ ശൃംഖല" : "Interactive Relationship Network"}
+                      {locale === "ml" ? "ബന്ധങ്ങളുടെ ശൃംഖലയും ഭൂപടവും" : "Interactive Relationship Constellation"}
                     </h3>
-                    <div className="flex flex-col items-center">
-                      <div className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2 text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm">
-                        {locale === "ml" ? activeChar.nameMl : activeChar.nameEn}
-                      </div>
-                      <div className="h-5 w-px bg-[#1b1815]/15 dark:bg-white/15" />
-                      <div className="grid w-full gap-3 sm:grid-cols-2 border-t border-[#1b1815]/12 dark:border-white/12 pt-4">
-                        {activeChar.relations.map((rel, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => setSelectedCharId(rel.targetId)}
-                            className="rounded-[18px] border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3.5 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
-                          >
-                            <p className="text-xs text-[#9a743b] dark:text-[#d4b47b] font-semibold">
-                              {rel.relationType}
-                            </p>
-                            <p className="font-semibold text-sm text-[#1b1815] dark:text-[#f4efe6] mt-0.5">
-                              {locale === "ml" ? rel.targetNameMl : rel.targetNameEn} →
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                    <CharacterConstellationSvg
+                      locale={locale}
+                      activeChar={activeChar}
+                      allCharacters={CHARACTERS_DATA}
+                      onSelectChar={(id) => setSelectedCharId(id)}
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -871,6 +1371,13 @@ export function ExploreView({
                     </div>
                   </div>
 
+                  {/* Topographic Elevation Scale Model */}
+                  <ElevationProfileModel
+                    locale={locale}
+                    placeName={locale === "ml" ? activePlace.ancientNameMl : activePlace.ancientNameEn}
+                    elevationText={activePlace.elevation}
+                  />
+
                   {/* Historical Context & Theological Significance */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
@@ -948,35 +1455,49 @@ export function ExploreView({
                         {locale === "ml" ? "ബന്ധപ്പെട്ട വ്യക്തികൾ" : "Associated Biblical Figures"}
                       </h3>
                       <div className="space-y-2">
-                        {activePlace.associatedPeople.map((person, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => {
-                              if (person.characterId) {
-                                setSelectedCharId(person.characterId);
-                                onChangeSection("characters");
-                              }
-                            }}
-                            disabled={!person.characterId}
-                            className="w-full rounded-[18px] border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3 text-left flex items-center justify-between gap-2 hover:border-[#9a743b] dark:hover:border-[#d4b47b] disabled:hover:border-[#1b1815]/10 cursor-pointer disabled:cursor-default transition-colors"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Users className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
-                              <div>
-                                <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
-                                  {locale === "ml" ? person.nameMl : person.nameEn}
-                                </p>
-                                <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
-                                  {locale === "ml" ? person.roleMl : person.roleEn}
-                                </p>
+                        {activePlace.associatedPeople.map((person, i) => {
+                          const linkedChar = person.characterId
+                            ? CHARACTERS_DATA.find((c) => c.id === person.characterId)
+                            : undefined;
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                if (person.characterId) {
+                                  setSelectedCharId(person.characterId);
+                                  onChangeSection("characters");
+                                }
+                              }}
+                              disabled={!person.characterId}
+                              className="w-full rounded-[18px] border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3 text-left flex items-center justify-between gap-2 hover:border-[#9a743b] dark:hover:border-[#d4b47b] disabled:hover:border-[#1b1815]/10 cursor-pointer disabled:cursor-default transition-colors"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {linkedChar ? (
+                                  <img
+                                    src={linkedChar.imageUrl}
+                                    alt={linkedChar.imageAltEn}
+                                    referrerPolicy="no-referrer"
+                                    className="h-9 w-9 rounded-full object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/15"
+                                  />
+                                ) : (
+                                  <Users className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                                    {locale === "ml" ? person.nameMl : person.nameEn}
+                                  </p>
+                                  <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92] truncate">
+                                    {locale === "ml" ? person.roleMl : person.roleEn}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                            {person.characterId && (
-                              <span className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">→</span>
-                            )}
-                          </button>
-                        ))}
+                              {person.characterId && (
+                                <span className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] shrink-0">→</span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -1028,23 +1549,77 @@ export function ExploreView({
           {/* 3. ORIGINAL LANGUAGES EXPLORER */}
           {activeSection === "languages" && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-[#574f46] dark:text-[#c7bfb4]">
-                  Hebrew &amp; Koine Greek morphology distinguishing broad <strong className="text-[#1b1815] dark:text-[#f4efe6]">Lexical Range</strong> from specific <strong className="text-[#1b1815] dark:text-[#f4efe6]">Contextual Meaning</strong>.
-                </p>
-                <select
-                  aria-label="Filter verse key"
-                  value={wordFilterKey}
-                  onChange={(e) => setWordFilterKey(e.target.value)}
-                  className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
-                >
-                  <option value="ALL">All Word Studies</option>
-                  {Array.from(new Set(ORIGINAL_WORDS_DATA.map((w) => w.verseKey))).map((vk) => (
-                    <option key={vk} value={vk}>
-                      {vk}
-                    </option>
-                  ))}
-                </select>
+              {/* Museum Manuscript Visual Plate + Language Filter Split */}
+              <div className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid lg:grid-cols-12 items-stretch">
+                <div className="lg:col-span-5 relative min-h-[210px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1b1815]/10 dark:border-white/10">
+                  <ResilientPlateImage
+                    src={EXPLORE_FEATURE_PLATES.languages.imageUrl}
+                    alt={EXPLORE_FEATURE_PLATES.languages.altEn}
+                    className="h-full w-full lg:h-full object-cover"
+                    fallbackTitle="Hebrew & Koine Greek Manuscripts"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-transparent to-transparent"
+                  />
+                  <p className="absolute bottom-3 left-4 right-4 text-[11px] font-semibold text-[#f4efe6] tracking-wide">
+                    {EXPLORE_FEATURE_PLATES.languages.classification}
+                  </p>
+                </div>
+
+                <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                      {locale === "ml"
+                        ? "ഹീബ്രു & കൊയ്‌നെ ഗ്രീക്ക് പദപഠന ശേഖരം"
+                        : "Hebrew & Koine Greek Morphology"}
+                    </h2>
+                    <p className="text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                      {locale === "ml"
+                        ? EXPLORE_FEATURE_PLATES.languages.captionMl
+                        : "Distinguish each term's broad Lexical Range from its specific Contextual Meaning in Scripture."}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
+                      {(
+                        [
+                          { id: "all", label: locale === "ml" ? "എല്ലാം" : `All (${ORIGINAL_WORDS_DATA.length})` },
+                          { id: "hebrew", label: locale === "ml" ? "ഹീബ്രു" : "Hebrew OT" },
+                          { id: "greek", label: locale === "ml" ? "ഗ്രീക്ക്" : "Greek NT" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setWordLangFilter(opt.id)}
+                          className={`rounded-full px-3 py-1 cursor-pointer transition-colors ${
+                            wordLangFilter === opt.id
+                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                              : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <select
+                      aria-label="Filter verse key"
+                      value={wordFilterKey}
+                      onChange={(e) => setWordFilterKey(e.target.value)}
+                      className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    >
+                      <option value="ALL">All Verse Passages</option>
+                      {Array.from(new Set(ORIGINAL_WORDS_DATA.map((w) => w.verseKey))).map((vk) => (
+                        <option key={vk} value={vk}>
+                          {vk}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
@@ -1074,8 +1649,15 @@ export function ExploreView({
                       </div>
                     </div>
 
+                    {/* Root -> Lemma -> Surface Form Visual Model */}
+                    <WordMorphologyDiagram
+                      locale={locale}
+                      word={w}
+                      maxOccurrences={maxWordOccurrences}
+                    />
+
                     <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">Lemma:</strong> {w.lemma} · <strong className="text-[#1b1815] dark:text-[#f4efe6]">Grammar:</strong>{" "}
+                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">Grammar:</strong>{" "}
                       {locale === "ml" ? w.morphologyHumanMl : w.morphologyHumanEn} ({w.morphologyCode})
                     </p>
 
@@ -1150,29 +1732,46 @@ export function ExploreView({
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                {filteredXrefs.map((xr) => (
-                  <article
-                    key={xr.id}
-                    className="surface-panel rounded-[24px] p-5 space-y-2 shadow-sm"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenBibleRef(xr.toBookSlug, xr.toChapter, xr.toVerse)}
-                        className="font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
-                      >
-                        {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn} →
-                      </button>
-                      <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                        {xr.relationType.replace(/_/g, " ")} · {xr.connectionStatus}
-                      </span>
-                    </div>
-                    <p className="text-sm text-[#574f46] dark:text-[#d6cec2]">
-                      {locale === "ml" ? xr.explanationMl : xr.explanationEn}
-                    </p>
-                    <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">{xr.sourceName}</p>
-                  </article>
-                ))}
+                {filteredXrefs.map((xr, idx) => {
+                  const cardMotion = getSubtleEntrancePreset(reducedMotion, {
+                    kind: "card",
+                    index: idx,
+                  });
+                  const badgeMotion = getSubtleEntrancePreset(reducedMotion, {
+                    kind: "badge",
+                    index: idx,
+                    baseDelay: 0.03,
+                  });
+                  return (
+                    <motion.article
+                      key={`${xrefFilterKey}-${xr.id}`}
+                      initial={cardMotion.initial}
+                      animate={cardMotion.animate}
+                      transition={cardMotion.transition}
+                      className="surface-panel rounded-[24px] p-5 space-y-2 shadow-sm"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <motion.button
+                          type="button"
+                          initial={badgeMotion.initial}
+                          animate={badgeMotion.animate}
+                          transition={badgeMotion.transition}
+                          onClick={() => onOpenBibleRef(xr.toBookSlug, xr.toChapter, xr.toVerse)}
+                          className="inline-block origin-left font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                        >
+                          {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn} →
+                        </motion.button>
+                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                          {xr.relationType.replace(/_/g, " ")} · {xr.connectionStatus}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2]">
+                        {locale === "ml" ? xr.explanationMl : xr.explanationEn}
+                      </p>
+                      <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">{xr.sourceName}</p>
+                    </motion.article>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1180,39 +1779,65 @@ export function ExploreView({
           {/* 5. CHRONOLOGICAL TIMELINE */}
           {activeSection === "timeline" && (
             <div className="space-y-6">
-              <div className="flex sm:inline-flex flex-nowrap sm:flex-wrap max-w-full overflow-x-auto no-scrollbar gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5">
-                {[
-                  { id: "all", label: "All Eras" },
-                  { id: "patriarchs", label: "Patriarchs" },
-                  { id: "exodus", label: "Exodus" },
-                  { id: "monarchy", label: "Monarchy" },
-                  { id: "exile", label: "Exile & Return" },
-                  { id: "life_of_jesus", label: "Life of Jesus" },
-                  { id: "early_church", label: "Early Church" },
-                ].map((p) => {
-                  const isActive = timelinePeriod === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setTimelinePeriod(p.id)}
-                      className={`relative rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                        isActive
-                          ? "text-[#1b1815]"
-                          : "text-[#d6cec2] hover:text-white"
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="timelinePeriodIndicator"
-                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                          className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
-                        />
-                      )}
-                      <span className="relative z-10">{p.label}</span>
-                    </button>
-                  );
-                })}
+              {/* Chronological Sundial Banner + Filter Ribbon */}
+              <div className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid lg:grid-cols-12 items-stretch">
+                <div className="lg:col-span-4 relative min-h-[160px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1b1815]/10 dark:border-white/10">
+                  <ResilientPlateImage
+                    src={EXPLORE_FEATURE_PLATES.timelineHeader.imageUrl}
+                    alt={EXPLORE_FEATURE_PLATES.timelineHeader.altEn}
+                    className="h-full w-full lg:h-full object-cover"
+                    fallbackTitle="Biblical Chronology"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-transparent to-transparent"
+                  />
+                  <p className="absolute bottom-3 left-4 right-4 text-[11px] font-semibold text-[#f4efe6] tracking-wide">
+                    {EXPLORE_FEATURE_PLATES.timelineHeader.classification}
+                  </p>
+                </div>
+
+                <div className="lg:col-span-8 p-4 sm:p-6 flex flex-col justify-center gap-3.5">
+                  <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                    {locale === "ml"
+                      ? EXPLORE_FEATURE_PLATES.timelineHeader.captionMl
+                      : EXPLORE_FEATURE_PLATES.timelineHeader.captionEn}
+                  </p>
+                  <div className="flex flex-nowrap sm:flex-wrap max-w-full overflow-x-auto no-scrollbar gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5">
+                    {[
+                      { id: "all", label: "All Eras" },
+                      { id: "patriarchs", label: "Patriarchs" },
+                      { id: "exodus", label: "Exodus" },
+                      { id: "monarchy", label: "Monarchy" },
+                      { id: "exile", label: "Exile & Return" },
+                      { id: "life_of_jesus", label: "Life of Jesus" },
+                      { id: "early_church", label: "Early Church" },
+                    ].map((p) => {
+                      const isActive = timelinePeriod === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setTimelinePeriod(p.id)}
+                          className={`relative rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                            isActive
+                              ? "text-[#1b1815]"
+                              : "text-[#d6cec2] hover:text-white"
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId="timelinePeriodIndicator"
+                              transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                              className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                            />
+                          )}
+                          <span className="relative z-10">{p.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Interactive Horizontal Chronological Milestone Ribbon */}
@@ -1258,65 +1883,258 @@ export function ExploreView({
 
               <div className="space-y-4">
                 {TIMELINE_EVENTS.filter((e) => timelinePeriod === "all" || e.period === timelinePeriod).map(
-                  (ev) => (
-                    <article
-                      key={ev.id}
-                      className="glass-card rounded-[24px] p-5 sm:p-6 space-y-2"
-                    >
-                      <p className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {ev.dateDisplay} · {ev.confidence} · {ev.eventType}
-                        </span>
-                      </p>
-                      <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
-                        {locale === "ml" ? ev.titleMl : ev.titleEn}
-                      </h2>
-                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
-                        {locale === "ml" ? ev.descriptionMl : ev.descriptionEn}
-                      </p>
-                      <p className="font-mono-tabular text-xs font-medium text-[#9a743b] dark:text-[#d4b47b]">
-                        Refs: {ev.verseRefs.join(" · ")}
-                      </p>
-                    </article>
-                  )
+                  (ev) => {
+                    const evPlate = TIMELINE_PLATE_MAP[ev.id];
+                    return (
+                      <article
+                        key={ev.id}
+                        className="glass-card rounded-[24px] overflow-hidden grid sm:grid-cols-12 items-stretch"
+                      >
+                        {evPlate && (
+                          <div className="sm:col-span-4 relative min-h-[168px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#1b1815]/10 dark:border-white/10">
+                            <ResilientPlateImage
+                              src={evPlate.imageUrl}
+                              alt={evPlate.altEn}
+                              className="h-full w-full sm:h-full object-cover"
+                              fallbackTitle={locale === "ml" ? ev.titleMl : ev.titleEn}
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-t from-[#12100e]/75 via-transparent to-transparent"
+                            />
+                            <span className="absolute bottom-2.5 left-3 right-3 text-[10px] font-semibold uppercase tracking-wider text-[#e5ded3]">
+                              {evPlate.classification}
+                            </span>
+                          </div>
+                        )}
+                        <div className={`${evPlate ? "sm:col-span-8" : "sm:col-span-12"} p-5 sm:p-6 space-y-2.5 flex flex-col justify-between`}>
+                          <div className="space-y-2">
+                            <p className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>
+                                {ev.dateDisplay} · {ev.confidence} · {ev.eventType}
+                              </span>
+                            </p>
+                            <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                              {locale === "ml" ? ev.titleMl : ev.titleEn}
+                            </h2>
+                            <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                              {locale === "ml" ? ev.descriptionMl : ev.descriptionEn}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
+                            <span className="text-[#6b6257] dark:text-[#a99f92] font-medium">Refs:</span>
+                            {ev.verseRefs.map((vk) => (
+                              <button
+                                key={vk}
+                                type="button"
+                                onClick={() => openVerseKeyRef(vk)}
+                                className="font-mono-tabular font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                              >
+                                {vk} →
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  }
                 )}
               </div>
             </div>
           )}
 
           {/* 6. THEOLOGICAL TOPICS & BIBLICAL CUSTOMS */}
-          {activeSection === "topics" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              {TOPICS_CUSTOMS_DATA.map((item) => (
-                <article
-                  key={item.id}
-                  className="surface-panel rounded-[26px] p-6 space-y-3.5 shadow-sm"
-                >
-                  <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                    {item.kind === "topic" ? "Theological Topic" : "Biblical Custom & Festival"} · {item.keyVerses.join(", ")}
-                  </p>
-                  <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
-                    {locale === "ml" ? item.titleMl : item.titleEn}
-                  </h2>
-                  <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
-                    {locale === "ml" ? item.summaryMl : item.summaryEn}
-                  </p>
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-t border-[#1b1815]/10 dark:border-white/10 pt-3">
-                    <strong className="text-[#1b1815] dark:text-[#f4efe6]">Cross-Tradition Perspective:</strong>{" "}
-                    {locale === "ml" ? item.traditionsNoteMl : item.traditionsNoteEn}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => onOpenStudyMentor(item.titleEn)}
-                    className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
-                  >
-                    Explore in Study Mentor →
-                  </button>
-                </article>
-              ))}
-            </div>
-          )}
+          {activeSection === "topics" && (() => {
+            const topicCounts = getTopicKindCounts(TOPICS_CUSTOMS_DATA);
+            const filteredTopics = filterTopicsAndCustoms(
+              TOPICS_CUSTOMS_DATA,
+              topicKindFilter,
+              topicSearch
+            );
+
+            return (
+              <div className="space-y-4">
+                {/* Filter & Search Bar */}
+                <div className="surface-panel rounded-[20px] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                      {locale === "ml"
+                        ? "ദൈവശാസ്ത്ര വിഷയങ്ങളും ബൈബിൾ ആചാരങ്ങളും"
+                        : "Theological Themes, Festivals & Cultural Studies"}
+                    </p>
+                    <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-0.5 text-xs font-semibold">
+                      {(
+                        [
+                          {
+                            id: "ALL" as const,
+                            labelEn: `All (${topicCounts.all})`,
+                            labelMl: `എല്ലാം (${topicCounts.all})`,
+                          },
+                          {
+                            id: "topic" as const,
+                            labelEn: `Theological Topics (${topicCounts.topic})`,
+                            labelMl: `വിഷയങ്ങൾ (${topicCounts.topic})`,
+                          },
+                          {
+                            id: "custom" as const,
+                            labelEn: `Customs & Feasts (${topicCounts.custom})`,
+                            labelMl: `ആചാരങ്ങളും പെരുന്നാളുകളും (${topicCounts.custom})`,
+                          },
+                        ]
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setTopicKindFilter(tab.id)}
+                          className={`rounded-full px-3 py-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                            topicKindFilter === tab.id
+                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                              : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                          }`}
+                        >
+                          {locale === "ml" ? tab.labelMl : tab.labelEn}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="relative w-full lg:w-72 shrink-0">
+                    <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                    <input
+                      type="text"
+                      value={topicSearch}
+                      onChange={(e) => setTopicSearch(e.target.value)}
+                      placeholder={
+                        locale === "ml"
+                          ? "വിഷയം, ആചാരം, വാക്യം തിരയുക..."
+                          : "Filter topics, feasts, or verses..."
+                      }
+                      aria-label={
+                        locale === "ml"
+                          ? "വിഷയങ്ങളും ആചാരങ്ങളും തിരയുക"
+                          : "Filter topics and biblical customs"
+                      }
+                      className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-9 pr-8 py-1.5 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    />
+                    {topicSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setTopicSearch("")}
+                        aria-label={locale === "ml" ? "തിരയൽ മായ്ക്കുക" : "Clear topics search"}
+                        className="absolute right-2 top-1.5 rounded-full p-1 text-[#6b6257] hover:text-[#1b1815] dark:text-[#a99f92] dark:hover:text-[#f4efe6] cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {filteredTopics.length === 0 ? (
+                  <div className="surface-panel rounded-[22px] p-6 text-center space-y-2.5">
+                    <p className="font-display text-lg font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      {locale === "ml"
+                        ? "തിരഞ്ഞെടുത്ത തിരയലിൽ വിഷയങ്ങളൊന്നും കണ്ടെത്തിയില്ല."
+                        : "No matching topics or biblical customs found."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTopicKindFilter("ALL");
+                        setTopicSearch("");
+                      }}
+                      className="inline-flex items-center rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer hover:opacity-90 transition-opacity"
+                    >
+                      {locale === "ml" ? "എല്ലാം കാണിക്കുക" : "Show All Topics & Customs"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {filteredTopics.map((item) => {
+                      const topicPlate = TOPIC_PLATE_MAP[item.id] ?? EXPLORE_FEATURE_PLATES.archiveHero;
+                      return (
+                        <article
+                          key={item.id}
+                          className="surface-panel rounded-[22px] overflow-hidden shadow-sm flex flex-col"
+                        >
+                          <div className="relative h-40 sm:h-44 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                            <ResilientPlateImage
+                              src={topicPlate.imageUrl}
+                              alt={topicPlate.altEn}
+                              fallbackTitle={locale === "ml" ? item.titleMl : item.titleEn}
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-t from-[#12100e]/90 via-[#12100e]/30 to-transparent"
+                            />
+                            <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 space-y-0.5 text-[#f4efe6]">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
+                                {topicPlate.classification}
+                              </p>
+                              <h2 className="font-display text-lg sm:text-xl font-bold text-balance">
+                                {locale === "ml" ? item.titleMl : item.titleEn}
+                              </h2>
+                            </div>
+                          </div>
+
+                          <div className="p-4 sm:p-5 space-y-2.5 flex-1 flex flex-col justify-between">
+                            <div className="space-y-2">
+                              <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                                {item.kind === "topic"
+                                  ? locale === "ml"
+                                    ? "ദൈവശാസ്ത്ര വിഷയം"
+                                    : "Theological Topic"
+                                  : locale === "ml"
+                                    ? "ബൈബിൾ ആചാരവും പെരുന്നാളും"
+                                    : "Biblical Custom & Festival"}{" "}
+                                · {item.keyVerses.join(", ")}
+                              </p>
+                              <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                                {locale === "ml" ? item.summaryMl : item.summaryEn}
+                              </p>
+                              <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5">
+                                <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                                  {locale === "ml"
+                                    ? "പാരമ്പര്യ-ചരിത്ര വീക്ഷണം:"
+                                    : "Cross-Tradition & Historical Note:"}
+                                </strong>{" "}
+                                {locale === "ml" ? item.traditionsNoteMl : item.traditionsNoteEn}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+                              <div className="flex flex-wrap gap-2">
+                                {item.keyVerses.map((vk) => (
+                                  <button
+                                    key={vk}
+                                    type="button"
+                                    onClick={() => openVerseKeyRef(vk)}
+                                    className="font-mono-tabular text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4] hover:text-[#9a743b] dark:hover:text-[#d4b47b] hover:underline cursor-pointer"
+                                  >
+                                    {vk}
+                                  </button>
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => onOpenStudyMentor(item.titleEn)}
+                                className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                              >
+                                {locale === "ml"
+                                  ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക →"
+                                  : "Explore in Study Mentor →"}
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* 7. VISUAL BIBLE GALLERY + IMAGE-TO-VIDEO STUDIO + FULLSCREEN ZOOM LIGHTBOX */}
           {activeSection === "visuals" && (
@@ -1499,53 +2317,74 @@ export function ExploreView({
 
           {/* 8. SCRIPTURE QUIZZES */}
           {activeSection === "quizzes" && (
-            <div className="space-y-5 max-w-3xl">
+            <div className="space-y-5 max-w-4xl">
               {QUIZZES_DATA.map((q, idx) => {
                 const chosen = quizAnswers[q.id];
                 const isCorrect = chosen === q.correctIndex;
                 const opts = locale === "ml" ? q.optionsMl : q.optionsEn;
+                const qPlate = QUIZ_PLATE_MAP[q.id];
                 return (
                   <article
                     key={q.id}
-                    className="surface-panel rounded-[26px] p-6 space-y-4 shadow-sm"
+                    className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid sm:grid-cols-12 items-stretch"
                   >
-                    <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                      Question {idx + 1} · {q.category} · {q.difficulty}
-                    </p>
-                    <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
-                      {locale === "ml" ? q.questionMl : q.questionEn}
-                    </h2>
-
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {opts.map((opt, optIdx) => {
-                        const selected = chosen === optIdx;
-                        return (
-                          <button
-                            key={optIdx}
-                            type="button"
-                            onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                            className={`rounded-[18px] border px-4 py-2.5 text-left text-sm cursor-pointer transition-all ${
-                              selected
-                                ? optIdx === q.correctIndex
-                                  ? "border-emerald-600 bg-emerald-600/12 font-semibold text-emerald-900 dark:text-emerald-200"
-                                  : "border-rose-600 bg-rose-600/12 text-rose-900 dark:text-rose-200"
-                                : "border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/65 dark:bg-[#1c1916]/65 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {chosen !== undefined && (
-                      <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 text-sm text-[#574f46] dark:text-[#d6cec2]">
-                        <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
-                          {isCorrect ? "Correct" : "Review"} · {q.reference}
+                    {qPlate && (
+                      <div className="sm:col-span-4 relative min-h-[160px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#1b1815]/10 dark:border-white/10">
+                        <ResilientPlateImage
+                          src={qPlate.imageUrl}
+                          alt={qPlate.altEn}
+                          className="h-full w-full sm:h-full object-cover"
+                          fallbackTitle={q.category}
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-[#12100e]/82 via-transparent to-transparent"
+                        />
+                        <p className="absolute bottom-2.5 left-3 right-3 text-[10px] font-semibold uppercase tracking-wider text-[#e5ded3]">
+                          {locale === "ml" ? qPlate.captionMl : qPlate.captionEn}
                         </p>
-                        <p className="mt-0.5">{locale === "ml" ? q.explanationMl : q.explanationEn}</p>
                       </div>
                     )}
+
+                    <div className={`${qPlate ? "sm:col-span-8" : "sm:col-span-12"} p-5 sm:p-6 space-y-4`}>
+                      <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                        Question {idx + 1} · {q.category} · {q.difficulty}
+                      </p>
+                      <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                        {locale === "ml" ? q.questionMl : q.questionEn}
+                      </h2>
+
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {opts.map((opt, optIdx) => {
+                          const selected = chosen === optIdx;
+                          return (
+                            <button
+                              key={optIdx}
+                              type="button"
+                              onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                              className={`rounded-[18px] border px-4 py-2.5 text-left text-sm cursor-pointer transition-all ${
+                                selected
+                                  ? optIdx === q.correctIndex
+                                    ? "border-emerald-600 bg-emerald-600/12 font-semibold text-emerald-900 dark:text-emerald-200"
+                                    : "border-rose-600 bg-rose-600/12 text-rose-900 dark:text-rose-200"
+                                  : "border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/65 dark:bg-[#1c1916]/65 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {chosen !== undefined && (
+                        <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 text-sm text-[#574f46] dark:text-[#d6cec2]">
+                          <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            {isCorrect ? "Correct" : "Review"} · {q.reference}
+                          </p>
+                          <p className="mt-0.5">{locale === "ml" ? q.explanationMl : q.explanationEn}</p>
+                        </div>
+                      )}
+                    </div>
                   </article>
                 );
               })}

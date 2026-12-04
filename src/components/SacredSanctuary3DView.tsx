@@ -19,6 +19,7 @@ import {
 import type { Locale } from "../types/bible";
 import { createProceduralTexturePack } from "../three/textures";
 import { createSanctuaryMaterials } from "../three/materials";
+import { getExhibitShadowHalfExtent } from "../three/geometry-helpers";
 import {
   buildExhibitById,
   EXHIBIT_CATALOG,
@@ -63,11 +64,11 @@ const LIGHTING_PALETTES: Record<
     bgHex: 0x161d2b,
     fogDensity: 0.016,
     keyColor: 0xfff0d6,
-    keyIntensity: 2.35,
+    keyIntensity: 1.95,
     skyColor: 0xa4c8f0,
     groundColor: 0x4b3a28,
-    hemiIntensity: 0.85,
-    exposure: 1.1,
+    hemiIntensity: 0.78,
+    exposure: 1.0,
     labelEn: "Day",
     labelMl: "പകൽ",
   },
@@ -75,11 +76,11 @@ const LIGHTING_PALETTES: Record<
     bgHex: 0x0d0b0a,
     fogDensity: 0.021,
     keyColor: 0xffb35c,
-    keyIntensity: 2.1,
+    keyIntensity: 1.72,
     skyColor: 0x5c4738,
     groundColor: 0x1a120b,
-    hemiIntensity: 0.46,
-    exposure: 1.06,
+    hemiIntensity: 0.44,
+    exposure: 1.0,
     labelEn: "Warm",
     labelMl: "തിരി",
   },
@@ -87,11 +88,11 @@ const LIGHTING_PALETTES: Record<
     bgHex: 0x10141c,
     fogDensity: 0.014,
     keyColor: 0xf6efe4,
-    keyIntensity: 1.95,
+    keyIntensity: 1.7,
     skyColor: 0x9db8dc,
     groundColor: 0x262930,
-    hemiIntensity: 0.74,
-    exposure: 1.15,
+    hemiIntensity: 0.68,
+    exposure: 1.02,
     labelEn: "Studio",
     labelMl: "സ്റ്റുഡിയോ",
   },
@@ -226,6 +227,8 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
       return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
     })();
 
+    const initialPal = LIGHTING_PALETTES[sceneStateRef.current.lightingPreset];
+
     // 2. Renderer Setup (Three.js r160+)
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -233,7 +236,7 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = initialPal.exposure;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -248,7 +251,6 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
 
     // 3. Scene, Environment Map (RoomEnvironment), Fog & Camera
     const scene = new THREE.Scene();
-    const initialPal = LIGHTING_PALETTES[sceneStateRef.current.lightingPreset];
     scene.background = new THREE.Color(initialPal.bgHex);
     const fog = new THREE.FogExp2(initialPal.bgHex, initialPal.fogDensity);
     scene.fog = fog;
@@ -281,20 +283,24 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
       sceneStateRef.current.camAnimating = false;
     });
 
-    // 5. Studio 3-Point Warm/Cool Lighting + Ground Stage
+    // 5. Studio 3-Point Warm/Cool Lighting + Adaptive Shadow Frustum + Flame Glow
     const keyLight = new THREE.DirectionalLight(initialPal.keyColor, initialPal.keyIntensity);
     keyLight.position.set(5.5, 9.5, 5.5);
     keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
     keyLight.shadow.camera.near = 0.5;
-    keyLight.shadow.camera.far = 30;
-    const d = 11;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.camera.far = 28;
+    const applyShadowExtent = (id: ExhibitId) => {
+      const d = getExhibitShadowHalfExtent(id);
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.camera.updateProjectionMatrix();
+    };
+    applyShadowExtent(sceneStateRef.current.exhibitId);
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
 
     const hemiLight = new THREE.HemisphereLight(
@@ -304,58 +310,61 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
     );
     scene.add(hemiLight);
 
-    const rimLight = new THREE.DirectionalLight(0x88b4ff, 0.72);
+    const rimLight = new THREE.DirectionalLight(0x94beff, 0.78);
     rimLight.position.set(-5.0, 4.5, -5.5);
     scene.add(rimLight);
+
+    const fillBounceLight = new THREE.DirectionalLight(0xffe1b0, 0.34);
+    fillBounceLight.position.set(-3.5, 1.8, 5.2);
+    scene.add(fillBounceLight);
+
+    const flameGlowLight = new THREE.PointLight(0xff9f3d, 0, 8.5, 1.6);
+    flameGlowLight.position.set(0, 2.5, 0);
+    scene.add(flameGlowLight);
 
     let softboxLight: THREE.RectAreaLight | null = null;
     if (!isSoftwareGl) {
       RectAreaLightUniformsLib.init();
-      softboxLight = new THREE.RectAreaLight(0xffe6ba, 1.8, 5, 3);
+      softboxLight = new THREE.RectAreaLight(0xffe6ba, 1.9, 5, 3);
       softboxLight.position.set(0, 5.2, 4.2);
       softboxLight.lookAt(0, 1.0, 0);
       scene.add(softboxLight);
     }
 
-    // 6. Procedural Textures, PBR Materials & Extended Horizon Ground Stage
+    // 6. Procedural Textures, PBR Materials & Grounded Sacred Courtyard Stage
     const texPack = createProceduralTexturePack(renderer.capabilities.getMaxAnisotropy());
     const mats = createSanctuaryMaterials(texPack, isSoftwareGl);
 
     const groundGeo = new THREE.CircleGeometry(52, 64);
     groundGeo.rotateX(-Math.PI / 2);
     const groundMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color("#20242d"),
+      color: new THREE.Color("#2b2722"),
+      map: texPack.stoneAlbedo,
       bumpMap: texPack.stoneBump,
-      bumpScale: 0.015,
-      roughness: 0.88,
-      metalness: 0.06,
+      bumpScale: 0.018,
+      roughness: 0.9,
+      metalness: 0.04,
     });
     const groundMesh = new THREE.Mesh(groundGeo, groundMat);
     groundMesh.position.y = -0.14;
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
 
-    const stoneCount = 36;
-    const perimeterGeo = new THREE.DodecahedronGeometry(0.45, 0);
-    const perimeterInst = new THREE.InstancedMesh(perimeterGeo, mats.courtyardStone, stoneCount);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < stoneCount; i++) {
-      const angle = (i / stoneCount) * Math.PI * 2;
-      const dist = 17 + (i % 3) * 2.4;
-      dummy.position.set(Math.cos(angle) * dist, -0.06, Math.sin(angle) * dist);
-      const s = 0.75 + ((i * 37) % 10) * 0.06;
-      dummy.scale.set(s * 1.4, s * 0.55, s);
-      dummy.rotation.y = angle * 1.7;
-      dummy.updateMatrix();
-      perimeterInst.setMatrixAt(i, dummy.matrix);
-    }
-    perimeterInst.instanceMatrix.needsUpdate = true;
-    perimeterInst.computeBoundingSphere();
-    scene.add(perimeterInst);
+    // Subtle concentric bronze courtyard dial inlay framing the exhibit stage
+    const stageRingGeo = new THREE.RingGeometry(7.25, 7.36, 72);
+    stageRingGeo.rotateX(-Math.PI / 2);
+    const stageRing = new THREE.Mesh(stageRingGeo, mats.hammeredBronze);
+    stageRing.position.y = -0.132;
+    scene.add(stageRing);
 
     // 7. Mount Initial Active Exhibit
     let activeExhibit: BuiltExhibit = buildExhibitById(sceneStateRef.current.exhibitId, mats);
     scene.add(activeExhibit.root);
+    if (activeExhibit.animatedFlames.length > 0) {
+      activeExhibit.animatedFlames[0].getWorldPosition(flameGlowLight.position);
+      flameGlowLight.position.y += 0.28;
+      flameGlowLight.intensity = 1.15;
+    }
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -411,8 +420,17 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
       activeExhibit.dispose();
       activeExhibit = buildExhibitById(nextId, mats);
       scene.add(activeExhibit.root);
+      applyShadowExtent(nextId);
       sceneStateRef.current.currentExplode = sceneStateRef.current.targetExplode;
       applyExplodeImmediate(activeExhibit, sceneStateRef.current.currentExplode);
+      if (activeExhibit.animatedFlames.length > 0) {
+        activeExhibit.root.updateMatrixWorld(true);
+        activeExhibit.animatedFlames[0].getWorldPosition(flameGlowLight.position);
+        flameGlowLight.position.y += 0.3;
+        flameGlowLight.intensity = 1.15;
+      } else {
+        flameGlowLight.intensity = 0;
+      }
     };
 
     actionsRef.current.applyLighting = (preset: LightingPreset) => {
@@ -538,6 +556,7 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
     function tick() {
       if (disposed) return;
       const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
+      const simDt = isSoftwareGl ? 0.35 : dt;
       const elapsed = clock.elapsedTime;
       const st = sceneStateRef.current;
 
@@ -547,14 +566,14 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
           st.currentExplode,
           st.targetExplode,
           6.8,
-          dt
+          simDt
         );
         applyExplodeImmediate(activeExhibit, st.currentExplode);
       }
 
       // Damped Camera Preset / Part Focus transition
       if (st.camAnimating) {
-        const alpha = 1 - Math.exp(-5.4 * dt);
+        const alpha = 1 - Math.exp(-5.4 * simDt);
         camera.position.lerp(_camGoalPos, alpha);
         controls.target.lerp(_camGoalTarget, alpha);
         if (
@@ -567,26 +586,28 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
         }
       }
 
-      // Living flame flicker (Menorah / Brazen Altar / Solomon's Temple)
+      // Living flame flicker + warm glow light (Menorah / Brazen Altar / Solomon's Temple)
       if (activeExhibit.animatedFlames.length > 0) {
         for (const flame of activeExhibit.animatedFlames) {
           const ph = (flame.userData.phase as number) || 0;
-          const sy = 1 + Math.sin(elapsed * 7.2 + ph) * 0.14;
+          const sy = 1 + Math.sin(elapsed * 7.4 + ph) * 0.14 + Math.sin(elapsed * 13.1 + ph) * 0.05;
           const sx = 1 + Math.cos(elapsed * 5.8 + ph) * 0.06;
           flame.scale.set(sx, sy, sx);
+          flame.rotation.z = Math.sin(elapsed * 4.6 + ph) * 0.05;
         }
+        flameGlowLight.intensity = 1.05 + Math.sin(elapsed * 8.2) * 0.18;
       }
 
-      // Gentle ascending incense smoke wisps (Showbread & Incense Altar)
+      // Organic ascending incense smoke wisps (Showbread & Incense Altar)
       if (activeExhibit.animatedSmoke.length > 0) {
         for (const wisp of activeExhibit.animatedSmoke) {
           const ph = (wisp.userData.phase as number) || 0;
-          const cycle = (((elapsed * 0.42 + ph * 0.18) % 1) + 1) % 1;
-          wisp.position.y = 0.08 + cycle * 0.92;
-          wisp.position.x = Math.sin(elapsed * 1.4 + ph) * 0.045;
-          wisp.position.z = Math.cos(elapsed * 1.1 + ph) * 0.045;
-          const sc = 0.7 + cycle * 1.45;
-          wisp.scale.set(sc, 1, sc);
+          const cycle = (((elapsed * 0.36 + ph * 0.14) % 1) + 1) % 1;
+          wisp.position.y = 0.08 + cycle * 1.02;
+          wisp.position.x = Math.sin(elapsed * 1.3 + ph) * (0.03 + cycle * 0.06);
+          wisp.position.z = Math.cos(elapsed * 1.05 + ph) * (0.03 + cycle * 0.06);
+          const sc = (0.55 + cycle * 1.3) * (1 - Math.pow(cycle, 3) * 0.72);
+          wisp.scale.set(sc * 1.15, sc * 0.85, sc * 1.15);
         }
       }
 
@@ -620,7 +641,7 @@ export function SacredSanctuary3DView({ locale, onExit, onOpenBibleRef }: Props)
       activeExhibit.dispose();
       groundGeo.dispose();
       groundMat.dispose();
-      perimeterGeo.dispose();
+      stageRingGeo.dispose();
       mats.dispose();
       texPack.dispose();
       envTarget.dispose();

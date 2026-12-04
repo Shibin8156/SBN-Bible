@@ -4,15 +4,32 @@ import type { CanonBook, Locale, StudyResult } from "../types/bible";
 import { CANON_66, TRANSLATIONS, findBookBySlugOrQuery } from "../data/canon";
 import { UI_COPY } from "../data/i18n";
 import { offlineDb } from "../lib/offline-db";
+import { createPersistentAiCache } from "../lib/ai-study-cache";
+import { consumeNdjsonOrJson } from "../lib/ndjson-stream";
 import { VoiceMicButton } from "./VoiceMicButton";
+import { StudyReportView } from "./StudyReportView";
+import {
+  CURATED_STUDY_PATHWAYS,
+  STUDY_MODE_LIST,
+  STUDY_MODE_THEMES,
+  type CuratedStudyPathway,
+  type StudyEntryMode,
+} from "../lib/study-themes";
+import {
+  formatPassageApiQuery,
+  formatPassageDisplay,
+  formatVerseSelectionLabel,
+  isVerseInSelection,
+  normalizeVerseRange,
+  parsePassageRefOrRange,
+  type VerseSelection,
+} from "../lib/passage-selection";
 import {
   ArrowRight,
-  BookmarkPlus,
-  Check,
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Loader2,
-  Printer,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -27,93 +44,7 @@ interface Props {
 type PickerStep = "book" | "chapter" | "verse";
 type TestamentFilter = "ALL" | "OT" | "NT";
 
-const studyClientCache = new Map<string, StudyResult>();
-
-function formatPassageDisplay(
-  book: CanonBook,
-  chapter: number,
-  verse: number | "all",
-  locale: Locale
-): string {
-  const bookName = locale === "ml" ? book.nameMl : book.nameEn;
-  if (verse === "all") {
-    return locale === "ml" ? `${bookName} ${chapter}` : `${bookName} Chapter ${chapter}`;
-  }
-  return `${bookName} ${chapter}:${verse}`;
-}
-
-function parsePassageKey(raw: string): {
-  bookId: string;
-  chapter: number;
-  verse: number | "all";
-  isSingleKey: boolean;
-} {
-  const trimmed = raw.trim();
-  const singleMatch = /^([A-Z0-9]{3})\.(\d+)\.(\d+)$/i.exec(trimmed);
-  if (singleMatch) {
-    const book = CANON_66.find((b) => b.id === singleMatch[1].toUpperCase());
-    if (book) {
-      const ch = Math.max(1, Math.min(book.chapterCount, parseInt(singleMatch[2], 10) || 1));
-      const v = Math.max(1, parseInt(singleMatch[3], 10) || 1);
-      return { bookId: book.id, chapter: ch, verse: v, isSingleKey: true };
-    }
-  }
-  return { bookId: "JHN", chapter: 4, verse: 14, isSingleKey: false };
-}
-
-function findBookSmart(query: string): CanonBook | undefined {
-  const direct = findBookBySlugOrQuery(query);
-  if (direct) return direct;
-  const normalized = query
-    .trim()
-    .toLowerCase()
-    .replace(/^(\d)\s+/, "$1-")
-    .replace(/\s+/g, "-");
-  if (!normalized) return undefined;
-  return CANON_66.find(
-    (b) =>
-      b.slug.startsWith(normalized) ||
-      b.nameEn.toLowerCase().replace(/\s+/g, "").startsWith(normalized.replace(/-/g, ""))
-  );
-}
-
-function parseSmartPassageInput(raw: string): {
-  book: CanonBook;
-  chapter: number;
-  verse: number | "all";
-  isExact: boolean;
-} | null {
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes(",") || /\d\s*-\s*\d/.test(trimmed)) return null;
-
-  const keyParsed = parsePassageKey(trimmed);
-  if (keyParsed.isSingleKey) {
-    const book = CANON_66.find((b) => b.id === keyParsed.bookId);
-    if (book) {
-      return {
-        book,
-        chapter: keyParsed.chapter,
-        verse: keyParsed.verse,
-        isExact: true,
-      };
-    }
-  }
-
-  const refMatch = /^(.+?)\s+(?:ch(?:apter)?\.?\s*)?(\d+)(?:[:.\s]+(\d+))?$/i.exec(trimmed);
-  if (!refMatch) return null;
-
-  const book = findBookSmart(refMatch[1]);
-  if (!book) return null;
-
-  const chNum = Math.max(1, Math.min(book.chapterCount, parseInt(refMatch[2], 10) || 1));
-  const vNum = refMatch[3] ? Math.max(1, parseInt(refMatch[3], 10) || 1) : "all";
-  return {
-    book,
-    chapter: chNum,
-    verse: vNum,
-    isExact: true,
-  };
-}
+const studyClientCache = createPersistentAiCache<StudyResult>("study-mentor-v2", { maxEntries: 40 });
 
 export function StudyMentorView({
   locale,
@@ -122,27 +53,44 @@ export function StudyMentorView({
 }: Props) {
   const copy = UI_COPY[locale].study;
 
-  const initialParsed = useMemo(() => parsePassageKey(initialRef), [initialRef]);
-  const initialBook = useMemo(
-    () => CANON_66.find((b) => b.id === initialParsed.bookId) || CANON_66[42],
-    [initialParsed.bookId]
-  );
+  const initialParsed = useMemo(() => parsePassageRefOrRange(initialRef, CANON_66), [initialRef]);
+  const defaultBook = useMemo(() => CANON_66.find((b) => b.id === "JHN") || CANON_66[42], []);
+  const initialBook = initialParsed?.book ?? defaultBook;
+  const initialChapter = initialParsed?.chapter ?? 4;
+  const initialSelection: VerseSelection = initialParsed?.selection ?? {
+    mode: "single",
+    verse: 14,
+  };
 
-  const [entryType, setEntryType] = useState("passage");
+  const [entryType, setEntryType] = useState<StudyEntryMode>("passage");
   const [queryOrRef, setQueryOrRef] = useState(() =>
-    initialParsed.isSingleKey
-      ? formatPassageDisplay(initialBook, initialParsed.chapter, initialParsed.verse, locale)
+    initialParsed
+      ? formatPassageDisplay(initialBook, initialChapter, initialSelection, locale)
       : initialRef
   );
-  const [selectedBookId, setSelectedBookId] = useState(initialParsed.bookId);
-  const [selectedChapter, setSelectedChapter] = useState(initialParsed.chapter);
-  const [selectedVerse, setSelectedVerse] = useState<number | "all">(initialParsed.verse);
+  const [selectedBookId, setSelectedBookId] = useState(initialBook.id);
+  const [selectedChapter, setSelectedChapter] = useState(initialChapter);
+  const [verseSelection, setVerseSelection] = useState<VerseSelection>(initialSelection);
   const [chapterVerseCount, setChapterVerseCount] = useState<number>(54);
 
   // 3-in-1 Expandable Grid state
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerStep, setPickerStep] = useState<PickerStep>("book");
   const [testamentFilter, setTestamentFilter] = useState<TestamentFilter>("ALL");
+  const [versePickerMode, setVersePickerMode] = useState<"single" | "range">(() =>
+    initialSelection.mode === "range" ? "range" : "single"
+  );
+  const [rangeStartDraft, setRangeStartDraft] = useState<number | null>(null);
+  const [rangeFromInput, setRangeFromInput] = useState<string>(() =>
+    initialSelection.mode === "range"
+      ? String(initialSelection.start)
+      : initialSelection.mode === "single"
+        ? String(initialSelection.verse)
+        : "1"
+  );
+  const [rangeToInput, setRangeToInput] = useState<string>(() =>
+    initialSelection.mode === "range" ? String(initialSelection.end) : "10"
+  );
   const smartBarWrapperRef = useRef<HTMLDivElement | null>(null);
 
   const [translationId, setTranslationId] = useState(initialTranslation);
@@ -150,6 +98,7 @@ export function StudyMentorView({
   const [depth, setDepth] = useState<"comprehensive" | "concise">("comprehensive");
 
   const [loading, setLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [study, setStudy] = useState<StudyResult | null>(null);
@@ -174,13 +123,12 @@ export function StudyMentorView({
 
   useEffect(() => {
     if (!initialRef) return;
-    const parsed = parsePassageKey(initialRef);
-    if (parsed.isSingleKey) {
-      const book = CANON_66.find((b) => b.id === parsed.bookId) || CANON_66[42];
-      setSelectedBookId(parsed.bookId);
+    const parsed = parsePassageRefOrRange(initialRef, CANON_66);
+    if (parsed) {
+      setSelectedBookId(parsed.book.id);
       setSelectedChapter(parsed.chapter);
-      setSelectedVerse(parsed.verse);
-      setQueryOrRef(formatPassageDisplay(book, parsed.chapter, parsed.verse, locale));
+      setVerseSelection(parsed.selection);
+      setQueryOrRef(formatPassageDisplay(parsed.book, parsed.chapter, parsed.selection, locale));
     } else {
       setQueryOrRef(initialRef);
     }
@@ -216,9 +164,7 @@ export function StudyMentorView({
     if (entryType !== "passage") return;
     let cancelled = false;
     const fallbackCount =
-      selectedBook.id === "PSA" && selectedChapter === 119
-        ? 176
-        : Math.max(50, typeof selectedVerse === "number" ? selectedVerse : 50);
+      selectedBook.id === "PSA" && selectedChapter === 119 ? 176 : 50;
 
     async function loadChapterVerseCount() {
       try {
@@ -252,27 +198,34 @@ export function StudyMentorView({
     return () => {
       cancelled = true;
     };
-  }, [entryType, selectedBook.id, selectedBook.slug, selectedChapter, selectedVerse]);
+  }, [entryType, selectedBook.id, selectedBook.slug, selectedChapter]);
 
   function applyPassageSelection(
     bookId: string,
     chapter: number,
-    verse: number | "all"
+    selection: VerseSelection
   ) {
     const book = CANON_66.find((b) => b.id === bookId) || CANON_66[42];
     const safeChapter = Math.max(1, Math.min(book.chapterCount, chapter));
     setSelectedBookId(book.id);
     setSelectedChapter(safeChapter);
-    setSelectedVerse(verse);
-    setQueryOrRef(formatPassageDisplay(book, safeChapter, verse, locale));
+    setVerseSelection(selection);
+    setQueryOrRef(formatPassageDisplay(book, safeChapter, selection, locale));
+    if (selection.mode === "range") {
+      setRangeFromInput(String(selection.start));
+      setRangeToInput(String(selection.end));
+    } else if (selection.mode === "single") {
+      setRangeFromInput(String(selection.verse));
+      setRangeToInput(String(selection.verse));
+    }
   }
 
   function handleVoiceTranscript(nextValue: string) {
     setQueryOrRef(nextValue);
     if (entryType !== "passage") return;
-    const smart = parseSmartPassageInput(nextValue);
+    const smart = parsePassageRefOrRange(nextValue, CANON_66);
     if (smart) {
-      applyPassageSelection(smart.book.id, smart.chapter, smart.verse);
+      applyPassageSelection(smart.book.id, smart.chapter, smart.selection);
     }
   }
 
@@ -282,80 +235,129 @@ export function StudyMentorView({
       setPickerOpen(false);
       return;
     }
+    if (step === "verse") {
+      setRangeStartDraft(null);
+      if (verseSelection.mode === "range") {
+        setVersePickerMode("range");
+        setRangeFromInput(String(verseSelection.start));
+        setRangeToInput(String(verseSelection.end));
+      } else {
+        setVersePickerMode("single");
+        const baseVerse = verseSelection.mode === "single" ? verseSelection.verse : 1;
+        setRangeFromInput(String(baseVerse));
+        setRangeToInput(String(Math.min(Math.max(chapterVerseCount, baseVerse), baseVerse + 5)));
+      }
+    }
     setPickerStep(step);
     setPickerOpen(true);
   }
 
   function applyQuickPreset(presetKey: string) {
     setEntryType("passage");
-    const parsed = parsePassageKey(presetKey);
-    if (parsed.isSingleKey) {
-      applyPassageSelection(parsed.bookId, parsed.chapter, parsed.verse);
+    const parsed = parsePassageRefOrRange(presetKey, CANON_66);
+    if (parsed) {
+      applyPassageSelection(parsed.book.id, parsed.chapter, parsed.selection);
     } else {
       setQueryOrRef(presetKey);
     }
     setPickerOpen(false);
   }
 
-  function resolveSubmitQuery(): string {
-    const trimmed = queryOrRef.trim();
+  function resolveSubmitQuery(mode: StudyEntryMode = entryType, raw: string = queryOrRef): string {
+    const trimmed = raw.trim();
     if (!trimmed) return "";
-    if (entryType !== "passage") return trimmed;
+    if (mode !== "passage") return trimmed;
 
-    const smart = parseSmartPassageInput(trimmed);
+    const smart = parsePassageRefOrRange(trimmed, CANON_66);
     if (smart) {
-      return smart.verse === "all"
-        ? `${smart.book.nameEn} Chapter ${smart.chapter}`
-        : `${smart.book.id}.${smart.chapter}.${smart.verse}`;
+      return formatPassageApiQuery(smart.book, smart.chapter, smart.selection);
     }
     return trimmed;
   }
 
-  async function runStudyGeneration() {
-    const apiQuery = resolveSubmitQuery();
+  async function runStudyGeneration(overrides?: {
+    entryType?: StudyEntryMode;
+    queryOrRef?: string;
+  }) {
+    const activeMode = overrides?.entryType ?? entryType;
+    const rawInput = overrides?.queryOrRef ?? queryOrRef;
+    const apiQuery = resolveSubmitQuery(activeMode, rawInput);
     if (!apiQuery) return;
     setError(null);
     setSaved(false);
     setPickerOpen(false);
 
-    const clientKey = `${entryType}|${apiQuery.toLowerCase()}|${translationId}|${studyLanguage}|${depth}`;
+    const clientKey = `${activeMode}|${apiQuery.toLowerCase()}|${translationId}|${studyLanguage}|${depth}`;
     const cached = studyClientCache.get(clientKey);
     if (cached) {
+      setIsStreaming(false);
       setStudy(cached);
       return;
     }
 
     setLoading(true);
+    setIsStreaming(true);
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 75000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 95000);
 
     try {
+      // Forward already-cached verses from IndexedDB (single keys, verse ranges, or whole chapter)
+      let verifiedVerses: string[] = [];
+      if (activeMode === "passage") {
+        const keyList = apiQuery
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => /^[A-Z0-9]{3}\.\d+\.\d+$/.test(s));
+        const parsedRef =
+          keyList.length === 0
+            ? parsePassageRefOrRange(apiQuery, CANON_66) ??
+              parsePassageRefOrRange(rawInput, CANON_66)
+            : null;
+        if (keyList.length > 0 || parsedRef) {
+          try {
+            const bId = parsedRef ? parsedRef.book.id : keyList[0].split(".")[0];
+            const chNum = parsedRef
+              ? parsedRef.chapter
+              : parseInt(keyList[0].split(".")[1], 10);
+            const cachedCh = await offlineDb.cachedChapters.get(`${translationId}:${bId}:${chNum}`);
+            if (cachedCh?.verses?.length) {
+              verifiedVerses = cachedCh.verses
+                .filter((v) =>
+                  parsedRef
+                    ? isVerseInSelection(v.verse, parsedRef.selection)
+                    : keyList.includes(v.verseKey)
+                )
+                .slice(0, 40)
+                .map((v) => `${v.verseKey}: ${v.text}`);
+            }
+          } catch {
+            // Optional optimization only
+          }
+        }
+      }
+
       const resp = await fetch("/api/study/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/x-ndjson, application/json",
+        },
         signal: controller.signal,
         body: JSON.stringify({
-          entryType,
+          entryType: activeMode,
           queryOrRef: apiQuery,
           translationId,
           studyLanguage,
           depth,
+          stream: true,
+          verifiedVerses,
         }),
       });
 
-      const rawText = await resp.text();
-      let data: { study?: StudyResult; error?: string } = {};
-      if (rawText) {
-        try {
-          data = JSON.parse(rawText) as { study?: StudyResult; error?: string };
-        } catch {
-          data = {};
-        }
-      }
-
-      if (!resp.ok || !data.study) {
+      if (!resp.ok) {
+        const errData = (await resp.json().catch(() => ({}))) as { error?: string };
         throw new Error(
-          data.error ||
+          errData.error ||
             (resp.status >= 500
               ? locale === "ml"
                 ? "എ.ഐ. സെർവർ താൽക്കാലികമായി തിരക്കിലാണ്. ദയവായി വീണ്ടും ശ്രമിക്കുക."
@@ -363,8 +365,55 @@ export function StudyMentorView({
               : "Unable to generate study.")
         );
       }
-      studyClientCache.set(clientKey, data.study);
-      setStudy(data.study);
+
+      let finalStudy: StudyResult | null = null;
+      let streamError: string | null = null;
+
+      await consumeNdjsonOrJson<{
+        type: "patch" | "complete" | "error";
+        study?: StudyResult;
+        error?: string;
+      }>(
+        resp,
+        (ev) => {
+          if (ev.type === "error") {
+            streamError = ev.error || "Unable to generate study.";
+            return;
+          }
+          if (ev.type === "patch" && ev.study) {
+            setStudy(ev.study);
+            setLoading(false);
+          } else if (ev.type === "complete" && ev.study) {
+            finalStudy = ev.study;
+            setIsStreaming(false);
+            setStudy(ev.study);
+            setLoading(false);
+          }
+        },
+        (json) => {
+          const data = json as { study?: StudyResult; error?: string };
+          if (data.error) {
+            streamError = data.error;
+          } else if (data.study) {
+            finalStudy = data.study;
+            setIsStreaming(false);
+            setStudy(data.study);
+          }
+        }
+      );
+
+      if (streamError) {
+        throw new Error(streamError);
+      }
+      if (!finalStudy) {
+        throw new Error(
+          locale === "ml"
+            ? "എ.ഐ. സെർവർ താൽക്കാലികമായി തിരക്കിലാണ്. ദയവായി വീണ്ടും ശ്രമിക്കുക."
+            : "Unable to generate study."
+        );
+      }
+
+      studyClientCache.set(clientKey, finalStudy);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setError(
@@ -377,6 +426,7 @@ export function StudyMentorView({
       }
     } finally {
       window.clearTimeout(timeoutId);
+      setIsStreaming(false);
       setLoading(false);
     }
   }
@@ -399,24 +449,77 @@ export function StudyMentorView({
 
   const effectiveVerseCount = Math.max(
     chapterVerseCount,
-    typeof selectedVerse === "number" ? selectedVerse : 1
+    verseSelection.mode === "single"
+      ? verseSelection.verse
+      : verseSelection.mode === "range"
+        ? verseSelection.end
+        : 1
   );
 
+  function handleApplyManualRange() {
+    const startParsed = parseInt(rangeFromInput, 10);
+    const endParsed = parseInt(rangeToInput, 10);
+    if (!Number.isFinite(startParsed)) return;
+    const nextSel = normalizeVerseRange(
+      startParsed,
+      Number.isFinite(endParsed) ? endParsed : startParsed,
+      effectiveVerseCount
+    );
+    applyPassageSelection(selectedBook.id, selectedChapter, nextSel);
+    setRangeStartDraft(null);
+    setPickerOpen(false);
+  }
+
+  function launchPathway(pathway: CuratedStudyPathway) {
+    setEntryType(pathway.entryType);
+    if (pathway.entryType === "passage") {
+      const parsed = parsePassageRefOrRange(pathway.queryOrRef, CANON_66);
+      if (parsed) {
+        applyPassageSelection(parsed.book.id, parsed.chapter, parsed.selection);
+        void runStudyGeneration({
+          entryType: "passage",
+          queryOrRef: formatPassageDisplay(parsed.book, parsed.chapter, parsed.selection, locale),
+        });
+        return;
+      }
+    }
+    setQueryOrRef(pathway.queryOrRef);
+    setPickerOpen(false);
+    void runStudyGeneration({
+      entryType: pathway.entryType,
+      queryOrRef: pathway.queryOrRef,
+    });
+  }
+
+  const activeModeTheme = STUDY_MODE_THEMES[entryType];
+
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
-      {/* Study Request Studio — Clean & Simple */}
-      <section className="no-print relative overflow-hidden rounded-[24px] sm:rounded-[28px] bg-[#1c1916] text-[#f4efe6] border border-white/10 p-4 sm:p-7 space-y-5 shadow-[0_20px_48px_-22px_rgba(27,24,21,0.36)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-          <div className="space-y-1">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f4efe6] tracking-tight text-balance">
+    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      {/* Study Request Studio — Jewel-Toned Archival Atelier */}
+      <section className="no-print relative overflow-hidden rounded-[22px] sm:rounded-[26px] bg-gradient-to-br from-[#1f1a16] via-[#1c232d] to-[#18211c] text-[#f4efe6] border border-[#d4b47b]/22 p-4 sm:p-6 space-y-3.5 shadow-[0_20px_46px_-20px_rgba(20,24,30,0.5)]">
+        {/* Ambient Mode Illumination Wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{ backgroundImage: activeModeTheme.ambientGlow }}
+        />
+
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-white/12 pb-3">
+          <div className="space-y-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#d4b47b]">
+              {locale === "ml"
+                ? "ആഴമേറിയ ബൈബിൾ ഗവേഷണ വേദി"
+                : "Inductive Study Studio · EN & ML"}
+            </p>
+            <h1 className="font-display text-xl sm:text-3xl font-bold text-[#f7f2e9] tracking-tight text-balance">
               {copy.title}
             </h1>
-            <p className="text-xs sm:text-sm text-[#c7bfb4] leading-relaxed max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#cfc7ba] leading-relaxed max-w-2xl">
               {copy.subtitle}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1 self-start rounded-full border border-white/12 bg-white/[0.06] p-1 text-xs shrink-0">
+          <div className="inline-flex items-center gap-0.5 self-start rounded-full border border-white/15 bg-[#111419]/65 p-0.5 text-xs shrink-0">
             {(
               [
                 { id: "comprehensive", label: locale === "ml" ? "വിശദമായത്" : "Detailed" },
@@ -429,7 +532,7 @@ export function StudyMentorView({
                   key={opt.id}
                   type="button"
                   onClick={() => setDepth(opt.id)}
-                  className={`relative rounded-full px-3.5 py-1.5 font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`relative rounded-full px-3 py-1 font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                     active ? "text-[#1b1815]" : "text-[#d6cec2] hover:text-white"
                   }`}
                 >
@@ -437,7 +540,7 @@ export function StudyMentorView({
                     <motion.span
                       layoutId="studyDepthIndicator"
                       transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                      className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#f3efe8] to-[#e4d9c5] shadow-xs"
                     />
                   )}
                   <span className="relative z-10">{opt.label}</span>
@@ -447,18 +550,10 @@ export function StudyMentorView({
           </div>
         </div>
 
-        <form onSubmit={handleGenerate} className="space-y-4">
-          {/* Step 1: Study Mode Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {(
-              [
-                { id: "passage", en: "Passage", ml: "വാക്യം / അധ്യായം" },
-                { id: "character", en: "Character", ml: "വ്യക്തി" },
-                { id: "place", en: "Place", ml: "സ്ഥലം" },
-                { id: "topic", en: "Topic", ml: "വിഷയം" },
-                { id: "question", en: "Question", ml: "ചോദ്യം" },
-              ] as const
-            ).map((tab) => {
+        <form onSubmit={handleGenerate} className="relative z-10 space-y-3">
+          {/* Step 1: Jewel-Toned Study Mode Tabs */}
+          <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/12 bg-[#111419]/55 p-1 max-w-full">
+            {STUDY_MODE_LIST.map((tab) => {
               const active = entryType === tab.id;
               return (
                 <button
@@ -467,31 +562,31 @@ export function StudyMentorView({
                   onClick={() => {
                     setEntryType(tab.id);
                     if (tab.id === "passage") {
-                      const smart = parseSmartPassageInput(queryOrRef);
+                      const smart = parsePassageRefOrRange(queryOrRef, CANON_66);
                       if (smart) {
                         setSelectedBookId(smart.book.id);
                         setSelectedChapter(smart.chapter);
-                        setSelectedVerse(smart.verse);
+                        setVerseSelection(smart.selection);
                         setQueryOrRef(
-                          formatPassageDisplay(smart.book, smart.chapter, smart.verse, locale)
+                          formatPassageDisplay(smart.book, smart.chapter, smart.selection, locale)
                         );
                       } else {
-                        applyPassageSelection(selectedBookId, selectedChapter, selectedVerse);
+                        applyPassageSelection(selectedBookId, selectedChapter, verseSelection);
                       }
                     } else {
                       setPickerOpen(false);
-                      if (parseSmartPassageInput(queryOrRef)) {
+                      if (parsePassageRefOrRange(queryOrRef, CANON_66)) {
                         setQueryOrRef("");
                       }
                     }
                   }}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     active
-                      ? "bg-[#c7a46b] text-[#1b1815]"
-                      : "border border-white/12 bg-white/[0.05] text-[#d6cec2] hover:bg-white/[0.1] hover:text-white"
+                      ? tab.activeTabClass
+                      : "text-[#d9d2c5] hover:bg-white/[0.1] hover:text-white"
                   }`}
                 >
-                  {locale === "ml" ? tab.ml : tab.en}
+                  {locale === "ml" ? tab.labelMl : tab.labelEn}
                 </button>
               );
             })}
@@ -500,15 +595,15 @@ export function StudyMentorView({
           {/* Step 2: Unified 3-in-1 Passage Bar (No Text Search) OR Topic/Question Input */}
           <div ref={smartBarWrapperRef} className="space-y-2.5">
             {entryType === "passage" ? (
-              <div className="grid grid-cols-12 items-stretch rounded-2xl border border-white/14 bg-white/[0.06] p-1.5 gap-1">
+              <div className="grid grid-cols-12 items-stretch rounded-2xl border border-[#d4b47b]/25 bg-[#101419]/65 p-1.5 gap-1.5">
                 <button
                   type="button"
                   onClick={() => openGridAtStep("book")}
                   aria-expanded={pickerOpen && pickerStep === "book"}
-                  className={`col-span-12 sm:col-span-5 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-colors ${
+                  className={`col-span-12 sm:col-span-5 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
                     pickerOpen && pickerStep === "book"
-                      ? "bg-[#c7a46b] text-[#1b1815]"
-                      : "bg-[#12100e]/60 text-[#f4efe6] hover:bg-white/[0.08]"
+                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
+                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
                   }`}
                 >
                   <div className="min-w-0">
@@ -516,7 +611,7 @@ export function StudyMentorView({
                       className={`block text-[11px] font-medium ${
                         pickerOpen && pickerStep === "book"
                           ? "text-[#1b1815]/75"
-                          : "text-[#a99f92]"
+                          : "text-[#c7a46b]"
                       }`}
                     >
                       {locale === "ml" ? "പുസ്തകം" : "Book"}
@@ -537,10 +632,10 @@ export function StudyMentorView({
                   type="button"
                   onClick={() => openGridAtStep("chapter")}
                   aria-expanded={pickerOpen && pickerStep === "chapter"}
-                  className={`col-span-6 sm:col-span-3 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-colors ${
+                  className={`col-span-6 sm:col-span-3 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
                     pickerOpen && pickerStep === "chapter"
-                      ? "bg-[#c7a46b] text-[#1b1815]"
-                      : "bg-[#12100e]/60 text-[#f4efe6] hover:bg-white/[0.08]"
+                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
+                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
                   }`}
                 >
                   <div className="min-w-0">
@@ -548,7 +643,7 @@ export function StudyMentorView({
                       className={`block text-[11px] font-medium ${
                         pickerOpen && pickerStep === "chapter"
                           ? "text-[#1b1815]/75"
-                          : "text-[#a99f92]"
+                          : "text-[#85b2d9]"
                       }`}
                     >
                       {locale === "ml" ? "അധ്യായം" : "Chapter"}
@@ -569,10 +664,10 @@ export function StudyMentorView({
                   type="button"
                   onClick={() => openGridAtStep("verse")}
                   aria-expanded={pickerOpen && pickerStep === "verse"}
-                  className={`col-span-6 sm:col-span-4 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-colors ${
+                  className={`col-span-6 sm:col-span-4 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
                     pickerOpen && pickerStep === "verse"
-                      ? "bg-[#c7a46b] text-[#1b1815]"
-                      : "bg-[#12100e]/60 text-[#f4efe6] hover:bg-white/[0.08]"
+                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
+                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
                   }`}
                 >
                   <div className="min-w-0">
@@ -580,17 +675,19 @@ export function StudyMentorView({
                       className={`block text-[11px] font-medium ${
                         pickerOpen && pickerStep === "verse"
                           ? "text-[#1b1815]/75"
-                          : "text-[#a99f92]"
+                          : "text-[#8fbe96]"
                       }`}
                     >
-                      {locale === "ml" ? "വാക്യം" : "Verse"}
+                      {locale === "ml"
+                        ? verseSelection.mode === "range"
+                          ? "വാക്യങ്ങൾ"
+                          : "വാക്യം"
+                        : verseSelection.mode === "range"
+                          ? "Verses"
+                          : "Verse"}
                     </span>
                     <span className="block font-mono-tabular text-sm font-semibold truncate">
-                      {selectedVerse === "all"
-                        ? locale === "ml"
-                          ? "മുഴുവൻ"
-                          : "Whole Ch."
-                        : selectedVerse}
+                      {formatVerseSelectionLabel(verseSelection, locale)}
                     </span>
                   </div>
                   <ChevronDown
@@ -680,13 +777,13 @@ export function StudyMentorView({
                         }`}
                       >
                         3.{" "}
-                        {selectedVerse === "all"
+                        {verseSelection.mode === "all"
                           ? locale === "ml"
                             ? "മുഴുവൻ"
                             : "Whole Ch."
                           : locale === "ml"
-                            ? `വാ. ${selectedVerse}`
-                            : `Verse ${selectedVerse}`}
+                            ? `വാ. ${formatVerseSelectionLabel(verseSelection, locale)}`
+                            : `Verse ${formatVerseSelectionLabel(verseSelection, locale)}`}
                       </button>
                     </div>
 
@@ -745,7 +842,8 @@ export function StudyMentorView({
                                 key={book.id}
                                 type="button"
                                 onClick={() => {
-                                  applyPassageSelection(book.id, 1, 1);
+                                  applyPassageSelection(book.id, 1, { mode: "single", verse: 1 });
+                                  setRangeStartDraft(null);
                                   setPickerStep("chapter");
                                 }}
                                 className={`min-h-[42px] flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors ${
@@ -797,8 +895,11 @@ export function StudyMentorView({
                                   applyPassageSelection(
                                     selectedBook.id,
                                     ch,
-                                    selectedVerse === "all" ? "all" : 1
+                                    verseSelection.mode === "all"
+                                      ? { mode: "all" }
+                                      : { mode: "single", verse: 1 }
                                   );
+                                  setRangeStartDraft(null);
                                   setPickerStep("verse");
                                 }}
                                 className={`min-h-[42px] rounded-xl border font-mono-tabular text-xs font-semibold cursor-pointer transition-colors ${
@@ -816,14 +917,14 @@ export function StudyMentorView({
                     </div>
                   )}
 
-                  {/* Step 3: Verses Grid */}
+                  {/* Step 3: Verses Grid (Single Verse, Verse Range 10–20, or Whole Chapter) */}
                   {pickerStep === "verse" && (
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#b5aba0]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#b5aba0]">
                         <span>
                           {locale === "ml"
-                            ? `${selectedBook.nameMl} ${selectedChapter} · വാക്യം തിരഞ്ഞെടുക്കുക`
-                            : `Select verse in ${selectedBook.nameEn} ${selectedChapter}`}
+                            ? `${selectedBook.nameMl} ${selectedChapter} · വാക്യമോ ശ്രേണിയോ തിരഞ്ഞെടുക്കുക`
+                            : `Select verse or range in ${selectedBook.nameEn} ${selectedChapter}`}
                         </span>
                         <button
                           type="button"
@@ -834,36 +935,177 @@ export function StudyMentorView({
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                      {/* Mode Selector: Single Verse | Verse Range | Whole Chapter */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center rounded-xl bg-[#161310] p-1 text-xs font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVersePickerMode("single");
+                              setRangeStartDraft(null);
+                            }}
+                            className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                              versePickerMode === "single"
+                                ? "bg-[#f3efe8] text-[#1b1815]"
+                                : "text-[#c7bfb4] hover:text-white"
+                            }`}
+                          >
+                            {locale === "ml" ? "ഒരു വാക്യം" : "Single Verse"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVersePickerMode("range");
+                              setRangeStartDraft(null);
+                              if (verseSelection.mode === "single") {
+                                setRangeFromInput(String(verseSelection.verse));
+                                setRangeToInput(
+                                  String(Math.min(effectiveVerseCount, verseSelection.verse + 5))
+                                );
+                              }
+                            }}
+                            className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                              versePickerMode === "range"
+                                ? "bg-[#c7a46b] text-[#1b1815]"
+                                : "text-[#c7bfb4] hover:text-white"
+                            }`}
+                          >
+                            {locale === "ml" ? "വാക്യ ശ്രേണി (10–20)" : "Verse Range (10–20)"}
+                          </button>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => {
-                            applyPassageSelection(selectedBook.id, selectedChapter, "all");
+                            applyPassageSelection(selectedBook.id, selectedChapter, { mode: "all" });
+                            setRangeStartDraft(null);
                             setPickerOpen(false);
                           }}
-                          className={`col-span-5 sm:col-span-4 md:col-span-3 min-h-[42px] rounded-xl border px-3 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                            selectedVerse === "all"
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                            verseSelection.mode === "all"
                               ? "border-[#c7a46b] bg-[#c7a46b] text-[#1b1815]"
                               : "border-white/14 bg-white/[0.06] text-[#f4efe6] hover:border-[#c7a46b]/60"
                           }`}
                         >
                           {locale === "ml" ? "മുഴുവൻ അധ്യായവും" : "Whole Chapter"}
                         </button>
+                      </div>
+
+                      {/* Range Helper Bar: Two-tap status + Direct From / To inputs */}
+                      {versePickerMode === "range" && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c7a46b]/30 bg-[#181512] px-3 py-2">
+                          <span className="text-xs font-medium text-[#e6c98e]">
+                            {rangeStartDraft !== null
+                              ? locale === "ml"
+                                ? `തുടക്കം: വാ. ${rangeStartDraft} — അവസാന വാക്യം ടാപ്പ് ചെയ്യുക`
+                                : `Start: v.${rangeStartDraft} — tap ending verse`
+                              : locale === "ml"
+                                ? "തുടക്കവും അവസാനവും ടാപ്പ് ചെയ്യുക അല്ലെങ്കിൽ താഴെ നൽകുക"
+                                : "Tap start verse, then end verse (or enter below)"}
+                          </span>
+
+                          <div className="flex items-center gap-1.5">
+                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b5aba0]">
+                              <span>{locale === "ml" ? "മുതൽ" : "From"}</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={effectiveVerseCount}
+                                value={rangeFromInput}
+                                onChange={(e) => setRangeFromInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleApplyManualRange();
+                                  }
+                                }}
+                                aria-label="From verse"
+                                className="w-14 rounded-lg border border-white/15 bg-[#24201b] px-2 py-1 font-mono-tabular text-xs text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none"
+                              />
+                            </label>
+                            <span className="text-[#8e8477]">–</span>
+                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b5aba0]">
+                              <span>{locale === "ml" ? "വരെ" : "To"}</span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={effectiveVerseCount}
+                                value={rangeToInput}
+                                onChange={(e) => setRangeToInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleApplyManualRange();
+                                  }
+                                }}
+                                aria-label="To verse"
+                                className="w-14 rounded-lg border border-white/15 bg-[#24201b] px-2 py-1 font-mono-tabular text-xs text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={handleApplyManualRange}
+                              className="rounded-lg bg-[#c7a46b] px-2.5 py-1 text-xs font-semibold text-[#1b1815] hover:brightness-105 cursor-pointer transition-all whitespace-nowrap"
+                            >
+                              {locale === "ml" ? "സജ്ജമാക്കുക" : "Apply Range"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1">
                         {Array.from({ length: effectiveVerseCount }, (_, idx) => idx + 1).map(
                           (v) => {
-                            const isSelected = selectedVerse === v;
+                            const isEndpoint =
+                              rangeStartDraft !== null
+                                ? v === rangeStartDraft
+                                : verseSelection.mode === "single"
+                                  ? v === verseSelection.verse
+                                  : verseSelection.mode === "range"
+                                    ? v === verseSelection.start || v === verseSelection.end
+                                    : false;
+                            const isInBetween =
+                              rangeStartDraft === null &&
+                              verseSelection.mode === "range" &&
+                              v > verseSelection.start &&
+                              v < verseSelection.end;
+
                             return (
                               <button
                                 key={v}
                                 type="button"
                                 onClick={() => {
-                                  applyPassageSelection(selectedBook.id, selectedChapter, v);
+                                  if (versePickerMode === "single") {
+                                    applyPassageSelection(selectedBook.id, selectedChapter, {
+                                      mode: "single",
+                                      verse: v,
+                                    });
+                                    setRangeStartDraft(null);
+                                    setPickerOpen(false);
+                                    return;
+                                  }
+                                  if (rangeStartDraft === null) {
+                                    setRangeStartDraft(v);
+                                    setRangeFromInput(String(v));
+                                    return;
+                                  }
+                                  const nextSel = normalizeVerseRange(
+                                    rangeStartDraft,
+                                    v,
+                                    effectiveVerseCount
+                                  );
+                                  applyPassageSelection(selectedBook.id, selectedChapter, nextSel);
+                                  setRangeStartDraft(null);
                                   setPickerOpen(false);
                                 }}
                                 className={`min-h-[42px] rounded-xl border font-mono-tabular text-xs font-semibold cursor-pointer transition-colors ${
-                                  isSelected
+                                  isEndpoint
                                     ? "border-[#c7a46b] bg-[#c7a46b] text-[#1b1815]"
-                                    : "border-white/10 bg-[#181512] text-[#e7dfd3] hover:border-[#c7a46b]/60 hover:bg-white/[0.07]"
+                                    : isInBetween
+                                      ? "border-[#c7a46b]/55 bg-[#c7a46b]/25 text-[#f7e7c4]"
+                                      : "border-white/10 bg-[#181512] text-[#e7dfd3] hover:border-[#c7a46b]/60 hover:bg-white/[0.07]"
                                 }`}
                               >
                                 {v}
@@ -880,13 +1122,13 @@ export function StudyMentorView({
           </div>
 
           {/* Step 3: Compact Translation, Language, Voice Mic & Generate */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-white/12 bg-white/[0.04] p-1 max-w-full">
               <select
                 aria-label="Scripture translation"
                 value={translationId}
                 onChange={(e) => setTranslationId(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-white/14 bg-white/[0.06] px-3 py-2 text-xs font-medium text-[#e7dfd3] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92]"
+                className="h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-2.5 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92] cursor-pointer"
               >
                 <optgroup label="English Editions">
                   {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
@@ -908,7 +1150,7 @@ export function StudyMentorView({
                 aria-label="Study output language"
                 value={studyLanguage}
                 onChange={(e) => setStudyLanguage(e.target.value as Locale)}
-                className="min-h-[40px] rounded-xl border border-white/14 bg-white/[0.06] px-3 py-2 text-xs font-medium text-[#e7dfd3] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6]"
+                className="h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-2.5 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] cursor-pointer"
               >
                 <option value="en">English</option>
                 <option value="ml">മലയാളം (Malayalam)</option>
@@ -922,14 +1164,14 @@ export function StudyMentorView({
                   handleVoiceTranscript(text);
                 }}
                 onError={(msg) => setError(msg)}
-                className="min-h-[40px] shrink-0 py-2 !border-white/14 !bg-white/[0.06] !text-[#f4efe6] hover:!border-[#c7a46b]"
+                className="h-8 shrink-0 !py-1 !rounded-full !border-white/10 !bg-white/[0.06] !text-[#f4efe6] hover:!border-[#c7a46b]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-full bg-[#f3efe8] pl-5 pr-2.5 py-2 text-xs sm:text-sm font-semibold text-[#1b1815] shadow-md hover:opacity-92 disabled:opacity-60 cursor-pointer whitespace-nowrap transition-opacity"
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e5c78f] via-[#c7a46b] to-[#b58c4c] pl-4 pr-2 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] shadow-[0_10px_24px_-10px_rgba(212,180,123,0.5)] hover:brightness-105 disabled:opacity-60 cursor-pointer whitespace-nowrap transition-all"
             >
               {loading ? (
                 <>
@@ -953,19 +1195,39 @@ export function StudyMentorView({
         </form>
 
         {/* Simple Human-Readable Quick Examples */}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[#a99f92] pt-1 border-t border-white/8">
-          <span>{locale === "ml" ? "ഉദാഹരണങ്ങൾ:" : "Try:"}</span>
+        <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-xs text-[#b8afa2] pt-2 border-t border-white/10">
+          <span className="mr-0.5">{locale === "ml" ? "ഉദാഹരണങ്ങൾ:" : "Quick Passages:"}</span>
           {[
-            { key: "JHN.4.14", label: locale === "ml" ? "യോഹന്നാൻ 4:14" : "John 4:14" },
-            { key: "PSA.23.1", label: locale === "ml" ? "സങ്കീ. 23:1" : "Psalm 23:1" },
-            { key: "GEN.1.1", label: locale === "ml" ? "ഉല്പത്തി 1:1" : "Genesis 1:1" },
-            { key: "1CO.13.4", label: locale === "ml" ? "1 കൊരി. 13:4" : "1 Cor 13:4" },
+            {
+              key: "JHN.4.14",
+              label: locale === "ml" ? "യോഹന്നാൻ 4:14" : "John 4:14",
+              chipClass:
+                "border-[#d4b47b]/30 bg-[#d4b47b]/12 text-[#e6c98e] hover:bg-[#d4b47b]/22 hover:border-[#d4b47b]",
+            },
+            {
+              key: "PSA.23.1",
+              label: locale === "ml" ? "സങ്കീ. 23:1" : "Psalm 23:1",
+              chipClass:
+                "border-[#8fbe96]/30 bg-[#8fbe96]/12 text-[#a7d4ae] hover:bg-[#8fbe96]/22 hover:border-[#8fbe96]",
+            },
+            {
+              key: "GEN.1.1",
+              label: locale === "ml" ? "ഉല്പത്തി 1:1" : "Genesis 1:1",
+              chipClass:
+                "border-[#85b2d9]/30 bg-[#85b2d9]/12 text-[#a6ccf0] hover:bg-[#85b2d9]/22 hover:border-[#85b2d9]",
+            },
+            {
+              key: "1CO.13.4",
+              label: locale === "ml" ? "1 കൊരി. 13:4" : "1 Cor 13:4",
+              chipClass:
+                "border-[#e08d72]/30 bg-[#e08d72]/12 text-[#f0aa93] hover:bg-[#e08d72]/22 hover:border-[#e08d72]",
+            },
           ].map((preset) => (
             <button
               key={preset.key}
               type="button"
               onClick={() => applyQuickPreset(preset.key)}
-              className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-medium text-[#d4b47b] hover:bg-white/[0.1] hover:border-[#c7a46b] cursor-pointer transition-colors"
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${preset.chipClass}`}
             >
               {preset.label}
             </button>
@@ -973,14 +1235,14 @@ export function StudyMentorView({
         </div>
 
         {error && (
-          <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm text-rose-200">
+          <div className="relative z-10 rounded-2xl border border-rose-400/35 bg-rose-500/15 p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-rose-200">
             <span className="flex-1 min-w-[200px] leading-relaxed">{error}</span>
             {queryOrRef.trim() && (
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void runStudyGeneration()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/35 bg-rose-200/15 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-200/25 cursor-pointer shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/35 bg-rose-200/15 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-200/25 cursor-pointer shrink-0 transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{locale === "ml" ? "വീണ്ടും ശ്രമിക്കുക" : "Retry"}</span>
@@ -990,245 +1252,123 @@ export function StudyMentorView({
         )}
       </section>
 
-      {/* Complete Rendered Study Output — Travertine Editorial Folio */}
-      {study && (
-        <motion.article
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className={`surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-10 space-y-6 sm:space-y-8 shadow-sm ${
-            study.studyLanguage === "ml" ? "scripture-ml" : ""
-          }`}
-        >
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1b1815]/10 dark:border-white/10 pb-5 sm:pb-6">
-            <div className="space-y-1.5">
-              <p className="font-mono-tabular text-xs font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-                {study.passageOrTopic} · {study.translationUsed} · {study.studyLanguage.toUpperCase()}
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
-                {study.title}
-              </h2>
-            </div>
-
-            <div className="no-print flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-              <button
-                type="button"
-                onClick={handleSaveToLibrary}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-[#faf7f2] dark:bg-[#26221d] px-4 py-2 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+      {/* Curated Study Pathways Showcase (shown before a study is generated) */}
+      {!study && !loading && (
+        <section className="space-y-4">
+          {/* Colorful 4-Stage Method Spectrum */}
+          <div className="surface-panel rounded-[20px] p-3 sm:p-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                step: "01",
+                titleEn: "Observe & Lexicon",
+                titleMl: "നിരീക്ഷണവും മൂലഭാഷയും",
+                descEn: "Hebrew/Greek roots & grammar",
+                descMl: "ഹീബ്രു-ഗ്രീക്ക് മൂലപദങ്ങൾ",
+                badgeBg: "bg-[#9a743b] dark:bg-[#d4b47b] text-[#faf7f2] dark:text-[#1b1815]",
+                cardBg: "bg-[#faf4e8]/75 dark:bg-[#262018]/65 border-[#9a743b]/15 dark:border-[#d4b47b]/20",
+              },
+              {
+                step: "02",
+                titleEn: "Historical Context",
+                titleMl: "ചരിത്ര പശ്ചാത്തലം",
+                descEn: "First-century customs & culture",
+                descMl: "ഒന്നാം നൂറ്റാണ്ടിലെ ജീവിതരീതി",
+                badgeBg: "bg-[#9a4a31] dark:bg-[#e08d72] text-[#faf7f2] dark:text-[#1b1815]",
+                cardBg: "bg-[#faf2ef]/75 dark:bg-[#271b18]/65 border-[#9a4a31]/15 dark:border-[#e08d72]/20",
+              },
+              {
+                step: "03",
+                titleEn: "Theology & Echoes",
+                titleMl: "ദൈവശാസ്ത്രവും ബന്ധങ്ങളും",
+                descEn: "Cross-testament scriptural links",
+                descMl: "പഴയ-പുതിയ നിയമ ബന്ധങ്ങൾ",
+                badgeBg: "bg-[#295173] dark:bg-[#85b2d9] text-[#faf7f2] dark:text-[#12161c]",
+                cardBg: "bg-[#f1f6fa]/75 dark:bg-[#16202a]/65 border-[#295173]/15 dark:border-[#85b2d9]/20",
+              },
+              {
+                step: "04",
+                titleEn: "Life Application",
+                titleMl: "ജീവിത പ്രയോഗം",
+                descEn: "Prayer, habits & memory verse",
+                descMl: "പ്രാർത്ഥനയും ധ്യാനവും",
+                badgeBg: "bg-[#2e5a44] dark:bg-[#7ec49f] text-[#faf7f2] dark:text-[#111c16]",
+                cardBg: "bg-[#eff7f3]/75 dark:bg-[#15231c]/65 border-[#2e5a44]/15 dark:border-[#7ec49f]/20",
+              },
+            ].map((stage) => (
+              <div
+                key={stage.step}
+                className={`rounded-xl border p-2.5 flex items-start gap-2.5 ${stage.cardBg}`}
               >
-                {saved ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
-                <span>{saved ? copy.saved : copy.saveStudy}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>{copy.exportPdf}</span>
-              </button>
-            </div>
-          </header>
-
-          {/* 5-Question Interpretive Lens */}
-          <section className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-5 sm:p-6 space-y-3 text-sm">
-            <h3 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-              {copy.lensTitle}
-            </h3>
-            <ol className="space-y-2 list-decimal pl-5 text-[#574f46] dark:text-[#c7bfb4]">
-              <li>
-                <strong className="text-[#1b1815] dark:text-[#f4efe6]">Original Language:</strong>{" "}
-                {study.fiveQuestionLens.originalLanguageSays}
-              </li>
-              <li>
-                <strong className="text-[#1b1815] dark:text-[#f4efe6]">Original Audience:</strong>{" "}
-                {study.fiveQuestionLens.originalAudienceUnderstood}
-              </li>
-              <li>
-                <strong className="text-[#1b1815] dark:text-[#f4efe6]">Old Testament Connection:</strong>{" "}
-                {study.fiveQuestionLens.oldTestamentConnection}
-              </li>
-              <li>
-                <strong className="text-[#1b1815] dark:text-[#f4efe6]">Reveals About Jesus:</strong>{" "}
-                {study.fiveQuestionLens.revealsAboutJesus}
-              </li>
-              <li>
-                <strong className="text-[#1b1815] dark:text-[#f4efe6]">Personal Transformation:</strong>{" "}
-                {study.fiveQuestionLens.howShouldThisChangeMe}
-              </li>
-            </ol>
-          </section>
-
-          {/* A. Observation */}
-          <section className="space-y-4">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionA}
-            </h3>
-            <dl className="grid gap-3 sm:grid-cols-2 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">Who</dt><dd>{study.observation.who}</dd></div>
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">What</dt><dd>{study.observation.what}</dd></div>
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">When</dt><dd>{study.observation.when}</dd></div>
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">Where</dt><dd>{study.observation.where}</dd></div>
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">Why</dt><dd>{study.observation.why}</dd></div>
-              <div><dt className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">How</dt><dd>{study.observation.how}</dd></div>
-            </dl>
-
-            {study.observation.keyWords.length > 0 && (
-              <div className="overflow-x-auto rounded-2xl border border-[#1b1815]/10 dark:border-white/10">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-[#eae3d7]/85 dark:bg-[#26221d] text-xs uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    <tr>
-                      <th className="p-3">Term</th>
-                      <th className="p-3">Original</th>
-                      <th className="p-3">Lexical vs. Contextual</th>
-                      <th className="p-3">Lexicon</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {study.observation.keyWords.map((kw, i) => (
-                      <tr key={i} className="border-t border-[#1b1815]/10 dark:border-white/8">
-                        <td className="p-3 font-semibold text-[#1b1815] dark:text-[#f4efe6]">{kw.term}</td>
-                        <td className="p-3 text-[#574f46] dark:text-[#c7bfb4]">{kw.originalScript} ({kw.transliteration})</td>
-                        <td className="p-3 text-[#574f46] dark:text-[#c7bfb4]">{kw.lexicalVsContextual}</td>
-                        <td className="p-3 text-xs text-[#6b6257] dark:text-[#a99f92]">{kw.sourceLexicon}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          {/* B. Historical & Cultural Background */}
-          <section className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionB}
-            </h3>
-            <p>{study.historicalCulturalBackground.periodAndPolitics}</p>
-            <p>{study.historicalCulturalBackground.customsAndDailyLife}</p>
-            <p>
-              <strong className="text-[#1b1815] dark:text-[#f4efe6]">Original Audience Understanding:</strong>{" "}
-              {study.historicalCulturalBackground.originalAudienceUnderstanding}
-            </p>
-            <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-              Epistemic Note: {study.historicalCulturalBackground.epistemicNote}
-            </p>
-          </section>
-
-          {/* C. Literary Context */}
-          <section className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionC}
-            </h3>
-            <p>{study.literaryContext.precedingAndFollowing}</p>
-            <p>{study.literaryContext.chapterAndBookPurpose}</p>
-            <p>
-              <strong className="text-[#1b1815] dark:text-[#f4efe6]">Genre &amp; Structure:</strong>{" "}
-              {study.literaryContext.literaryGenreAndStructure}
-            </p>
-          </section>
-
-          {/* D. Interpretation */}
-          <section className="space-y-4 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionD}
-            </h3>
-            <p>{study.interpretation.authorIntendedMeaning}</p>
-            <div className="grid gap-4 md:grid-cols-2">
-              {study.interpretation.majorInterpretations.map((interp, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 space-y-1.5"
+                <span
+                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono-tabular text-[11px] font-bold ${stage.badgeBg}`}
                 >
-                  <p className="text-xs text-[#9a743b] dark:text-[#d4b47b] font-semibold">{interp.epistemicStatus}</p>
-                  <h4 className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">{interp.viewpointName}</h4>
-                  <p>{interp.summary}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* E. Cross-References */}
-          <section className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionE}
-            </h3>
-            <ul className="space-y-2.5">
-              {study.crossReferences.map((xr, i) => (
-                <li key={i} className="border-b border-[#1b1815]/10 dark:border-white/8 pb-2.5">
-                  <span className="font-mono-tabular font-semibold text-[#9a743b] dark:text-[#d4b47b]">{xr.reference}</span>
-                  <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                    {" "}· {xr.category} · {xr.connectionStatus}
-                  </span>
-                  <p className="mt-1">{xr.explanation}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* F. Theological Insights */}
-          <section className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionF}
-            </h3>
-            {study.theologicalInsights.map((t, i) => (
-              <div key={i} className="space-y-0.5">
-                <p>
-                  <strong className="text-[#1b1815] dark:text-[#f4efe6]">{t.doctrine}:</strong> {t.insight}
-                </p>
-                {t.attributedHistoricalVoice && (
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                    Historical tradition: {t.attributedHistoricalVoice}
+                  {stage.step}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                    {locale === "ml" ? stage.titleMl : stage.titleEn}
                   </p>
-                )}
+                  <p className="text-[11px] text-[#574f46] dark:text-[#c7bfb4] leading-snug mt-0.5">
+                    {locale === "ml" ? stage.descMl : stage.descEn}
+                  </p>
+                </div>
               </div>
             ))}
-          </section>
+          </div>
 
-          {/* G. Practical Application */}
-          <section className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] border-b border-[#1b1815]/10 dark:border-white/10 pb-2">
-              {copy.sectionG}
-            </h3>
-            <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Personal:</strong> {study.practicalApplication.personal}</p>
-            <p><strong className="text-[#1b1815] dark:text-[#f4efe6]">Family &amp; Church:</strong> {study.practicalApplication.familyAndChurch}</p>
-            <ul className="list-disc pl-5 space-y-1">
-              {study.practicalApplication.practicalSteps.map((step, i) => (
-                <li key={i}>{step}</li>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
+                  {locale === "ml" ? "പഠനം ആരംഭിക്കാനുള്ള മാർഗ്ഗങ്ങൾ" : "Curated Study Pathways"}
+                </p>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                  {locale === "ml"
+                    ? "ഒരു പാഠ്യപദ്ധതി തിരഞ്ഞെടുത്ത് പഠനം തുടങ്ങുക"
+                    : "Choose a Guided Study to Begin"}
+                </h2>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {CURATED_STUDY_PATHWAYS.map((pathway) => (
+                <button
+                  key={pathway.id}
+                  type="button"
+                  onClick={() => launchPathway(pathway)}
+                  className={`group rounded-[18px] border p-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer flex flex-col justify-between gap-2.5 ${pathway.cardClass}`}
+                >
+                  <div className="space-y-1">
+                    <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${pathway.accentTextClass}`}>
+                      {locale === "ml" ? pathway.categoryMl : pathway.categoryEn}
+                    </p>
+                    <h3 className="font-display text-base font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                      {locale === "ml" ? pathway.titleMl : pathway.titleEn}
+                    </h3>
+                    <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
+                      {locale === "ml" ? pathway.subtitleMl : pathway.subtitleEn}
+                    </p>
+                  </div>
+                  <div className={`inline-flex items-center gap-1.5 text-xs font-semibold ${pathway.accentTextClass}`}>
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{locale === "ml" ? "പഠനം ആരംഭിക്കുക →" : "Launch Study →"}</span>
+                  </div>
+                </button>
               ))}
-            </ul>
-            <p className="italic text-[#1b1815] dark:text-[#f4efe6] pt-1">
-              <strong className="not-italic">Prayer:</strong>{" "}
-              {study.practicalApplication.suggestedPrayer}
-            </p>
-          </section>
+            </div>
+          </div>
+        </section>
+      )}
 
-          {/* H. Meditation & Memorization */}
-          <section className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/75 dark:bg-[#26221d]/80 p-5 sm:p-6 space-y-2 text-sm">
-            <h3 className="font-display text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b]">
-              {copy.sectionH}
-            </h3>
-            <p className="font-serif-en text-base italic text-[#1b1815] dark:text-[#f4efe6]">
-              “{study.meditationAndMemorization.keyVerseText}” — {study.meditationAndMemorization.keyVerseRef}
-            </p>
-            <p className="text-[#6b6257] dark:text-[#a99f92]">
-              {study.meditationAndMemorization.memorizationMethod} · {study.meditationAndMemorization.revisionSchedule}
-            </p>
-          </section>
-
-          {/* Sources */}
-          <footer className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4 text-xs text-[#6b6257] dark:text-[#a99f92] space-y-1">
-            <h4 className="font-semibold uppercase tracking-[0.16em]">{copy.sourcesTitle}</h4>
-            <ul className="space-y-0.5">
-              {study.references.map((r, i) => (
-                <li key={i}>
-                  {r.title} · {r.authorOrOrg} · {r.reliabilityTier}
-                </li>
-              ))}
-            </ul>
-          </footer>
-        </motion.article>
+      {/* Complete Rendered 20-Section Study Output */}
+      {study && (
+        <StudyReportView
+          study={study}
+          locale={locale}
+          isStreaming={isStreaming}
+          saved={saved}
+          onSaveToLibrary={handleSaveToLibrary}
+        />
       )}
     </div>
   );

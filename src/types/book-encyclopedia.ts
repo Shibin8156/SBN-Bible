@@ -1,0 +1,46 @@
+import type { BookCategory, EpistemicLevel } from "./bible";
+
+export interface BookEncyclopediaItem {
+  bookId: string;
+  slug: string;
+  bookNumber: number;
+  testament: "OT" | "NT";
+  category: BookCategory;
+  chapterCount: number;
+  verseCount: number;
+  nameEn: string;
+  nameMl: string;
+  originalTitle: string;
+  originalLanguageEn: string;
+  originalLanguageMl: string;
+  genreEn: string;
+  genreMl: string;
+  authorEn: string;
+  authorMl: string;
+  authorshipNoteEn: string;
+  authorshipNoteMl: string;
+  dateRange: string;
+  dateConfidence: EpistemicLevel;
+  historicalSettingEn: string;
+  historicalSettingMl: string;
+  audienceEn: string;
+  audienceMl: string;
+  purposeEn: string;
+  purposeMl: string;
+  internalEvidenceEn: string;
+  internalEvidenceMl: string;
+  manuscriptEvidenceEn: string;
+  manuscriptEvidenceMl: string;
+  archaeologyAndExternalEn: string;
+  archaeologyAndExternalMl: string;
+  canonAndReceptionEn: string;
+  canonAndReceptionMl: string;
+  keyFiguresEn: string[];
+  keyPlacesEn: string[];
+  distinctiveFeaturesEn: string[];
+  distinctiveFeaturesMl: string[];
+  themesEn: string[];
+  themesMl: string[];
+  outlineEn: string[];
+  keyVerses: string[];
+}

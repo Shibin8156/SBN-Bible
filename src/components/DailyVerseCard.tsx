@@ -327,7 +327,7 @@ export function DailyVerseCard({
       <div
         onMouseMove={handleWallpaperPointerMove}
         onMouseLeave={() => setParallax({ x: 0, y: 0 })}
-        className="relative min-h-[290px] sm:min-h-[340px] flex flex-col justify-between p-6 sm:p-10 md:p-12 overflow-hidden bg-[#1b1815]"
+        className="relative min-h-[230px] sm:min-h-[270px] flex flex-col justify-between p-4 sm:p-7 md:p-8 overflow-hidden bg-[#1b1815]"
       >
         {VERSE_WALLPAPERS.map((wp, idx) => (
           <img
@@ -377,7 +377,7 @@ export function DailyVerseCard({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 my-auto py-5 sm:py-7 max-w-3xl mx-auto text-center space-y-3"
+            className="relative z-10 my-auto py-3 sm:py-4 max-w-3xl mx-auto text-center space-y-2"
           >
             <blockquote
               className={`text-2xl sm:text-3xl md:text-[32px] font-medium leading-relaxed text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)] ${
@@ -392,18 +392,12 @@ export function DailyVerseCard({
             </p>
           </motion.div>
         </AnimatePresence>
-
-        <div className="relative z-10 flex items-center justify-end">
-          <span className="text-[11px] font-medium text-white/85 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]">
-            {verseLocale === "ml" ? activeWallpaper.labelMl : activeWallpaper.labelEn}
-          </span>
-        </div>
       </div>
 
       {/* 2. Separate Travertine Glass Details & Action Strip */}
-      <div className="px-4 py-3.5 sm:px-6 sm:py-4 space-y-3 bg-[#faf7f2]/88 dark:bg-[#1c1916]/88 backdrop-blur-xl border-t border-[#1b1815]/8 dark:border-white/10">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1b1815]/8 dark:border-white/10 pb-2.5 text-xs text-[#6b6257] dark:text-[#a99f92]">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 space-y-2 bg-[#faf7f2]/88 dark:bg-[#1c1916]/88 backdrop-blur-xl border-t border-[#1b1815]/8 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1b1815]/8 dark:border-white/10 pb-2 text-xs text-[#6b6257] dark:text-[#a99f92]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-mono-tabular">
               <Calendar className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
               <span>{formattedDate}</span>
@@ -419,12 +413,12 @@ export function DailyVerseCard({
           </span>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label={locale === "ml" ? "പശ്ചാത്തല ചിത്രങ്ങൾ" : "Backdrop wallpaper gallery"}
-              className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#efeae1]/80 dark:bg-white/6 p-1 max-w-full overflow-x-auto no-scrollbar"
+              className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#efeae1]/80 dark:bg-white/6 p-0.5 max-w-full overflow-x-auto no-scrollbar"
             >
               {VERSE_WALLPAPERS.map((wp, idx) => {
                 const isSelected = idx === wallpaperIdx;
@@ -435,7 +429,7 @@ export function DailyVerseCard({
                     onClick={() => setWallpaperIdx(idx)}
                     title={locale === "ml" ? wp.labelMl : wp.labelEn}
                     aria-label={locale === "ml" ? wp.labelMl : wp.labelEn}
-                    className={`relative h-7 w-8 sm:w-9 shrink-0 overflow-hidden rounded-full transition-all cursor-pointer ${
+                    className={`relative h-6 w-7 sm:w-8 shrink-0 overflow-hidden rounded-full transition-all cursor-pointer ${
                       isSelected
                         ? "ring-2 ring-[#1b1815] dark:ring-[#d4b47b] scale-105 shadow-sm"
                         : "opacity-70 hover:opacity-100"
@@ -447,77 +441,73 @@ export function DailyVerseCard({
               })}
             </div>
 
-            <motion.button
-              type="button"
-              whileHover={{ y: -1.5 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setVerseLocale((l) => (l === "en" ? "ml" : "en"))}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/8 px-3 sm:px-3.5 py-1.5 text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-            >
-              <Languages className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
-              <span>{verseLocale === "en" ? "മലയാളം" : "English"}</span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileHover={{ y: -1.5 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => void handleSaveWallpaperCard()}
-              disabled={exporting}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/8 px-3 sm:px-3.5 py-1.5 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-            >
-              {exporting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9a743b]" aria-hidden="true" />
-              ) : (
-                <Download className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
-              )}
-              <span>{locale === "ml" ? "സേവ് കാർഡ്" : "Save Card"}</span>
-            </motion.button>
-
-            {offset !== 0 && (
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/6 p-0.5">
               <motion.button
                 type="button"
-                whileHover={{ y: -1.5 }}
                 whileTap={{ scale: 0.97 }}
-                onClick={onResetToday}
-                className="rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/8 px-3 sm:px-3.5 py-1.5 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                onClick={() => setVerseLocale((l) => (l === "en" ? "ml" : "en"))}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/70 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap shrink-0"
               >
-                {locale === "ml" ? "ഇന്ന്" : "Today"}
+                <Languages className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                <span>{verseLocale === "en" ? "മലയാളം" : "English"}</span>
               </motion.button>
-            )}
 
-            <motion.button
-              type="button"
-              whileHover={{ y: -1.5 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={onNextVerse}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/8 px-3 sm:px-3.5 py-1.5 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
-            >
-              {loading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9a743b]" aria-hidden="true" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => void handleSaveWallpaperCard()}
+                disabled={exporting}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/70 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+              >
+                {exporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9a743b]" aria-hidden="true" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                )}
+                <span>{locale === "ml" ? "സേവ്" : "Save"}</span>
+              </motion.button>
+
+              {offset !== 0 && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={onResetToday}
+                  className="rounded-full px-2.5 py-1 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/70 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                >
+                  {locale === "ml" ? "ഇന്ന്" : "Today"}
+                </motion.button>
               )}
-              <span>{locale === "ml" ? "അടുത്ത വാക്യം" : "Another Verse"}</span>
-            </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={onNextVerse}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/70 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              >
+                {loading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9a743b]" aria-hidden="true" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                )}
+                <span>{locale === "ml" ? "മറ്റൊരു വാക്യം" : "Another"}</span>
+              </motion.button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-1 lg:pt-0 border-t lg:border-t-0 border-[#1b1815]/8 dark:border-white/8">
+          <div className="inline-flex flex-wrap items-center justify-between sm:justify-end gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-white/75 dark:bg-white/6 p-0.5 self-start lg:self-auto">
             <motion.button
               type="button"
-              whileHover={{ y: -1.5 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onStudyPassage(entry.verseKey)}
-              className="rounded-full border border-[#1b1815]/14 dark:border-white/16 bg-white/80 dark:bg-white/8 px-4 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="rounded-full px-3 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/70 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               {copy.studyPassage}
             </motion.button>
             <motion.button
               type="button"
-              whileHover={{ y: -1.5 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onReadInFullContext(entry.bookSlug, entry.chapter, entry.verse)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-3.5 pr-1 py-0.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-xs hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap shrink-0"
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{copy.openChapter}</span>

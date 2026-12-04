@@ -202,16 +202,16 @@ export function HomeView({
       />
 
       {/* BAND 1 — Architectural Split Hero Canvas ("Scripture That Feels Alive.") */}
-      <section className="relative mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-10 pb-10 sm:pt-12 sm:pb-12">
-        <div className="grid gap-8 lg:grid-cols-12 items-stretch">
+      <section className="relative mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-5 pb-5 sm:pt-7 sm:pb-7">
+        <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-stretch">
           {/* Left Editorial Column */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: ARCHIVE_EASE }}
-            className="lg:col-span-5 flex flex-col justify-between py-2 sm:py-4 space-y-8"
+            className="lg:col-span-5 flex flex-col justify-between py-1 sm:py-2 space-y-5"
           >
-            <div className="space-y-5">
+            <div className="space-y-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#6b6257] dark:text-[#a99f92]">
                 {locale === "ml"
                   ? "തിരുവെഴുത്ത് · മൂലഭാഷ · ത്രിമാന പഠനം"
@@ -221,8 +221,8 @@ export function HomeView({
               <h1
                 className={`font-display font-bold tracking-[-0.03em] text-[#1b1815] dark:text-[#f4efe6] leading-[1.04] text-balance ${
                   locale === "ml"
-                    ? "scripture-serif-ml text-3xl sm:text-5xl"
-                    : "text-4xl sm:text-5xl lg:text-[3.5rem]"
+                    ? "scripture-serif-ml text-3xl sm:text-4xl lg:text-[2.75rem]"
+                    : "text-3xl sm:text-4xl lg:text-[3rem]"
                 }`}
               >
                 {locale === "ml"
@@ -230,22 +230,22 @@ export function HomeView({
                   : "Scripture That Feels Alive."}
               </h1>
 
-              <p className="max-w-md text-sm sm:text-base text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+              <p className="max-w-md text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
                 {copy.heroSubtitle}
               </p>
 
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/80 dark:bg-white/6 p-1 pt-1 max-w-full">
                 <button
                   type="button"
                   onClick={() => onOpenBible(lastPos?.bookSlug || "john", lastPos?.chapter || 4)}
-                  className="inline-flex max-w-full items-center gap-2.5 sm:gap-3 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 sm:pl-5 pr-2 py-2 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-[0_14px_30px_-12px_rgba(27,24,21,0.45)] hover:opacity-90 cursor-pointer transition-opacity"
+                  className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                 >
                   <span className="truncate">
                     {lastBook
                       ? `${copy.continueReading}: ${locale === "ml" ? lastBook.nameMl : lastBook.nameEn} ${lastPos?.chapter}`
                       : copy.primaryCta}
                   </span>
-                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8]">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8]">
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </button>
@@ -253,7 +253,7 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onOpenStudy("JHN.4.14")}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#1b1815]/15 dark:border-white/16 bg-[#faf7f2]/85 dark:bg-white/8 px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <GraduationCap className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
                   <span>{locale === "ml" ? "പഠന സഹായി" : "Study Mentor"}</span>
@@ -301,7 +301,7 @@ export function HomeView({
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.06, ease: ARCHIVE_EASE }}
-            className="lg:col-span-7 relative min-h-[320px] sm:min-h-[420px] lg:min-h-[470px]"
+            className="lg:col-span-7 relative min-h-[260px] sm:min-h-[340px] lg:min-h-[380px]"
           >
             <div className="organic-arch-frame relative h-full w-full overflow-hidden border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] shadow-[0_26px_60px_-24px_rgba(27,24,21,0.28)]">
               <img
@@ -357,7 +357,7 @@ export function HomeView({
       </section>
 
       {/* Featured Verse Wallpaper Card — Positioned Above Explore Modules */}
-      <section className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-2 pb-6 sm:pt-4 sm:pb-8">
+      <section className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-1 pb-4 sm:pt-2 sm:pb-5">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -377,19 +377,19 @@ export function HomeView({
       </section>
 
       {/* BAND 2 — Light Travertine Band: "From Text to Understanding." (01–04 Sculptural Modules) */}
-      <section className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-8 pb-14 sm:pt-10 sm:pb-18 space-y-10">
+      <section className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-4 pb-8 sm:pt-5 sm:pb-10 space-y-5">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT_REVEAL}
           transition={{ duration: 0.45, ease: ARCHIVE_EASE }}
-          className="grid gap-6 lg:grid-cols-12 items-end"
+          className="grid gap-4 lg:grid-cols-12 items-end"
         >
-          <div className="lg:col-span-5 space-y-2">
+          <div className="lg:col-span-5 space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b6257] dark:text-[#a99f92]">
               {locale === "ml" ? "പഠന വിഭാഗങ്ങൾ" : "EXPLORE MODULES"}
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] leading-tight text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] leading-tight text-balance">
               {locale === "ml"
                 ? "തിരുവെഴുത്തിൽ നിന്ന് ഉൾക്കാഴ്ചയിലേക്ക്."
                 : "From Text to Understanding."}
@@ -406,17 +406,17 @@ export function HomeView({
             <button
               type="button"
               onClick={() => onOpenExplore("books")}
-              className="inline-flex items-center gap-3 rounded-full border border-[#1b1815]/16 dark:border-white/16 bg-[#faf7f2] dark:bg-[#1c1916] pl-4 pr-1.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2.5 rounded-full border border-[#1b1815]/16 dark:border-white/16 bg-[#faf7f2] dark:bg-[#1c1916] pl-3.5 pr-1 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
             >
               <span>{locale === "ml" ? "എല്ലാം തുറക്കുക" : "Open Explore"}</span>
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815]">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815]">
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </button>
           </div>
         </motion.div>
 
-        <div className="grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {coreDisciplines.map((item, idx) => (
             <motion.button
               key={item.num}
@@ -425,12 +425,12 @@ export function HomeView({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={VIEWPORT_REVEAL}
               transition={{ duration: 0.4, delay: idx * 0.05, ease: ARCHIVE_EASE }}
-              whileHover={{ y: -4 }}
+              whileHover={{ y: -3 }}
               whileTap={{ scale: 0.99 }}
               onClick={item.onClick}
-              className="group rounded-[26px] border border-[#1b1815]/8 dark:border-white/10 bg-[#eae3d7]/75 dark:bg-[#1c1916]/80 p-3.5 text-left transition-colors hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 cursor-pointer flex flex-col justify-between"
+              className="group rounded-[20px] border border-[#1b1815]/8 dark:border-white/10 bg-[#eae3d7]/75 dark:bg-[#1c1916]/80 p-2.5 text-left transition-colors hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 cursor-pointer flex flex-col justify-between"
             >
-              <div className="organic-wave-thumb relative h-44 w-full overflow-hidden bg-[#1c1916]">
+              <div className="organic-wave-thumb relative h-36 w-full overflow-hidden bg-[#1c1916]">
                 <img
                   src={item.imageUrl}
                   alt={item.imageAlt}
@@ -439,7 +439,7 @@ export function HomeView({
                 />
               </div>
 
-              <div className="pt-4 pb-1 px-1 flex items-end justify-between gap-2">
+              <div className="pt-2.5 pb-0.5 px-1 flex items-end justify-between gap-2">
                 <div className="space-y-0.5 min-w-0">
                   <p className="font-mono-tabular text-[11px] font-semibold text-[#6b6257] dark:text-[#a99f92]">
                     {item.num}
@@ -452,7 +452,7 @@ export function HomeView({
                   </p>
                 </div>
 
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] text-[#1b1815] dark:text-[#f4efe6] group-hover:bg-[#1b1815] group-hover:text-[#f3efe8] dark:group-hover:bg-[#f3efe8] dark:group-hover:text-[#1b1815] transition-colors">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] text-[#1b1815] dark:text-[#f4efe6] group-hover:bg-[#1b1815] group-hover:text-[#f3efe8] dark:group-hover:bg-[#f3efe8] dark:group-hover:text-[#1b1815] transition-colors">
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
@@ -462,12 +462,12 @@ export function HomeView({
       </section>
 
       {/* BAND 3 — Deep Espresso-Charcoal Band: "Real Places. Real Stories." (Characters, Places, Patterns & Gallery) */}
-      <section className="bg-[#1c1916] text-[#f4efe6] py-14 sm:py-18 border-y border-white/10">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="grid gap-8 lg:grid-cols-12 items-center">
+      <section className="bg-[#1c1916] text-[#f4efe6] py-8 sm:py-10 border-y border-white/10">
+        <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 space-y-5">
+          <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-center">
             {/* Left Intro & Filter Column */}
-            <div className="lg:col-span-4 space-y-6">
-              <div className="space-y-3">
+            <div className="lg:col-span-4 space-y-4">
+              <div className="space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#c7a46b]">
                   {locale === "ml" ? "തിരഞ്ഞെടുത്ത ശേഖരം" : "CURATED ARCHIVES"}
                 </p>
@@ -550,7 +550,7 @@ export function HomeView({
             </div>
 
             {/* Right 4-Card Portrait Showcase Grid */}
-            <div className="lg:col-span-8 grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="lg:col-span-8 grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
               {showcaseTab === "characters" &&
                 featuredCharacters.map((char) => (
                   <button
@@ -559,7 +559,7 @@ export function HomeView({
                     onClick={() =>
                       onOpenCharacter ? onOpenCharacter(char.id) : onOpenExplore("characters")
                     }
-                    className="group relative h-72 sm:h-80 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
+                    className="group relative h-60 sm:h-64 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
                   >
                     <img
                       src={char.imageUrl}
@@ -568,7 +568,7 @@ export function HomeView({
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2">
+                    <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="font-display text-sm font-bold text-white truncate">
                           {locale === "ml" ? char.nameMl : char.nameEn}
@@ -590,7 +590,7 @@ export function HomeView({
                     key={place.id}
                     type="button"
                     onClick={() => (onOpenPlace ? onOpenPlace(place.id) : onNavigateTab("atlas"))}
-                    className="group relative h-72 sm:h-80 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
+                    className="group relative h-60 sm:h-64 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
                   >
                     <img
                       src={place.imageUrl}
@@ -599,7 +599,7 @@ export function HomeView({
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2">
+                    <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="font-display text-sm font-bold text-white truncate">
                           {locale === "ml" ? place.ancientNameMl : place.ancientNameEn}
@@ -621,7 +621,7 @@ export function HomeView({
                     key={study.id}
                     type="button"
                     onClick={() => onOpenExplore("patterns")}
-                    className="group relative h-72 sm:h-80 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
+                    className="group relative h-60 sm:h-64 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
                   >
                     <img
                       src={imageUrl}
@@ -630,7 +630,7 @@ export function HomeView({
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2">
+                    <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="font-display text-sm font-bold text-white truncate">
                           {locale === "ml"
@@ -654,7 +654,7 @@ export function HomeView({
                     key={plate.id}
                     type="button"
                     onClick={() => onOpenExplore("visuals")}
-                    className="group relative h-72 sm:h-80 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
+                    className="group relative h-60 sm:h-64 overflow-hidden rounded-2xl border border-white/10 bg-[#26221d] text-left cursor-pointer"
                   >
                     <img
                       src={plate.imageUrl}
@@ -663,7 +663,7 @@ export function HomeView({
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-2">
+                    <div className="absolute inset-x-0 bottom-0 p-3 flex items-end justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="font-display text-sm font-bold text-white truncate">
                           {locale === "ml" ? plate.titleMl : plate.titleEn}
@@ -684,16 +684,16 @@ export function HomeView({
       </section>
 
       {/* BAND 4 — Clean About Split + 4 Simple Reference Tools */}
-      <section className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
+      <section className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-7 sm:py-9 space-y-5">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT_REVEAL}
           transition={{ duration: 0.45, ease: ARCHIVE_EASE }}
-          className="grid gap-8 lg:grid-cols-12 items-center"
+          className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-center"
         >
           <div className="lg:col-span-5">
-            <div className="organic-arch-frame overflow-hidden border border-[#1b1815]/10 dark:border-white/12 shadow-lg h-60 sm:h-68">
+            <div className="organic-arch-frame overflow-hidden border border-[#1b1815]/10 dark:border-white/12 shadow-lg h-48 sm:h-56">
               <img
                 src={editorialStudyCourtyardImg}
                 alt="Sunlit travertine study room opening onto ancient olive trees"
@@ -703,7 +703,7 @@ export function HomeView({
             </div>
           </div>
 
-          <div className="lg:col-span-4 space-y-3">
+          <div className="lg:col-span-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b6257] dark:text-[#a99f92]">
               {locale === "ml" ? "ദൈനംദിന പഠനശൈലി" : "DAILY STUDY & HERITAGE"}
             </p>
@@ -719,48 +719,48 @@ export function HomeView({
             </p>
           </div>
 
-          <div className="lg:col-span-3 space-y-4 lg:border-l lg:border-[#1b1815]/10 dark:lg:border-white/10 lg:pl-7">
+          <div className="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 gap-3 lg:border-l lg:border-[#1b1815]/10 dark:lg:border-white/10 lg:pl-6">
             <div>
-              <p className="font-display font-mono-tabular text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+              <p className="font-display font-mono-tabular text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
                 66
               </p>
-              <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+              <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
                 {locale === "ml" ? "ബൈബിൾ പുസ്തകങ്ങൾ (EN & ML)" : "Bible Books (EN & ML)"}
               </p>
             </div>
             <div>
-              <p className="font-display font-mono-tabular text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+              <p className="font-display font-mono-tabular text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
                 {ALL_PATTERN_STUDIES.length}+
               </p>
-              <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                {locale === "ml" ? "മാതൃകാ പഠനങ്ങൾ" : "Curated Pattern Studies"}
+              <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                {locale === "ml" ? "മാതൃകാ പഠനങ്ങൾ" : "Pattern Studies"}
               </p>
             </div>
             <div>
-              <p className="font-display font-mono-tabular text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+              <p className="font-display font-mono-tabular text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
                 {PLACES_DATA.length}+
               </p>
-              <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                {locale === "ml" ? "ഭൂപട ചരിത്ര സ്ഥലങ്ങൾ" : "Historic Atlas Sites"}
+              <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                {locale === "ml" ? "ഭൂപട ചരിത്ര സ്ഥലങ്ങൾ" : "Atlas Sites"}
               </p>
             </div>
           </div>
         </motion.div>
 
         {/* Clean 4-Item Reference Strip */}
-        <div className="grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => onOpenExplore("languages")}
-            className="glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-2 group"
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-1.5 group"
           >
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
               <Languages className="h-4 w-4" aria-hidden="true" />
             </div>
             <h3 className="font-display text-sm sm:text-base font-bold text-[#1b1815] dark:text-[#f4efe6]">
               {locale === "ml" ? "മൂലഭാഷാ നിഘണ്ടു" : "Original Words"}
             </h3>
-            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
               {locale === "ml"
                 ? "ഹീബ്രു, ഗ്രീക്ക് വാക്കുകളുടെ അർത്ഥം."
                 : "Explore Hebrew & Greek word meanings."}
@@ -770,15 +770,15 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onOpenExplore("timeline")}
-            className="glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-2 group"
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-1.5 group"
           >
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
               <Clock className="h-4 w-4" aria-hidden="true" />
             </div>
             <h3 className="font-display text-sm sm:text-base font-bold text-[#1b1815] dark:text-[#f4efe6]">
               {locale === "ml" ? "ചരിത്ര കാലരേഖ" : "Biblical Timeline"}
             </h3>
-            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
               {locale === "ml"
                 ? "സൃഷ്ടി മുതൽ ആദിമ സഭ വരെയുള്ള കാലക്രമം."
                 : "Walk through events from Creation to Acts."}
@@ -788,15 +788,15 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onOpenExplore("topics")}
-            className="glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-2 group"
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-1.5 group"
           >
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
               <BookText className="h-4 w-4" aria-hidden="true" />
             </div>
             <h3 className="font-display text-sm sm:text-base font-bold text-[#1b1815] dark:text-[#f4efe6]">
               {locale === "ml" ? "വിഷയങ്ങളും ആചാരങ്ങളും" : "Topics & Customs"}
             </h3>
-            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
               {locale === "ml"
                 ? "ബൈബിൾ പാരമ്പര്യങ്ങളും ഉപദേശങ്ങളും."
                 : "Understand biblical culture, feasts, and themes."}
@@ -806,15 +806,15 @@ export function HomeView({
           <button
             type="button"
             onClick={() => onNavigateTab("measurements")}
-            className="glass-card rounded-2xl p-4 sm:p-5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-2 group"
+            className="glass-card rounded-2xl p-3.5 text-left hover:border-[#9a743b]/60 transition-colors cursor-pointer space-y-1.5 group"
           >
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
               <Scale className="h-4 w-4" aria-hidden="true" />
             </div>
             <h3 className="font-display text-sm sm:text-base font-bold text-[#1b1815] dark:text-[#f4efe6]">
               {locale === "ml" ? "ബൈബിൾ അളവുകൾ" : "Measurements"}
             </h3>
-            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
               {locale === "ml"
                 ? "മുഴം, ശെക്കേൽ എന്നിവയുടെ ആധുനിക തുല്യത."
                 : "Convert cubits, weights, and coins instantly."}
@@ -824,7 +824,7 @@ export function HomeView({
       </section>
 
       {/* BAND 5 — Deep Espresso-Stone Interactive Search & Quick Jump Band ("Begin Your Next Study.") */}
-      <section className="relative overflow-hidden bg-[#171411] text-[#f4efe6] py-14 sm:py-16">
+      <section className="relative overflow-hidden bg-[#171411] text-[#f4efe6] py-8 sm:py-10">
         <img
           src={templeReconImg}
           alt=""
@@ -836,7 +836,7 @@ export function HomeView({
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#141210]/92 via-[#171411]/82 to-[#141210]/94"
         />
 
-        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 grid gap-8 lg:grid-cols-12 items-center">
+        <div className="relative z-10 mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 grid gap-5 lg:gap-6 lg:grid-cols-12 items-center">
           {/* Left Headline */}
           <div className="lg:col-span-4 space-y-2.5">
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#f4efe6] leading-tight text-balance">

@@ -10,12 +10,7 @@ import { ORIGINAL_WORDS_DATA } from "./src/data/original-words.ts";
 import { CROSS_REFERENCES_DATA } from "./src/data/cross-references.ts";
 import { CHARACTERS_DATA, PLACES_DATA } from "./src/data/encyclopedia.ts";
 import type { VerseEntry } from "./src/types/bible.ts";
-import type {
-  DotGridMotif,
-  EvidenceClass,
-  PatternCategoryId,
-  PatternStudy,
-} from "./src/types/patterns.ts";
+import type { PatternStudy } from "./src/types/patterns.ts";
 import { validateVideoAnimationRequest } from "./src/lib/video-animate.ts";
 import { MEASUREMENTS_DATA } from "./src/data/measurements.ts";
 import {
@@ -24,13 +19,29 @@ import {
   validateMeasureExplainRequest,
   type MeasureAiExplainResponse,
 } from "./src/lib/measures-ai.ts";
+import {
+  buildPatternFullSchema,
+  normalizePatternStudy,
+  normalizeStudyResult,
+} from "./src/lib/generative-study-schemas.ts";
+import { parsePartialTopLevelObject } from "./src/lib/partial-json.ts";
+import {
+  formatPassageDisplay,
+  isVerseInSelection,
+  parsePassageRefOrRange,
+} from "./src/lib/passage-selection.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json({ limit: "25mb" }));
 
-function createGeminiClient(apiKey: string, timeoutMs = 45000) {
-  return new GoogleGenAI({
+const geminiClientPool = new Map<string, GoogleGenAI>();
+
+function createGeminiClient(apiKey: string, timeoutMs = 45000): GoogleGenAI {
+  const poolKey = `${apiKey}:${timeoutMs}`;
+  const existing = geminiClientPool.get(poolKey);
+  if (existing) return existing;
+  const client = new GoogleGenAI({
     apiKey,
     httpOptions: {
       timeout: timeoutMs,
@@ -39,6 +50,13 @@ function createGeminiClient(apiKey: string, timeoutMs = 45000) {
       },
     },
   });
+  geminiClientPool.set(poolKey, client);
+  return client;
+}
+
+function writeNdjson(res: express.Response, payload: unknown): void {
+  if (res.writableEnded) return;
+  res.write(`${JSON.stringify(payload)}\n`);
 }
 
 // Lightweight in-memory TTL cache for AI responses & in-flight deduplication
@@ -125,7 +143,8 @@ function extractJsonObject(rawText: string): Record<string, any> {
 
 function isFatalAuthOrArgError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|INVALID_ARGUMENT|401|403/i.test(
+  if (/RESOURCE_EXHAUSTED|"code":\s*429/i.test(msg)) return false;
+  return /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|INVALID_ARGUMENT|"code":\s*(?:401|403)/i.test(
     msg
   );
 }
@@ -136,24 +155,36 @@ function classifyGeminiError(err: unknown, fallbackMessage: string): {
 } {
   const msg = err instanceof Error ? err.message : String(err || fallbackMessage);
   console.error("[Gemini AI Error]", msg);
-  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|billing|paid|FAILED_PRECONDITION|NOT_FOUND|404/i.test(msg)) {
+  if (/RESOURCE_EXHAUSTED|"code":\s*429|\bstatus[^0-9]*429\b|rate-limit|limit exceeded|quota/i.test(msg)) {
+    return {
+      status: 429,
+      message: "AI request limit reached right now. Please wait a few seconds and try again.",
+    };
+  }
+  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|FAILED_PRECONDITION|NOT_FOUND|"code":\s*(?:401|403|404)/i.test(msg)) {
     return {
       status: 403,
       message:
         "Video and paid-tier Gemini models require a valid paid Gemini API key in Settings > Secrets.",
     };
   }
-  if (/RESOURCE_EXHAUSTED|429|quota/i.test(msg)) {
+  if (/UNAVAILABLE|503|504/i.test(msg)) {
     return {
-      status: 429,
-      message: "AI request limit reached right now. Please wait a few seconds and try again.",
+      status: 503,
+      message: "AI service is temporarily busy right now. Please try again in a moment.",
     };
   }
-  if (/JSON|empty response|MAX_TOKENS|incomplete|timeout|DEADLINE_EXCEEDED|ABORT|UNAVAILABLE|503|504/i.test(msg)) {
+  if (/timeout|DEADLINE_EXCEEDED|ABORT/i.test(msg)) {
+    return {
+      status: 504,
+      message: "The AI synthesis timed out while generating. Please try again.",
+    };
+  }
+  if (/JSON|empty response|MAX_TOKENS|incomplete/i.test(msg)) {
     return {
       status: 502,
       message:
-        "The AI research synthesis timed out or returned an incomplete draft. Please try again.",
+        "The AI research synthesis returned an incomplete draft. Please try again.",
     };
   }
   return { status: 500, message: `${fallbackMessage}: ${msg.slice(0, 220)}` };
@@ -200,361 +231,69 @@ async function generateJsonWithRetry(
       if (isFatalAuthOrArgError(err) || i === plan.length - 1) {
         break;
       }
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 250 * (i + 1)));
     }
   }
   throw lastError instanceof Error ? lastError : new Error("AI generation failed.");
 }
 
-const VALID_CATEGORY_IDS: PatternCategoryId[] = [
-  "numbers",
-  "themes",
-  "symbols",
-  "events",
-  "prophecies",
-  "characters",
-  "locations",
-  "periods",
-  "contrasts",
-  "hidden_connections",
-];
+async function streamJsonWithFallback(
+  streamFn: (
+    model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen",
+    thinkingLevel: ThinkingLevel
+  ) => Promise<AsyncIterable<{ text?: string; candidates?: Array<{ finishReason?: string }> }>>,
+  onPartial?: (partialObj: Record<string, any>, keyCount: number) => void
+): Promise<Record<string, any>> {
+  const plan: Array<{
+    model: "gemini-3.1-flash-lite" | "gemini-4-hydrogen";
+    thinkingLevel: ThinkingLevel;
+  }> = [
+    { model: "gemini-3.1-flash-lite", thinkingLevel: ThinkingLevel.LOW },
+    { model: "gemini-4-hydrogen", thinkingLevel: ThinkingLevel.LOW },
+  ];
 
-const VALID_EVIDENCE_CLASSES: EvidenceClass[] = [
-  "Explicit Biblical Teaching",
-  "Strong Biblical Connection",
-  "Recurring Biblical Pattern",
-  "Theological Interpretation",
-  "Debated or Speculative Connection",
-];
+  let lastError: unknown;
+  for (let i = 0; i < plan.length; i++) {
+    const step = plan[i];
+    let buffer = "";
+    let lastKeyCount = 0;
+    let finishReason: string | undefined;
 
-const VALID_MOTIFS: DotGridMotif[] = [
-  "number_forty",
-  "number_seven",
-  "number_twelve",
-  "wilderness",
-  "creation",
-  "water",
-  "lamb",
-  "crossing",
-  "servant",
-  "covenant_bridge",
-  "sanctuary",
-  "three_days",
-  "contrast_scales",
-  "eden_city",
-  "scroll_pattern",
-];
+    try {
+      const iterable = await streamFn(step.model, step.thinkingLevel);
+      for await (const chunk of iterable) {
+        const textPart = chunk.text ?? "";
+        if (chunk.candidates?.[0]?.finishReason) {
+          finishReason = chunk.candidates[0].finishReason;
+        }
+        if (!textPart) continue;
+        buffer += textPart;
+        if (onPartial && (textPart.includes(",") || textPart.includes("}"))) {
+          const partial = parsePartialTopLevelObject(buffer);
+          if (partial && !partial.done && partial.keyCount > lastKeyCount) {
+            lastKeyCount = partial.keyCount;
+            onPartial(partial.object, partial.keyCount);
+          }
+        }
+      }
 
-function canonicalizeEvidenceClass(val: unknown): EvidenceClass {
-  const str = typeof val === "string" ? val.trim() : "";
-  const exact = VALID_EVIDENCE_CLASSES.find((e) => e.toLowerCase() === str.toLowerCase());
-  if (exact) return exact;
-  if (/explicit/i.test(str)) return "Explicit Biblical Teaching";
-  if (/strong|quote|cross/i.test(str)) return "Strong Biblical Connection";
-  if (/theolog/i.test(str)) return "Theological Interpretation";
-  if (/debated|speculat/i.test(str)) return "Debated or Speculative Connection";
-  return "Recurring Biblical Pattern";
-}
-
-function canonicalizeTestament(val: unknown): "OT" | "NT" {
-  return typeof val === "string" && /NT|new/i.test(val) ? "NT" : "OT";
-}
-
-function canonicalizeBookSlug(slugVal: unknown, fallbackLabel = ""): string {
-  const s = typeof slugVal === "string" ? slugVal.trim() : "";
-  const found =
-    findBookBySlugOrQuery(s) ||
-    findBookBySlugOrQuery(fallbackLabel.replace(/\d+.*$/, "").trim());
-  return found?.slug || "john";
-}
-
-function normalizePatternStudy(
-  raw: Record<string, any>,
-  question: string,
-  requestedCategoryId: string,
-  studyLanguage: "en" | "ml"
-): PatternStudy {
-  const id = `ai-pattern-${Date.now()}`;
-  const categoryId: PatternCategoryId = VALID_CATEGORY_IDS.includes(
-    raw.categoryId as PatternCategoryId
-  )
-    ? (raw.categoryId as PatternCategoryId)
-    : VALID_CATEGORY_IDS.includes(requestedCategoryId as PatternCategoryId)
-      ? (requestedCategoryId as PatternCategoryId)
-      : "hidden_connections";
-
-  const scopeRaw = typeof raw.testamentScope === "string" ? raw.testamentScope.trim() : "";
-  const testamentScope: "OT & NT" | "OT" | "NT" =
-    scopeRaw === "OT" || scopeRaw === "NT" || scopeRaw === "OT & NT"
-      ? scopeRaw
-      : "OT & NT";
-
-  const introRaw = raw.introduction && typeof raw.introduction === "object" ? raw.introduction : {};
-  const mainRef = String(introRaw.mainPassageRef || "John 1:1");
-  const mainBookSlug = canonicalizeBookSlug(introRaw.mainPassageBookSlug, mainRef);
-
-  const refs = Array.isArray(raw.bibleReferences)
-    ? raw.bibleReferences.map((r: any) => {
-        const refLabel = String(r?.referenceLabel || mainRef);
-        return {
-          bookSlug: canonicalizeBookSlug(r?.bookSlug, refLabel),
-          chapter: Math.max(1, Number(r?.chapter) || 1),
-          verseStart: Math.max(1, Number(r?.verseStart) || 1),
-          ...(Number(r?.verseEnd) > 0 ? { verseEnd: Number(r.verseEnd) } : {}),
-          referenceLabel: refLabel,
-          testament: canonicalizeTestament(r?.testament),
-          chronologicalStage: String(r?.chronologicalStage || "Canonical Context"),
-          englishText: String(r?.englishText || ""),
-          malayalamText: String(r?.malayalamText || r?.englishText || ""),
-          explanationEn: String(r?.explanationEn || ""),
-          explanationMl: String(r?.explanationMl || r?.explanationEn || ""),
-        };
-      })
-    : [];
-
-  const events = Array.isArray(raw.individualEventStudies)
-    ? raw.individualEventStudies.map((ev: any) => {
-        const refLabel = String(ev?.reference || mainRef);
-        return {
-          titleEn: String(ev?.titleEn || ev?.titleMl || refLabel),
-          titleMl: String(ev?.titleMl || ev?.titleEn || refLabel),
-          reference: refLabel,
-          bookSlug: canonicalizeBookSlug(ev?.bookSlug, refLabel),
-          chapter: Math.max(1, Number(ev?.chapter) || 1),
-          ...(Number(ev?.verse) > 0 ? { verse: Number(ev.verse) } : {}),
-          whatHappened: String(ev?.whatHappened || ""),
-          whoInvolved: String(ev?.whoInvolved || ""),
-          whenAndWhere: String(ev?.whenAndWhere || ""),
-          historicalSituation: String(ev?.historicalSituation || ""),
-          whyItHappened: String(ev?.whyItHappened || ""),
-          aftermath: String(ev?.aftermath || ""),
-          originalAudienceUnderstood: String(ev?.originalAudienceUnderstood || ""),
-          immediateContextTeaching: String(ev?.immediateContextTeaching || ""),
-        };
-      })
-    : [];
-
-  const connections = Array.isArray(raw.passageConnections)
-    ? raw.passageConnections.map((pc: any) => ({
-        eventOrOccurrence: String(pc?.eventOrOccurrence || ""),
-        reference: String(pc?.reference || mainRef),
-        testament: canonicalizeTestament(pc?.testament),
-        sharedThemeOrPattern: String(pc?.sharedThemeOrPattern || ""),
-        importantDifferences: String(pc?.importantDifferences || ""),
-        connectionToCentralTopic: String(pc?.connectionToCentralTopic || ""),
-        broaderNarrativeSignificance: String(pc?.broaderNarrativeSignificance || ""),
-        evidenceClass: canonicalizeEvidenceClass(pc?.evidenceClass),
-      }))
-    : [];
-
-  const lexical = Array.isArray(raw.originalLanguageStudy)
-    ? raw.originalLanguageStudy.map((lx: any) => {
-        const langRaw = String(lx?.language || "Hebrew");
-        const language: "Hebrew" | "Aramaic" | "Greek" = /greek/i.test(langRaw)
-          ? "Greek"
-          : /aramaic/i.test(langRaw)
-            ? "Aramaic"
-            : "Hebrew";
-        return {
-          originalWord: String(lx?.originalWord || ""),
-          language,
-          strongsId: String(lx?.strongsId || "Lexical study"),
-          transliteration: String(lx?.transliteration || ""),
-          pronunciation: String(lx?.pronunciation || ""),
-          meaning: String(lx?.meaning || ""),
-          usageInPassage: String(lx?.usageInPassage || ""),
-          otherOccurrences: String(lx?.otherOccurrences || ""),
-          lexicalSource: String(lx?.lexicalSource || "Standard Biblical Lexicon"),
-        };
-      })
-    : [];
-
-  const hist =
-    raw.historicalCulturalBackground && typeof raw.historicalCulturalBackground === "object"
-      ? raw.historicalCulturalBackground
-      : {};
-  const theo =
-    raw.theologicalSignificance && typeof raw.theologicalSignificance === "object"
-      ? raw.theologicalSignificance
-      : {};
-  const imp =
-    raw.importantConnections && typeof raw.importantConnections === "object"
-      ? raw.importantConnections
-      : {};
-  const prac =
-    raw.practicalApplication && typeof raw.practicalApplication === "object"
-      ? raw.practicalApplication
-      : {};
-  const sum = raw.summary && typeof raw.summary === "object" ? raw.summary : {};
-  const vis = raw.visualData && typeof raw.visualData === "object" ? raw.visualData : {};
-
-  const otRefsCount = refs.filter((r) => r.testament === "OT").length;
-  const ntRefsCount = refs.filter((r) => r.testament === "NT").length;
-
-  const dotGridMotif: DotGridMotif = VALID_MOTIFS.includes(vis.dotGridMotif as DotGridMotif)
-    ? (vis.dotGridMotif as DotGridMotif)
-    : "scroll_pattern";
-
-  const timelineNodes =
-    Array.isArray(vis.timelineNodes) && vis.timelineNodes.length > 0
-      ? vis.timelineNodes.map((tn: any) => {
-          const refLabel = String(tn?.reference || mainRef);
-          return {
-            label: String(tn?.label || refLabel),
-            reference: refLabel,
-            testament: canonicalizeTestament(tn?.testament),
-            era: String(tn?.era || "Biblical Era"),
-            note: String(tn?.note || ""),
-            bookSlug: canonicalizeBookSlug(tn?.bookSlug, refLabel),
-            chapter: Math.max(1, Number(tn?.chapter) || 1),
-            ...(Number(tn?.verse) > 0 ? { verse: Number(tn.verse) } : {}),
-          };
-        })
-      : refs.slice(0, 5).map((r) => ({
-          label: r.chronologicalStage,
-          reference: r.referenceLabel,
-          testament: r.testament,
-          era: r.chronologicalStage,
-          note: studyLanguage === "ml" ? r.explanationMl : r.explanationEn,
-          bookSlug: r.bookSlug,
-          chapter: r.chapter,
-          verse: r.verseStart,
-        }));
-
-  const diagramSteps =
-    Array.isArray(vis.diagramSteps) && vis.diagramSteps.length > 0
-      ? vis.diagramSteps.map((ds: any) => ({
-          stage: String(ds?.stage || "Biblical Progression"),
-          otAnchor: String(ds?.otAnchor || "Old Testament Anchor"),
-          bridgeLabel: String(ds?.bridgeLabel || "Fulfillment / Echo"),
-          ntAnchor: String(ds?.ntAnchor || "New Testament Anchor"),
-          evidenceClass: canonicalizeEvidenceClass(ds?.evidenceClass),
-        }))
-      : connections.slice(0, 3).map((pc, idx) => ({
-          stage: `Step ${idx + 1}`,
-          otAnchor: pc.reference,
-          bridgeLabel: pc.sharedThemeOrPattern.slice(0, 48) || "Canonical Bridge",
-          ntAnchor: mainRef,
-          evidenceClass: pc.evidenceClass,
-        }));
-
-  const relatedByCat: Record<PatternCategoryId, string[]> = {
-    numbers: ["num-40", "num-7", "num-12"],
-    themes: ["theme-wilderness-testing", "theme-creation-new-creation", "theme-shepherd-sheep"],
-    symbols: ["symbol-water", "symbol-lamb", "symbol-bread-wine"],
-    events: ["event-water-crossings", "event-younger-chosen", "theme-wilderness-testing"],
-    prophecies: ["prophecy-suffering-servant", "prophecy-new-covenant", "char-moses-jesus"],
-    characters: ["char-moses-jesus", "char-elijah-john", "contrast-adam-christ"],
-    locations: ["loc-jerusalem-moriah", "loc-babylon-babel", "hidden-eden-new-jerusalem"],
-    periods: ["period-three-days", "period-feasts", "num-50"],
-    contrasts: ["contrast-adam-christ", "contrast-old-new-covenant", "char-moses-jesus"],
-    hidden_connections: ["hidden-deuteronomy-temptation", "hidden-eden-new-jerusalem", "hidden-bronze-serpent"],
-  };
-
-  return {
-    id,
-    slug: id,
-    categoryId,
-    featured: false,
-    popular: false,
-    recentlyAdded: true,
-    isAiGenerated: true,
-    studyLanguage,
-    testamentScope,
-    primaryEvidenceClass: canonicalizeEvidenceClass(raw.primaryEvidenceClass),
-    tags: Array.isArray(raw.tags)
-      ? raw.tags.map((t: unknown) => String(t)).filter(Boolean).slice(0, 8)
-      : [categoryId],
-    relatedStudyIds: relatedByCat[categoryId] || ["num-40", "theme-wilderness-testing", "hidden-deuteronomy-temptation"],
-    introduction: {
-      titleEn: String(introRaw.titleEn || introRaw.title || question),
-      titleMl: String(introRaw.titleMl || introRaw.titleEn || introRaw.title || question),
-      centralQuestionEn: String(introRaw.centralQuestionEn || introRaw.centralQuestion || question),
-      centralQuestionMl: String(introRaw.centralQuestionMl || introRaw.centralQuestionEn || introRaw.centralQuestion || question),
-      shortIntroEn: String(introRaw.shortIntroEn || introRaw.shortIntro || ""),
-      shortIntroMl: String(introRaw.shortIntroMl || introRaw.shortIntroEn || introRaw.shortIntro || ""),
-      whyImportant: String(introRaw.whyImportant || ""),
-      mainPassageRef: mainRef,
-      mainPassageBookSlug: mainBookSlug,
-      mainPassageChapter: Math.max(1, Number(introRaw.mainPassageChapter) || 1),
-      ...(Number(introRaw.mainPassageVerse) > 0
-        ? { mainPassageVerse: Number(introRaw.mainPassageVerse) }
-        : {}),
-    },
-    bibleReferences: refs,
-    individualEventStudies: events,
-    passageConnections: connections,
-    originalLanguageStudy: lexical,
-    historicalCulturalBackground: {
-      historicalPeriod: String(hist.historicalPeriod || "Biblical covenant eras across OT & NT"),
-      culturalCustoms: String(hist.culturalCustoms || "Ancient Israelite & First-Century Mediterranean life"),
-      religiousPractices: String(hist.religiousPractices || "Tabernacle, Temple, and covenant worship"),
-      politicalSituation: String(hist.politicalSituation || "Ancient Near Eastern empires and Roman Judea"),
-      geography: String(hist.geography || "Israel, Wilderness regions, and Mediterranean world"),
-      originalAudience: String(hist.originalAudience || "Original Israelite and apostolic communities"),
-      archaeologicalEvidence: String(hist.archaeologicalEvidence || "Preserved manuscript and Ancient Near Eastern historical parallels."),
-    },
-    theologicalSignificance: {
-      godsCharacter: String(theo.godsCharacter || ""),
-      godsPromises: String(theo.godsPromises || ""),
-      humanNature: String(theo.humanNature || ""),
-      sinAndObedience: String(theo.sinAndObedience || ""),
-      faithAndSalvation: String(theo.faithAndSalvation || ""),
-      jesusChrist: String(theo.jesusChrist || ""),
-      holySpirit: String(theo.holySpirit || ""),
-      redemptivePlan: String(theo.redemptivePlan || ""),
-      oldAndNewTestaments: String(theo.oldAndNewTestaments || ""),
-    },
-    importantConnections: {
-      originalLanguageSays: String(imp.originalLanguageSays || ""),
-      originalAudienceUnderstood: String(imp.originalAudienceUnderstood || ""),
-      connectsToOldTestament: String(imp.connectsToOldTestament || ""),
-      revealsAboutJesus: String(imp.revealsAboutJesus || ""),
-      howShouldThisChangeMe: String(imp.howShouldThisChangeMe || ""),
-    },
-    differentInterpretations: Array.isArray(raw.differentInterpretations)
-      ? raw.differentInterpretations.map((di: any) => ({
-          viewpointName: String(di?.viewpointName || ""),
-          traditionOrSchool: String(di?.traditionOrSchool || ""),
-          biblicalReasoning: String(di?.biblicalReasoning || ""),
-          evidenceClass: canonicalizeEvidenceClass(di?.evidenceClass),
-        }))
-      : [],
-    practicalApplication: {
-      personalSpiritualLessons: String(prac.personalSpiritualLessons || ""),
-      faithAndChristianLiving: String(prac.faithAndChristianLiving || ""),
-      practicalApplications: Array.isArray(prac.practicalApplications)
-        ? prac.practicalApplications.map((x: unknown) => String(x)).filter(Boolean)
-        : [],
-      reflectionQuestions: Array.isArray(prac.reflectionQuestions)
-        ? prac.reflectionQuestions.map((x: unknown) => String(x)).filter(Boolean)
-        : [],
-      prayerPoints: Array.isArray(prac.prayerPoints)
-        ? prac.prayerPoints.map((x: unknown) => String(x)).filter(Boolean)
-        : [],
-      keyVerseForMeditationRef: String(prac.keyVerseForMeditationRef || mainRef),
-      keyVerseForMeditationText: String(prac.keyVerseForMeditationText || refs[0]?.englishText || ""),
-    },
-    summary: {
-      mainDiscovery: String(sum.mainDiscovery || ""),
-      mostImportantConnections: Array.isArray(sum.mostImportantConnections)
-        ? sum.mostImportantConnections.map((x: unknown) => String(x)).filter(Boolean)
-        : [],
-      keyReferences: Array.isArray(sum.keyReferences) && sum.keyReferences.length > 0
-        ? sum.keyReferences.map((x: unknown) => String(x)).filter(Boolean)
-        : refs.slice(0, 4).map((r) => r.referenceLabel),
-      clearlyTaughtByScripture: String(sum.clearlyTaughtByScripture || ""),
-      interpretiveOrUncertain: String(sum.interpretiveOrUncertain || ""),
-    },
-    visualData: {
-      dotGridMotif,
-      visualCaption: String(vis.visualCaption || introRaw.shortIntroEn || introRaw.shortIntro || question),
-      otCount: Number(vis.otCount) || otRefsCount || 1,
-      ntCount: Number(vis.ntCount) || ntRefsCount || 1,
-      timelineNodes,
-      diagramSteps,
-    },
-  };
+      if (finishReason === "MAX_TOKENS" && (!buffer || !buffer.trim().endsWith("}"))) {
+        throw new Error("Response truncated at MAX_TOKENS.");
+      }
+      return extractJsonObject(buffer);
+    } catch (err) {
+      lastError = err;
+      console.warn(
+        `[Gemini Stream ${step.model} attempt ${i + 1}/${plan.length}]:`,
+        err instanceof Error ? err.message.slice(0, 200) : err
+      );
+      if (isFatalAuthOrArgError(err) || i === plan.length - 1) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("AI generation failed.");
 }
 
 // In-memory cache for fetched chapters
@@ -720,7 +459,7 @@ app.get("/api/bible/chapter", async (req, res) => {
   });
 });
 
-// Endpoint: Grounded AI Bible Study Mentor via Gemini API
+// Endpoint: Grounded AI Bible Study Mentor via Gemini API (3-way parallel + optional NDJSON stream)
 app.post("/api/study/generate", async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -736,12 +475,16 @@ app.post("/api/study/generate", async (req, res) => {
     translationId = "en-web",
     studyLanguage = "en",
     depth = "comprehensive",
+    stream = false,
+    verifiedVerses: clientVerses = [],
   } = req.body as {
     entryType?: string;
     queryOrRef?: string;
     translationId?: string;
     studyLanguage?: "en" | "ml";
     depth?: "comprehensive" | "concise";
+    stream?: boolean;
+    verifiedVerses?: string[];
   };
 
   const trimmedQuery = queryOrRef.trim();
@@ -750,73 +493,171 @@ app.post("/api/study/generate", async (req, res) => {
     return;
   }
 
-  const cacheKey = `study:${entryType}:${trimmedQuery.toLowerCase()}:${translationId}:${studyLanguage}:${depth}`;
+  const normalizedLang = studyLanguage === "ml" ? "ml" : "en";
+  const cacheKey = `study-v2:${entryType}:${trimmedQuery.toLowerCase()}:${translationId}:${normalizedLang}:${depth}`;
   const cachedStudy = studyAiCache.get(cacheKey);
   if (cachedStudy) {
-    res.json({ study: cachedStudy, cached: true });
+    if (stream) {
+      res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      writeNdjson(res, { type: "complete", study: cachedStudy, cached: true });
+      res.end();
+    } else {
+      res.json({ study: cachedStudy, cached: true });
+    }
     return;
   }
 
-  // Gather grounded context from local verified records (non-blocking 1800ms cap on external chapter API)
+  // Gather grounded context from local verified records (single keys, verse ranges, or whole chapters)
   const keys = trimmedQuery
     .split(",")
     .map((s) => s.trim().toUpperCase())
     .filter((s) => /^[A-Z0-9]{3}\.\d+\.\d+$/.test(s));
 
-  const matchedVerses: string[] = [];
-  if (keys.length > 0) {
-    const firstKey = keys[0];
-    const [bId, chStr] = firstKey.split(".");
-    const book = CANON_66.find((b) => b.id === bId);
-    if (book) {
-      const chNum = parseInt(chStr, 10);
-      const localKey = `${translationId}:${book.id}:${chNum}`;
+  const parsedPassage =
+    keys.length === 0 && entryType === "passage"
+      ? parsePassageRefOrRange(trimmedQuery, CANON_66)
+      : null;
+
+  const matchedVerses: string[] = Array.isArray(clientVerses)
+    ? clientVerses.filter((v) => typeof v === "string" && v.trim()).slice(0, 40)
+    : [];
+
+  if (matchedVerses.length === 0 && (keys.length > 0 || parsedPassage)) {
+    const targetBook = parsedPassage
+      ? parsedPassage.book
+      : CANON_66.find((b) => b.id === keys[0].split(".")[0]);
+    const chNum = parsedPassage
+      ? parsedPassage.chapter
+      : parseInt(keys[0].split(".")[1], 10);
+
+    if (targetBook && Number.isFinite(chNum)) {
+      const localKey = `${translationId}:${targetBook.id}:${chNum}`;
       const localVerses = chapterFetchCache.get(localKey) || CURATED_CHAPTERS[localKey];
       const verses =
         localVerses ??
         (await Promise.race([
-          getChapterVerses(translationId, book.slug, chNum).then((r) => r.verses),
-          new Promise<VerseEntry[]>((resolve) => setTimeout(() => resolve([]), 1800)),
+          getChapterVerses(translationId, targetBook.slug, chNum).then((r) => r.verses),
+          new Promise<VerseEntry[]>((resolve) => setTimeout(() => resolve([]), 1200)),
         ]));
       for (const v of verses) {
-        if (keys.includes(v.verseKey)) {
+        const matches = parsedPassage
+          ? isVerseInSelection(v.verse, parsedPassage.selection)
+          : keys.includes(v.verseKey);
+        if (matches) {
           matchedVerses.push(`${v.verseKey}: ${v.text}`);
         }
+        if (matchedVerses.length >= 40) break;
       }
     }
   }
 
-  const matchedWords = ORIGINAL_WORDS_DATA.filter((w) => keys.includes(w.verseKey));
-  const matchedCrossRefs = CROSS_REFERENCES_DATA.filter((xr) => keys.includes(xr.fromVerseKey));
+  const chapterPrefix =
+    parsedPassage?.selection.mode === "all"
+      ? `${parsedPassage.book.id}.${parsedPassage.chapter}.`
+      : null;
+  const effectiveVerseKeys =
+    parsedPassage && parsedPassage.selection.mode === "range"
+      ? Array.from(
+          {
+            length: Math.min(
+              40,
+              parsedPassage.selection.end - parsedPassage.selection.start + 1
+            ),
+          },
+          (_, idx) =>
+            `${parsedPassage.book.id}.${parsedPassage.chapter}.${parsedPassage.selection.mode === "range" ? parsedPassage.selection.start + idx : 1}`
+        )
+      : parsedPassage && parsedPassage.selection.mode === "single"
+        ? [`${parsedPassage.book.id}.${parsedPassage.chapter}.${parsedPassage.selection.verse}`]
+        : keys;
+
+  const matchedWords = ORIGINAL_WORDS_DATA.filter((w) =>
+    chapterPrefix ? w.verseKey.startsWith(chapterPrefix) : effectiveVerseKeys.includes(w.verseKey)
+  );
+  const matchedCrossRefs = CROSS_REFERENCES_DATA.filter((xr) =>
+    chapterPrefix
+      ? xr.fromVerseKey.startsWith(chapterPrefix)
+      : effectiveVerseKeys.includes(xr.fromVerseKey)
+  );
   const qLower = trimmedQuery.toLowerCase();
   const matchedPlaces = PLACES_DATA.filter(
     (p) =>
-      p.keyVerses.some((kv) => keys.includes(kv)) ||
-      p.ancientNameEn.toLowerCase().includes(qLower)
+      p.keyVerses.some((kv) =>
+        chapterPrefix ? kv.startsWith(chapterPrefix) : effectiveVerseKeys.includes(kv)
+      ) || p.ancientNameEn.toLowerCase().includes(qLower)
   );
   const matchedChars = CHARACTERS_DATA.filter(
     (c) =>
-      c.keyRefs.some((kr) => keys.includes(kr)) ||
-      c.nameEn.toLowerCase().includes(qLower)
+      c.keyRefs.some((kr) =>
+        chapterPrefix ? kr.startsWith(chapterPrefix) : effectiveVerseKeys.includes(kr)
+      ) || c.nameEn.toLowerCase().includes(qLower)
   );
+  const resolvedDisplayRef = parsedPassage
+    ? formatPassageDisplay(
+        parsedPassage.book,
+        parsedPassage.chapter,
+        parsedPassage.selection,
+        normalizedLang
+      )
+    : trimmedQuery;
 
-  const ai = createGeminiClient(apiKey);
+  const ai = createGeminiClient(apiKey, 95000);
   const isConcise = depth === "concise";
+  const proseLangLabel = normalizedLang === "ml" ? "Malayalam (മലയാളം)" : "English";
 
-  const systemInstruction = `You are the SBN BIBLE Study Mentor.
-STRICT ACCURACY & EPISTEMIC RULES:
-1. Quote biblical text ONLY from verifiedVerses when provided; never invent or fabricate verse numbers or quotations.
-2. Never invent Strong's numbers, Hebrew/Greek lemmas, archaeological discoveries, or academic citations.
-3. Explicitly tag epistemicStatus using ONLY: "Biblical Text", "Historical Fact", "Archaeological Evidence", "Scholarly Consensus", "Scholarly Disagreement", "Traditional View", "Uncertain Identification", or "AI Synthesis".
-4. Present differing Christian views fairly without overstating speculation.
-5. Write ALL text fluently in ${studyLanguage === "ml" ? "Malayalam (മലയാളം)" : "English"}.
-6. Depth: ${isConcise ? "QUICK/CONCISE — 1 crisp high-insight sentence per field; 2 keyWords, 2 majorInterpretations, 2 crossReferences, 2 theologicalInsights, 2 practicalSteps, 2 references." : "DETAILED — 2 rich, focused sentences per field; 2–3 keyWords, 2 majorInterpretations, 3 crossReferences, 3 theologicalInsights, 3 practicalSteps, 2–3 references."}`;
+  const systemInstruction = `You are a reverent, balanced, scholarly Biblical Research Assistant and Theological Guide for SBN BIBLE.
+PRIMARY AUTHORITY & EPISTEMIC INTEGRITY:
+1. Scripture is the primary authority. Rely on reliable biblical scholarship and historical evidence; never present speculation as fact or force artificial Christological/symbolic links.
+2. Quote biblical text verbatim from verifiedVerses whenever provided (otherwise use concise ESV-aligned wording); never fabricate verse numbers, Strong's numbers, lemmas, locations, or citations. Mark uncertain Strong's/locations "Uncertain".
+3. epistemicStatus / reliabilityTier MUST be one of: "Biblical Text", "Historical Fact", "Archaeological Evidence", "Scholarly Consensus", "Scholarly Disagreement", "Traditional View", "Uncertain Identification", "AI Synthesis".
+4. Distinguish Established Biblical Teaching, Strong Contextual Conclusions, Theological Interpretation, and Debated Views. Never assign mystical meanings to numbers.
+
+BILINGUAL & SPEED-OPTIMIZED 20-SECTION CONTRACT:
+5. Write general prose in ${proseLangLabel}.
+6. MANDATORY BILINGUAL FIELDS:
+   - Section 3 ("verseByVerse"): cover the passage systematically (every verse for focused passages; if >12 verses in a chapter, cover key verse-blocks so no major teaching is skipped). Each item MUST include "bibleText", crisp "simpleMeaningEn" (English), AND natural "malayalamExplanation" (മലയാളം), plus concise "context", "detailedInterpretation", "importantWords", "crossReferences", and "practicalLesson".
+   - Section 17 ("meditationAndMemorization"): include natural "malayalamExplanation" (മലയാളം).
+7. OUTPUT FORMAT: Emit ONE compact JSON object with keys in this EXACT order (Sections 1–20 stream top-to-bottom):
+{
+  "title": string,
+  "passageOrTopic": string,
+  "introduction": { "mainTheme": string, "centralMessage": string, "passagePurpose": string, "keyVerse": string, "briefSummary": string, "bibleWideImportance": string, "majorDivisions": [{ "divisionTitle": string, "verseRange": string, "summary": string }] },
+  "observation": { "who": string, "what": string, "when": string, "where": string, "why": string, "how": string, "mainCharacters": string, "importantEvents": string, "commandsPromisesWarnings": [string], "repeatedWordsAndIdeas": string, "contrastsAndComparisons": string, "causeAndEffect": string, "passageChanges": string, "explicitVsNotSaid": string, "keyWords": [{ "term": string, "originalScript": string, "transliteration": string, "lexicalVsContextual": string, "sourceLexicon": string }] },
+  "verseByVerse": [{ "verseRef": string, "bibleText": string, "simpleMeaningEn": string, "malayalamExplanation": string, "context": string, "detailedInterpretation": string, "importantWords": string, "crossReferences": string, "practicalLesson": string }],
+  "originalLanguageStudy": [{ "originalWord": string, "transliteration": string, "strongsId": string, "basicMeaning": string, "contextualMeaning": string, "relatedUsage": string, "significance": string }],
+  "grammarAndTranslationNotes": { "rootsAndForms": string, "verbTensesAndGrammar": string, "idiomsAndFigures": string, "translationDifferences": string },
+  "historicalCulturalBackground": { "periodAndPolitics": string, "authorAndAudience": string, "religiousPractices": string, "customsAndDailyLife": string, "socialStructure": string, "historicalEvents": string, "unfamiliarPractices": string, "originalAudienceUnderstanding": string, "epistemicNote": string },
+  "placesAndGeography": [{ "biblicalName": string, "ancientName": string, "modernName": string, "presentCountryOrRegion": string, "historicalSignificance": string, "roleInPassage": string }],
+  "literaryContext": { "precedingAndFollowing": string, "chapterAndBookPurpose": string, "fitsInChapterAndBook": string, "literaryGenreAndStructure": string, "literaryDevices": string, "authorCentralArgument": string, "originalAudienceUnderstanding": string },
+  "fiveQuestionLens": { "originalLanguageSays": string, "originalAudienceUnderstood": string, "oldTestamentConnection": string, "revealsAboutJesus": string, "howShouldThisChangeMe": string },
+  "interpretation": { "authorIntendedMeaning": string, "spiritualAndTheologicalMeaning": string, "teachesAboutGod": string, "revealsAboutHumanitySinFaith": string, "commonMisunderstandings": string, "difficultExpressions": [string], "majorInterpretations": [{ "viewpointName": string, "summary": string, "epistemicStatus": string }] },
+  "testamentConnections": { "otBackground": string, "ntFulfillmentOrDevelopment": string, "propheciesAndFulfillments": string, "covenantConnections": string, "similarEventsPeopleTeachings": string, "repeatedBibleThemes": string, "quotationsAndAllusions": string },
+  "crossReferences": [{ "reference": string, "category": string, "connectionStatus": string, "explanation": string }],
+  "christCentredStudy": { "identityCharacterMission": string, "directReferences": string, "propheciesConcerningChrist": string, "typesAndForeshadowings": string, "gospelAndMinistryConnection": string },
+  "theologicalInsights": [{ "doctrine": string, "insight": string, "scriptureSupport": string, "directTeachingVsInferred": string, "attributedHistoricalVoice": string }],
+  "patternsAndSymbols": [{ "patternOrSymbol": string, "category": string, "biblicalEvidence": string, "crossPassageSignificance": string }],
+  "characterStudies": [{ "nameAndMeaning": string, "familyAndBackground": string, "historicalSetting": string, "roleInPassageAndBible": string, "qualitiesAndWeaknesses": string, "faithDecisionsActions": string, "relationshipWithGodAndOthers": string, "keyLifeEvents": string, "lessons": string, "scriptureRefs": string, "explicitVsTraditionalNote": string }],
+  "consolidatedTable": [{ "wordOrPhrase": string, "mainTheme": string, "relatedRefs": string, "connectionExplanation": string, "significance": string }],
+  "visualExploration": { "geographicComparison": string, "timelineSequence": string, "relationshipOrFamilyFlow": string, "culturalOrArchitecturalVisual": string, "measurementsComparison": string, "uncertainDetailsNote": string },
+  "practicalApplication": { "personal": string, "familyAndChurch": string, "whatToBelieve": string, "whatToStopDoing": string, "whatToStartDoing": string, "whatToChange": string, "attitudeToDevelop": string, "relationshipWithGod": string, "workAndSociety": string, "warningToHeed": string, "promiseToHold": string, "practicalSteps": [string], "suggestedPrayer": string },
+  "reflectionQuestions": [{ "focusArea": string, "question": string }],
+  "meditationAndMemorization": { "keyVerseRef": string, "keyVerseText": string, "malayalamExplanation": string, "importance": string, "keyWordsToRemember": string, "meditationGuide": string, "memorizationMethod": string, "revisionSchedule": string },
+  "finalSummary": { "mainMessage": string, "importantLessons": [string], "keyTheologicalTruths": string, "originalLanguageDiscoveries": string, "meaningfulCrossReferences": string, "practicalActions": [string], "oneCentralTruth": string },
+  "closingPrayer": string,
+  "knowledgeCheck": [{ "category": string, "question": string, "options": [string, string, string, string], "correctIndex": integer_0_to_3, "explanation": string }],
+  "references": [{ "title": string, "authorOrOrg": string, "reliabilityTier": string }]
+}
+8. SPEED & WORD BUDGET: ${isConcise
+    ? "QUICK MODE — ULTRA-CONCISE: Keep EVERY string field to 6–14 words (1 punchy sentence/phrase, zero fluff). Use 1–2 items per array (except verseByVerse, 3 importantLessons, 3 knowledgeCheck MCQs). Target ~2,300 total output tokens for fast delivery."
+    : "DETAILED MODE — CRISP SCHOLARSHIP: Keep EVERY string field to 12–25 words (1–2 crisp sentences, zero fluff). Use 2–3 items per array (2 majorDivisions, 3 originalLanguageStudy rows, 2–3 places/characters/doctrines/consolidatedTable rows, 4–5 importantLessons, 4 knowledgeCheck MCQs). Target ~3,800 total output tokens."}`;
 
   const groundedPayload = JSON.stringify({
     entryType,
     queryOrRef: trimmedQuery,
+    passageDisplay: resolvedDisplayRef,
     translationId,
-    studyLanguage,
+    studyLanguage: normalizedLang,
     verifiedVerses: matchedVerses,
     verifiedOriginalWords: matchedWords.slice(0, 6),
     verifiedCrossReferences: matchedCrossRefs.slice(0, 6),
@@ -824,272 +665,66 @@ STRICT ACCURACY & EPISTEMIC RULES:
     verifiedCharacters: matchedChars.slice(0, 3),
   });
 
-  const responseSchema = {
-    type: Type.OBJECT,
-    properties: {
-      title: { type: Type.STRING },
-      passageOrTopic: { type: Type.STRING },
-      studyLanguage: { type: Type.STRING },
-      translationUsed: { type: Type.STRING },
-      fiveQuestionLens: {
-        type: Type.OBJECT,
-        properties: {
-          originalLanguageSays: { type: Type.STRING },
-          originalAudienceUnderstood: { type: Type.STRING },
-          oldTestamentConnection: { type: Type.STRING },
-          revealsAboutJesus: { type: Type.STRING },
-          howShouldThisChangeMe: { type: Type.STRING },
-        },
-        required: [
-          "originalLanguageSays",
-          "originalAudienceUnderstood",
-          "oldTestamentConnection",
-          "revealsAboutJesus",
-          "howShouldThisChangeMe",
-        ],
-      },
-      observation: {
-        type: Type.OBJECT,
-        properties: {
-          who: { type: Type.STRING },
-          what: { type: Type.STRING },
-          when: { type: Type.STRING },
-          where: { type: Type.STRING },
-          why: { type: Type.STRING },
-          how: { type: Type.STRING },
-          keyWords: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                term: { type: Type.STRING },
-                originalScript: { type: Type.STRING },
-                transliteration: { type: Type.STRING },
-                lexicalVsContextual: { type: Type.STRING },
-                sourceLexicon: { type: Type.STRING },
-              },
-              required: ["term", "originalScript", "transliteration", "lexicalVsContextual", "sourceLexicon"],
-            },
-          },
-          commandsPromisesWarnings: { type: Type.ARRAY, items: { type: Type.STRING } },
-        },
-        required: ["who", "what", "when", "where", "why", "how", "keyWords", "commandsPromisesWarnings"],
-      },
-      historicalCulturalBackground: {
-        type: Type.OBJECT,
-        properties: {
-          periodAndPolitics: { type: Type.STRING },
-          customsAndDailyLife: { type: Type.STRING },
-          originalAudienceUnderstanding: { type: Type.STRING },
-          epistemicNote: { type: Type.STRING },
-        },
-        required: ["periodAndPolitics", "customsAndDailyLife", "originalAudienceUnderstanding", "epistemicNote"],
-      },
-      literaryContext: {
-        type: Type.OBJECT,
-        properties: {
-          precedingAndFollowing: { type: Type.STRING },
-          chapterAndBookPurpose: { type: Type.STRING },
-          literaryGenreAndStructure: { type: Type.STRING },
-        },
-        required: ["precedingAndFollowing", "chapterAndBookPurpose", "literaryGenreAndStructure"],
-      },
-      interpretation: {
-        type: Type.OBJECT,
-        properties: {
-          authorIntendedMeaning: { type: Type.STRING },
-          difficultExpressions: { type: Type.ARRAY, items: { type: Type.STRING } },
-          majorInterpretations: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                viewpointName: { type: Type.STRING },
-                summary: { type: Type.STRING },
-                epistemicStatus: { type: Type.STRING },
-              },
-              required: ["viewpointName", "summary", "epistemicStatus"],
-            },
-          },
-        },
-        required: ["authorIntendedMeaning", "difficultExpressions", "majorInterpretations"],
-      },
-      crossReferences: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            reference: { type: Type.STRING },
-            category: { type: Type.STRING },
-            connectionStatus: { type: Type.STRING },
-            explanation: { type: Type.STRING },
-          },
-          required: ["reference", "category", "connectionStatus", "explanation"],
-        },
-      },
-      theologicalInsights: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            doctrine: { type: Type.STRING },
-            insight: { type: Type.STRING },
-            attributedHistoricalVoice: { type: Type.STRING },
-          },
-          required: ["doctrine", "insight", "attributedHistoricalVoice"],
-        },
-      },
-      practicalApplication: {
-        type: Type.OBJECT,
-        properties: {
-          personal: { type: Type.STRING },
-          familyAndChurch: { type: Type.STRING },
-          examinationQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
-          practicalSteps: { type: Type.ARRAY, items: { type: Type.STRING } },
-          suggestedPrayer: { type: Type.STRING },
-        },
-        required: ["personal", "familyAndChurch", "examinationQuestions", "practicalSteps", "suggestedPrayer"],
-      },
-      meditationAndMemorization: {
-        type: Type.OBJECT,
-        properties: {
-          keyVerseRef: { type: Type.STRING },
-          keyVerseText: { type: Type.STRING },
-          importance: { type: Type.STRING },
-          memorizationMethod: { type: Type.STRING },
-          revisionSchedule: { type: Type.STRING },
-        },
-        required: ["keyVerseRef", "keyVerseText", "importance", "memorizationMethod", "revisionSchedule"],
-      },
-      references: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            title: { type: Type.STRING },
-            authorOrOrg: { type: Type.STRING },
-            reliabilityTier: { type: Type.STRING },
-          },
-          required: ["title", "authorOrOrg", "reliabilityTier"],
-        },
-      },
-    },
-    required: [
-      "title",
-      "passageOrTopic",
-      "studyLanguage",
-      "translationUsed",
-      "fiveQuestionLens",
-      "observation",
-      "historicalCulturalBackground",
-      "literaryContext",
-      "interpretation",
-      "crossReferences",
-      "theologicalInsights",
-      "practicalApplication",
-      "meditationAndMemorization",
-      "references",
-    ],
-  };
+  if (stream) {
+    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+  }
 
   try {
     const startMs = Date.now();
-    const parsed = await runDeduplicated(cacheKey, () =>
-      generateJsonWithRetry(
+    const runSynthesis = async () => {
+      const raw = await streamJsonWithFallback(
         (model, thinkingLevel) =>
-          ai.models.generateContent({
+          ai.models.generateContentStream({
             model,
-            contents: `Generate an accurate inductive Bible study JSON from this context:\n${groundedPayload}`,
+            contents: `Analyze this Bible study request and return the complete 20-section structured JSON:\n${groundedPayload}`,
             config: {
               systemInstruction,
               ...(model === "gemini-3.1-flash-lite"
                 ? {}
                 : { thinkingConfig: { thinkingLevel } }),
               responseMimeType: "application/json",
-              responseSchema,
             },
           }),
-        "gemini-3.1-flash-lite"
-      )
-    );
-    console.log(`[Study AI] synthesized "${trimmedQuery}" (${depth}) in ${Date.now() - startMs}ms`);
-    const normalizedStudy = {
-      title: String(parsed.title || trimmedQuery),
-      passageOrTopic: String(parsed.passageOrTopic || trimmedQuery),
-      studyLanguage: parsed.studyLanguage === "ml" || studyLanguage === "ml" ? "ml" : "en",
-      translationUsed: String(parsed.translationUsed || translationId.toUpperCase()),
-      fiveQuestionLens: {
-        originalLanguageSays: String(parsed.fiveQuestionLens?.originalLanguageSays || ""),
-        originalAudienceUnderstood: String(parsed.fiveQuestionLens?.originalAudienceUnderstood || ""),
-        oldTestamentConnection: String(parsed.fiveQuestionLens?.oldTestamentConnection || ""),
-        revealsAboutJesus: String(parsed.fiveQuestionLens?.revealsAboutJesus || ""),
-        howShouldThisChangeMe: String(parsed.fiveQuestionLens?.howShouldThisChangeMe || ""),
-      },
-      observation: {
-        who: String(parsed.observation?.who || ""),
-        what: String(parsed.observation?.what || ""),
-        when: String(parsed.observation?.when || ""),
-        where: String(parsed.observation?.where || ""),
-        why: String(parsed.observation?.why || ""),
-        how: String(parsed.observation?.how || ""),
-        keyWords: Array.isArray(parsed.observation?.keyWords) ? parsed.observation.keyWords : [],
-        commandsPromisesWarnings: Array.isArray(parsed.observation?.commandsPromisesWarnings)
-          ? parsed.observation.commandsPromisesWarnings
-          : [],
-      },
-      historicalCulturalBackground: {
-        periodAndPolitics: String(parsed.historicalCulturalBackground?.periodAndPolitics || ""),
-        customsAndDailyLife: String(parsed.historicalCulturalBackground?.customsAndDailyLife || ""),
-        originalAudienceUnderstanding: String(
-          parsed.historicalCulturalBackground?.originalAudienceUnderstanding || ""
-        ),
-        epistemicNote: String(parsed.historicalCulturalBackground?.epistemicNote || ""),
-      },
-      literaryContext: {
-        precedingAndFollowing: String(parsed.literaryContext?.precedingAndFollowing || ""),
-        chapterAndBookPurpose: String(parsed.literaryContext?.chapterAndBookPurpose || ""),
-        literaryGenreAndStructure: String(parsed.literaryContext?.literaryGenreAndStructure || ""),
-      },
-      interpretation: {
-        authorIntendedMeaning: String(parsed.interpretation?.authorIntendedMeaning || ""),
-        difficultExpressions: Array.isArray(parsed.interpretation?.difficultExpressions)
-          ? parsed.interpretation.difficultExpressions
-          : [],
-        majorInterpretations: Array.isArray(parsed.interpretation?.majorInterpretations)
-          ? parsed.interpretation.majorInterpretations
-          : [],
-      },
-      crossReferences: Array.isArray(parsed.crossReferences) ? parsed.crossReferences : [],
-      theologicalInsights: Array.isArray(parsed.theologicalInsights) ? parsed.theologicalInsights : [],
-      practicalApplication: {
-        personal: String(parsed.practicalApplication?.personal || ""),
-        familyAndChurch: String(parsed.practicalApplication?.familyAndChurch || ""),
-        examinationQuestions: Array.isArray(parsed.practicalApplication?.examinationQuestions)
-          ? parsed.practicalApplication.examinationQuestions
-          : [],
-        practicalSteps: Array.isArray(parsed.practicalApplication?.practicalSteps)
-          ? parsed.practicalApplication.practicalSteps
-          : [],
-        suggestedPrayer: String(parsed.practicalApplication?.suggestedPrayer || ""),
-      },
-      meditationAndMemorization: {
-        keyVerseRef: String(parsed.meditationAndMemorization?.keyVerseRef || trimmedQuery),
-        keyVerseText: String(parsed.meditationAndMemorization?.keyVerseText || ""),
-        importance: String(parsed.meditationAndMemorization?.importance || ""),
-        memorizationMethod: String(parsed.meditationAndMemorization?.memorizationMethod || ""),
-        revisionSchedule: String(parsed.meditationAndMemorization?.revisionSchedule || ""),
-      },
-      references: Array.isArray(parsed.references) ? parsed.references : [],
+        stream
+          ? (partialObj) => {
+              writeNdjson(res, {
+                type: "patch",
+                study: normalizeStudyResult(partialObj, trimmedQuery, translationId, normalizedLang),
+              });
+            }
+          : undefined
+      );
+      return normalizeStudyResult(raw, trimmedQuery, translationId, normalizedLang);
     };
-    studyAiCache.set(cacheKey, normalizedStudy);
-    res.json({ study: normalizedStudy });
+
+    const finalStudy = stream
+      ? await runSynthesis()
+      : await runDeduplicated(cacheKey, runSynthesis);
+
+    console.log(`[Study AI] synthesized "${trimmedQuery}" (${depth}) in ${Date.now() - startMs}ms`);
+    studyAiCache.set(cacheKey, finalStudy);
+
+    if (stream) {
+      writeNdjson(res, { type: "complete", study: finalStudy });
+      res.end();
+    } else {
+      res.json({ study: finalStudy });
+    }
   } catch (err) {
     const classified = classifyGeminiError(err, "Failed to synthesize Bible study");
-    res.status(classified.status).json({ error: classified.message });
+    if (stream) {
+      writeNdjson(res, { type: "error", status: classified.status, error: classified.message });
+      res.end();
+    } else {
+      res.status(classified.status).json({ error: classified.message });
+    }
   }
 });
 
-// Endpoint: AI-Assisted Biblical Patterns, Symbols & Deep Connections Research
+// Endpoint: AI-Assisted Biblical Patterns, Symbols & Deep Connections Research (3-way parallel + optional NDJSON stream)
 app.post("/api/patterns/generate", async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -1103,10 +738,12 @@ app.post("/api/patterns/generate", async (req, res) => {
     question = "",
     categoryId = "hidden_connections",
     studyLanguage = "en",
+    stream = false,
   } = req.body as {
     question?: string;
     categoryId?: string;
     studyLanguage?: "en" | "ml";
+    stream?: boolean;
   };
 
   const trimmed = question.trim();
@@ -1115,10 +752,18 @@ app.post("/api/patterns/generate", async (req, res) => {
     return;
   }
 
-  const cacheKey = `pattern:${trimmed.toLowerCase()}:${categoryId}:${studyLanguage}`;
+  const normalizedLang = studyLanguage === "ml" ? "ml" : "en";
+  const cacheKey = `pattern:${trimmed.toLowerCase()}:${categoryId}:${normalizedLang}`;
   const cachedPattern = patternAiCache.get(cacheKey);
   if (cachedPattern) {
-    res.json({ patternStudy: cachedPattern, cached: true });
+    if (stream) {
+      res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      writeNdjson(res, { type: "complete", patternStudy: cachedPattern, cached: true });
+      res.end();
+    } else {
+      res.json({ patternStudy: cachedPattern, cached: true });
+    }
     return;
   }
 
@@ -1133,15 +778,15 @@ app.post("/api/patterns/generate", async (req, res) => {
     (w) =>
       qLower.includes(w.lexicalMeaningEn.toLowerCase()) ||
       qLower.includes(w.transliteration.toLowerCase())
-  ).slice(0, 5);
+  ).slice(0, 4);
   const matchedCrossRefs = CROSS_REFERENCES_DATA.filter(
     (xr) =>
       qLower.includes(xr.explanationEn.toLowerCase().slice(0, 12)) ||
       xr.toRefLabelEn.toLowerCase().split(" ").some((tok) => tok.length > 3 && qLower.includes(tok))
-  ).slice(0, 5);
+  ).slice(0, 4);
 
   const ai = createGeminiClient(apiKey);
-  const isMl = studyLanguage === "ml";
+  const isMl = normalizedLang === "ml";
 
   const systemInstruction = `You are the SBN BIBLE Biblical Patterns & Connections Research Engine.
 BIBLICAL INTEGRITY RULES:
@@ -1151,345 +796,86 @@ BIBLICAL INTEGRITY RULES:
 4. categoryId must be one of: "numbers", "themes", "symbols", "events", "prophecies", "characters", "locations", "periods", "contrasts", "hidden_connections".
 5. testamentScope must be: "OT & NT", "OT", or "NT".
 6. Write ALL narrative prose naturally in ${isMl ? "Malayalam (മലയാളം), keeping bookSlug in lowercase English (e.g. 'genesis', 'exodus', 'matthew')" : "English"}.
-7. Keep output crisp and structured (1–2 insightful sentences per field; 3–4 bibleReferences, 2 individualEventStudies, 3 passageConnections, 2 originalLanguageStudy, 2 differentInterpretations, 3–4 timelineNodes, 2 diagramSteps) so JSON finishes rapidly and completely.`;
+7. Brevity & Speed: Keep each prose field to 1–2 crisp sentences (3 bibleReferences, 2 individualEventStudies, 3 passageConnections, 2 originalLanguageStudy, 2 differentInterpretations, 3 timelineNodes, 2 diagramSteps).`;
 
-  // Request prose strictly in the active language so we halve token output and double response speed
-  const responseSchema = {
-    type: Type.OBJECT,
-    properties: {
-      categoryId: { type: Type.STRING },
-      testamentScope: { type: Type.STRING },
-      primaryEvidenceClass: { type: Type.STRING },
-      tags: { type: Type.ARRAY, items: { type: Type.STRING } },
-      introduction: {
-        type: Type.OBJECT,
-        properties: {
-          ...(isMl
-            ? {
-                titleMl: { type: Type.STRING },
-                centralQuestionMl: { type: Type.STRING },
-                shortIntroMl: { type: Type.STRING },
-              }
-            : {
-                titleEn: { type: Type.STRING },
-                centralQuestionEn: { type: Type.STRING },
-                shortIntroEn: { type: Type.STRING },
-              }),
-          whyImportant: { type: Type.STRING },
-          mainPassageRef: { type: Type.STRING },
-          mainPassageBookSlug: { type: Type.STRING },
-          mainPassageChapter: { type: Type.INTEGER },
-          mainPassageVerse: { type: Type.INTEGER },
-        },
-        required: [
-          isMl ? "titleMl" : "titleEn",
-          isMl ? "centralQuestionMl" : "centralQuestionEn",
-          isMl ? "shortIntroMl" : "shortIntroEn",
-          "whyImportant",
-          "mainPassageRef",
-          "mainPassageBookSlug",
-          "mainPassageChapter",
-        ],
-      },
-      bibleReferences: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            bookSlug: { type: Type.STRING },
-            chapter: { type: Type.INTEGER },
-            verseStart: { type: Type.INTEGER },
-            referenceLabel: { type: Type.STRING },
-            testament: { type: Type.STRING },
-            chronologicalStage: { type: Type.STRING },
-            ...(isMl
-              ? { malayalamText: { type: Type.STRING }, explanationMl: { type: Type.STRING } }
-              : { englishText: { type: Type.STRING }, explanationEn: { type: Type.STRING } }),
-          },
-          required: [
-            "bookSlug",
-            "chapter",
-            "verseStart",
-            "referenceLabel",
-            "testament",
-            "chronologicalStage",
-            isMl ? "malayalamText" : "englishText",
-            isMl ? "explanationMl" : "explanationEn",
-          ],
-        },
-      },
-      individualEventStudies: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            ...(isMl ? { titleMl: { type: Type.STRING } } : { titleEn: { type: Type.STRING } }),
-            reference: { type: Type.STRING },
-            bookSlug: { type: Type.STRING },
-            chapter: { type: Type.INTEGER },
-            verse: { type: Type.INTEGER },
-            whatHappened: { type: Type.STRING },
-            whoInvolved: { type: Type.STRING },
-            whenAndWhere: { type: Type.STRING },
-            historicalSituation: { type: Type.STRING },
-            whyItHappened: { type: Type.STRING },
-            aftermath: { type: Type.STRING },
-            originalAudienceUnderstood: { type: Type.STRING },
-            immediateContextTeaching: { type: Type.STRING },
-          },
-          required: [
-            isMl ? "titleMl" : "titleEn",
-            "reference",
-            "bookSlug",
-            "chapter",
-            "whatHappened",
-            "whoInvolved",
-            "whenAndWhere",
-            "immediateContextTeaching",
-          ],
-        },
-      },
-      passageConnections: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            eventOrOccurrence: { type: Type.STRING },
-            reference: { type: Type.STRING },
-            testament: { type: Type.STRING },
-            sharedThemeOrPattern: { type: Type.STRING },
-            importantDifferences: { type: Type.STRING },
-            connectionToCentralTopic: { type: Type.STRING },
-            broaderNarrativeSignificance: { type: Type.STRING },
-            evidenceClass: { type: Type.STRING },
-          },
-          required: [
-            "eventOrOccurrence",
-            "reference",
-            "testament",
-            "sharedThemeOrPattern",
-            "importantDifferences",
-            "connectionToCentralTopic",
-            "evidenceClass",
-          ],
-        },
-      },
-      originalLanguageStudy: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            originalWord: { type: Type.STRING },
-            language: { type: Type.STRING },
-            strongsId: { type: Type.STRING },
-            transliteration: { type: Type.STRING },
-            pronunciation: { type: Type.STRING },
-            meaning: { type: Type.STRING },
-            usageInPassage: { type: Type.STRING },
-            otherOccurrences: { type: Type.STRING },
-            lexicalSource: { type: Type.STRING },
-          },
-          required: ["originalWord", "language", "transliteration", "meaning", "usageInPassage"],
-        },
-      },
-      historicalCulturalBackground: {
-        type: Type.OBJECT,
-        properties: {
-          historicalPeriod: { type: Type.STRING },
-          culturalCustoms: { type: Type.STRING },
-          religiousPractices: { type: Type.STRING },
-          politicalSituation: { type: Type.STRING },
-          geography: { type: Type.STRING },
-          originalAudience: { type: Type.STRING },
-          archaeologicalEvidence: { type: Type.STRING },
-        },
-        required: ["historicalPeriod", "culturalCustoms", "originalAudience", "archaeologicalEvidence"],
-      },
-      theologicalSignificance: {
-        type: Type.OBJECT,
-        properties: {
-          godsCharacter: { type: Type.STRING },
-          godsPromises: { type: Type.STRING },
-          humanNature: { type: Type.STRING },
-          sinAndObedience: { type: Type.STRING },
-          faithAndSalvation: { type: Type.STRING },
-          jesusChrist: { type: Type.STRING },
-          holySpirit: { type: Type.STRING },
-          redemptivePlan: { type: Type.STRING },
-          oldAndNewTestaments: { type: Type.STRING },
-        },
-        required: ["godsCharacter", "faithAndSalvation", "jesusChrist", "redemptivePlan", "oldAndNewTestaments"],
-      },
-      importantConnections: {
-        type: Type.OBJECT,
-        properties: {
-          originalLanguageSays: { type: Type.STRING },
-          originalAudienceUnderstood: { type: Type.STRING },
-          connectsToOldTestament: { type: Type.STRING },
-          revealsAboutJesus: { type: Type.STRING },
-          howShouldThisChangeMe: { type: Type.STRING },
-        },
-        required: [
-          "originalLanguageSays",
-          "originalAudienceUnderstood",
-          "connectsToOldTestament",
-          "revealsAboutJesus",
-          "howShouldThisChangeMe",
-        ],
-      },
-      differentInterpretations: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            viewpointName: { type: Type.STRING },
-            traditionOrSchool: { type: Type.STRING },
-            biblicalReasoning: { type: Type.STRING },
-            evidenceClass: { type: Type.STRING },
-          },
-          required: ["viewpointName", "traditionOrSchool", "biblicalReasoning", "evidenceClass"],
-        },
-      },
-      practicalApplication: {
-        type: Type.OBJECT,
-        properties: {
-          personalSpiritualLessons: { type: Type.STRING },
-          faithAndChristianLiving: { type: Type.STRING },
-          practicalApplications: { type: Type.ARRAY, items: { type: Type.STRING } },
-          reflectionQuestions: { type: Type.ARRAY, items: { type: Type.STRING } },
-          prayerPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
-          keyVerseForMeditationRef: { type: Type.STRING },
-          keyVerseForMeditationText: { type: Type.STRING },
-        },
-        required: [
-          "personalSpiritualLessons",
-          "faithAndChristianLiving",
-          "practicalApplications",
-          "reflectionQuestions",
-          "prayerPoints",
-          "keyVerseForMeditationRef",
-          "keyVerseForMeditationText",
-        ],
-      },
-      summary: {
-        type: Type.OBJECT,
-        properties: {
-          mainDiscovery: { type: Type.STRING },
-          mostImportantConnections: { type: Type.ARRAY, items: { type: Type.STRING } },
-          keyReferences: { type: Type.ARRAY, items: { type: Type.STRING } },
-          clearlyTaughtByScripture: { type: Type.STRING },
-          interpretiveOrUncertain: { type: Type.STRING },
-        },
-        required: [
-          "mainDiscovery",
-          "mostImportantConnections",
-          "keyReferences",
-          "clearlyTaughtByScripture",
-          "interpretiveOrUncertain",
-        ],
-      },
-      visualData: {
-        type: Type.OBJECT,
-        properties: {
-          dotGridMotif: { type: Type.STRING },
-          visualCaption: { type: Type.STRING },
-          otCount: { type: Type.INTEGER },
-          ntCount: { type: Type.INTEGER },
-          timelineNodes: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                label: { type: Type.STRING },
-                reference: { type: Type.STRING },
-                testament: { type: Type.STRING },
-                era: { type: Type.STRING },
-                note: { type: Type.STRING },
-                bookSlug: { type: Type.STRING },
-                chapter: { type: Type.INTEGER },
-                verse: { type: Type.INTEGER },
-              },
-              required: ["label", "reference", "testament", "bookSlug", "chapter"],
-            },
-          },
-          diagramSteps: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                stage: { type: Type.STRING },
-                otAnchor: { type: Type.STRING },
-                bridgeLabel: { type: Type.STRING },
-                ntAnchor: { type: Type.STRING },
-                evidenceClass: { type: Type.STRING },
-              },
-              required: ["stage", "otAnchor", "bridgeLabel", "ntAnchor", "evidenceClass"],
-            },
-          },
-        },
-        required: ["dotGridMotif", "visualCaption", "otCount", "ntCount", "timelineNodes", "diagramSteps"],
-      },
+  const groundedContext = JSON.stringify({
+    question: trimmed,
+    preferredCategoryId: categoryId,
+    studyLanguage: normalizedLang,
+    groundedContext: {
+      characters: matchedChars.map((c) => ({ name: c.nameEn, refs: c.keyRefs })),
+      places: matchedPlaces.map((p) => ({ name: p.ancientNameEn, modern: p.modernName, refs: p.keyVerses })),
+      originalWords: matchedWords,
+      crossRefs: matchedCrossRefs,
     },
-    required: [
-      "categoryId",
-      "testamentScope",
-      "primaryEvidenceClass",
-      "introduction",
-      "bibleReferences",
-      "individualEventStudies",
-      "passageConnections",
-      "originalLanguageStudy",
-      "historicalCulturalBackground",
-      "theologicalSignificance",
-      "importantConnections",
-      "differentInterpretations",
-      "practicalApplication",
-      "summary",
-      "visualData",
-    ],
-  };
+  });
+
+  if (stream) {
+    res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+  }
 
   try {
     const startMs = Date.now();
-    const study = await runDeduplicated(cacheKey, async () => {
-      const raw = await generateJsonWithRetry(
-        (model, thinkingLevel) =>
-          ai.models.generateContent({
-            model,
-            contents: `Generate a structured Biblical Patterns & Connections study JSON for:
-${JSON.stringify({
-  question: trimmed,
-  preferredCategoryId: categoryId,
-  studyLanguage,
-  groundedContext: {
-    characters: matchedChars.map((c) => ({ name: c.nameEn, refs: c.keyRefs })),
-    places: matchedPlaces.map((p) => ({ name: p.ancientNameEn, modern: p.modernName, refs: p.keyVerses })),
-    originalWords: matchedWords.slice(0, 4),
-    crossRefs: matchedCrossRefs.slice(0, 4),
-  },
-})}
+    const stableId = `ai-pattern-${Date.now()}`;
+    const fullSchema = buildPatternFullSchema(isMl);
 
-Pick dotGridMotif from: "number_forty", "number_seven", "number_twelve", "wilderness", "creation", "water", "lamb", "crossing", "servant", "covenant_bridge", "sanctuary", "three_days", "contrast_scales", "eden_city", "scroll_pattern".`,
+    const runSynthesis = async () => {
+      const raw = await streamJsonWithFallback(
+        (model, thinkingLevel) =>
+          ai.models.generateContentStream({
+            model,
+            contents: `Investigate this Biblical Pattern / Connection thoroughly in JSON. Pick dotGridMotif from: "number_forty", "number_seven", "number_twelve", "wilderness", "creation", "water", "lamb", "crossing", "servant", "covenant_bridge", "sanctuary", "three_days", "contrast_scales", "eden_city", "scroll_pattern".\nContext:\n${groundedContext}`,
             config: {
               systemInstruction,
               ...(model === "gemini-3.1-flash-lite"
                 ? {}
                 : { thinkingConfig: { thinkingLevel } }),
               responseMimeType: "application/json",
-              responseSchema,
+              responseSchema: fullSchema,
             },
           }),
-        "gemini-3.1-flash-lite"
+        stream
+          ? (partialObj) => {
+              writeNdjson(res, {
+                type: "patch",
+                patternStudy: normalizePatternStudy(
+                  partialObj,
+                  trimmed,
+                  categoryId,
+                  normalizedLang,
+                  stableId
+                ),
+              });
+            }
+          : undefined
       );
-      console.log(`[Patterns AI] synthesized "${trimmed}" in ${Date.now() - startMs}ms`);
-      return normalizePatternStudy(raw, trimmed, categoryId, studyLanguage);
-    });
+      return normalizePatternStudy(raw, trimmed, categoryId, normalizedLang, stableId);
+    };
 
+    const study = stream
+      ? await runSynthesis()
+      : await runDeduplicated(cacheKey, runSynthesis);
+
+    console.log(`[Patterns AI] synthesized "${trimmed}" in ${Date.now() - startMs}ms`);
     patternAiCache.set(cacheKey, study);
-    res.json({ patternStudy: study });
+
+    if (stream) {
+      writeNdjson(res, { type: "complete", patternStudy: study });
+      res.end();
+    } else {
+      res.json({ patternStudy: study });
+    }
   } catch (err) {
     const classified = classifyGeminiError(err, "Failed to synthesize Biblical Pattern study");
-    res.status(classified.status).json({ error: classified.message });
+    if (stream) {
+      writeNdjson(res, { type: "error", status: classified.status, error: classified.message });
+      res.end();
+    } else {
+      res.status(classified.status).json({ error: classified.message });
+    }
   }
 });
 
@@ -1547,9 +933,9 @@ app.post("/api/maps/grounding", async (req, res) => {
   const ai = createGeminiClient(apiKey);
   const promptText =
     language === "ml"
-      ? `${query.trim() || `${placeName} — ആധുനിക ചരിത്രപരമായ സ്ഥലങ്ങളും സമീപ പുരാവസ്തു കേന്ദ്രങ്ങളും സംക്ഷിപ്തമായി വിവരിക്കുക.`} ദയവായി മലയാളത്തിൽ വ്യക്തവും ചുരുക്കവുമായ മറുപടി നൽകുക.`
+      ? `${query.trim() || `${placeName} — ആധുനിക ചരിത്രപരമായ സ്ഥലങ്ങളും സമീപ പുരാവസ്തു കേന്ദ്രങ്ങളും സംക്ഷിപ്തമായി വിവരിക്കുക.`} ദയവായി മലയാളത്തിൽ 2-3 ലളിത വാക്യങ്ങളിൽ ചുരുങ്ങിയ മറുപടി നൽകുക.`
       : query.trim() ||
-        `Provide a concise, accurate geographical and archaeological visitor overview for ${placeName}, including notable nearby historic landmarks and current setting.`;
+        `Provide a concise 2–3 sentence geographical and archaeological overview for ${placeName}, listing up to 3 notable nearby historic landmarks.`;
 
   try {
     const result = await runDeduplicated(cacheKey, async () => {
@@ -1559,7 +945,9 @@ app.post("/api/maps/grounding", async (req, res) => {
           contents: promptText,
           config: {
             ...(withMapsTool ? { tools: [{ googleMaps: {} }] } : {}),
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            ...(model === "gemini-3.1-flash-lite"
+              ? {}
+              : { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }),
             ...(withMapsTool && hasCoords
               ? {
                   toolConfig: {
@@ -1577,10 +965,10 @@ app.post("/api/maps/grounding", async (req, res) => {
 
       let response;
       try {
-        response = await callMaps("gemini-4-hydrogen", true);
+        response = await callMaps("gemini-3.1-flash-lite", true);
       } catch (primaryErr) {
         if (isFatalAuthOrArgError(primaryErr)) throw primaryErr;
-        response = await callMaps("gemini-3.1-flash-lite", true);
+        response = await callMaps("gemini-4-hydrogen", true);
       }
 
       const rawChunks =
@@ -1807,11 +1195,11 @@ app.post("/api/measures/explain", async (req, res) => {
 
   const systemInstruction = `You are a friendly, vivid teacher helping an everyday Bible reader picture biblical weights, lengths, coins, jars, and times clearly in real life.
 GUIDELINES:
-1. Keep language super clear, warm, concrete, and jargon-free so even a 12-year-old or first-time reader immediately pictures the scale.
-2. Anchor your analogies to ordinary objects around a home, grocery store, kitchen, sports field, or a single day's honest wage.
-3. Ground historical numbers accurately using the provided context (do not invent fake conversions). Note clearly when historical standards varied slightly.
-4. Write ALL fields naturally in ${isMl ? "simple, clear everyday Malayalam (മലയാളം)" : "plain everyday English"}.
-5. Keep output concise: simpleAnswer (2-3 sentences), visualPicture (1-2 vivid sentences), realLifeAnalogies (3 crisp single-line comparisons), bibleMeaningNote (1-2 sentences), quickQuizTip (1 memorable fact).`;
+1. Keep language super clear, warm, concrete, and jargon-free so a reader immediately pictures the scale.
+2. Anchor analogies to ordinary objects around a home, grocery store, kitchen, sports field, or a day's wage.
+3. Ground numbers using the provided context without inventing fake conversions.
+4. Write ALL fields naturally in ${isMl ? "simple everyday Malayalam (മലയാളം)" : "plain everyday English"}.
+5. Be ultra-concise for speed: simpleAnswer (1–2 short sentences), visualPicture (1 vivid sentence), realLifeAnalogies (3 short single-line comparisons), bibleMeaningNote (1 sentence), quickQuizTip (1 short fact).`;
 
   const responseSchema = {
     type: Type.OBJECT,
@@ -1836,15 +1224,7 @@ GUIDELINES:
 
   try {
     const startMs = Date.now();
-    const explainClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        timeout: 45000,
-        headers: {
-          "User-Agent": "aistudio-build",
-        },
-      },
-    });
+    const explainClient = createGeminiClient(apiKey, 45000);
     const parsed = await runDeduplicated(cacheKey, () =>
       generateJsonWithRetry(
         (model, thinkingLevel) =>

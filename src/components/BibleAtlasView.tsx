@@ -15,6 +15,7 @@ import {
 import type { Locale } from "../types/bible";
 import { CANON_66 } from "../data/canon";
 import { PLACES_DATA, type PlaceData } from "../data/encyclopedia";
+import { createPersistentAiCache } from "../lib/ai-study-cache";
 import { VoiceMicButton } from "./VoiceMicButton";
 import {
   Compass,
@@ -51,6 +52,10 @@ interface MapsGroundingResponse {
   summary: string;
   mapsLinks: MapsGroundingLink[];
 }
+
+const atlasGroundingCache = createPersistentAiCache<MapsGroundingResponse>("atlas-grounding", {
+  maxEntries: 50,
+});
 
 // Equirectangular projection tuned for Eastern Mediterranean, Levant, & Mesopotamia (lon 10..50.0, lat 27..43)
 function projectPoint(lat: number, lon: number) {
@@ -303,14 +308,7 @@ export function BibleAtlasView({
   async function runMapsGrounding(customPrompt?: string) {
     const promptToSend = (customPrompt ?? groundingQuery).trim();
     const cacheKey = `${selected.id}|${promptToSend.toLowerCase()}|${groundingBias}|${locale}`;
-    const fnWithCache = runMapsGrounding as unknown as {
-      _cache?: Record<string, MapsGroundingResponse>;
-    };
-    if (!fnWithCache._cache) {
-      fnWithCache._cache = Object.create(null) as Record<string, MapsGroundingResponse>;
-    }
-    const memStore = fnWithCache._cache;
-    const cached = memStore[cacheKey];
+    const cached = atlasGroundingCache.get(cacheKey);
     if (cached) {
       setGroundingError(null);
       setGroundingResult(cached);
@@ -360,7 +358,7 @@ export function BibleAtlasView({
         summary: data.summary || "",
         mapsLinks: Array.isArray(data.mapsLinks) ? data.mapsLinks : [],
       };
-      memStore[cacheKey] = nextResult;
+      atlasGroundingCache.set(cacheKey, nextResult);
       setGroundingResult(nextResult);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -379,10 +377,10 @@ export function BibleAtlasView({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 space-y-5 sm:space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/80 dark:border-white/10 pb-4 sm:pb-5">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2563eb] dark:text-[#60a5fa]">
+    <div className="mx-auto max-w-[1440px] px-3 sm:px-5 lg:px-6 py-4 sm:py-5 space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3">
+        <div className="space-y-0.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2563eb] dark:text-[#60a5fa]">
             {locale === "ml"
               ? "ഗൂഗിൾ മാപ്‌സും ബൈബിൾ ഭൂമിശാസ്ത്രവും"
               : "Google Maps Platform · Biblical Cartography & Site Profiles"}
@@ -392,13 +390,13 @@ export function BibleAtlasView({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
           {/* Map Renderer Switch: Live Google Maps vs Schematic */}
-          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-1 text-xs font-semibold">
+          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-0.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setMapEngine("google")}
-              className={`rounded-xl px-3 py-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`rounded-full px-3 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 mapEngine === "google"
                   ? "bg-white dark:bg-[#1b2232] text-slate-950 dark:text-white shadow-sm"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -409,7 +407,7 @@ export function BibleAtlasView({
             <button
               type="button"
               onClick={() => setMapEngine("schematic")}
-              className={`rounded-xl px-3 py-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`rounded-full px-3 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 mapEngine === "schematic"
                   ? "bg-white dark:bg-[#1b2232] text-slate-950 dark:text-white shadow-sm"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -420,7 +418,7 @@ export function BibleAtlasView({
           </div>
 
           {/* Interactive Context Mode Switch */}
-          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-1 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-1 text-xs font-semibold">
+          <div className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 rounded-full border border-slate-200/80 dark:border-white/10 bg-slate-200/55 dark:bg-[#11151e]/90 p-0.5 text-xs font-semibold">
             {(
               [
                 { id: "ancient", label: locale === "ml" ? "പ്രാചീന പശ്ചാത്തലം" : "Ancient Context" },
@@ -433,7 +431,7 @@ export function BibleAtlasView({
                   key={mode.id}
                   type="button"
                   onClick={() => setContextMode(mode.id)}
-                  className={`relative rounded-xl px-3.5 py-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`relative rounded-full px-3 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
                       ? "text-slate-950 dark:text-white"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -443,7 +441,7 @@ export function BibleAtlasView({
                     <motion.span
                       layoutId="atlasContextTab"
                       transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#1b2232] shadow-sm"
+                      className="absolute inset-0 rounded-full bg-white dark:bg-[#1b2232] shadow-sm"
                     />
                   )}
                   <span className="relative z-10">{mode.label}</span>
@@ -454,9 +452,9 @@ export function BibleAtlasView({
         </div>
       </header>
 
-      <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-start">
+      <div className="grid gap-4 lg:grid-cols-12 items-start">
         {/* Search & Site Directory */}
-        <aside className="lg:col-span-3 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 max-h-[260px] lg:max-h-[680px] flex flex-col shadow-sm">
+        <aside className="lg:col-span-3 surface-panel rounded-2xl p-3 space-y-2.5 max-h-[250px] lg:max-h-[680px] flex flex-col shadow-sm">
           <div className="flex items-center gap-1.5">
             <div className="relative flex-1 min-w-0">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />

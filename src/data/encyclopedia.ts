@@ -1,128 +1,8 @@
 import type { EpistemicLevel } from "../types/bible";
+export type { BookEncyclopediaItem } from "../types/book-encyclopedia";
+import { ALL_66_BOOKS_ENCYCLOPEDIA } from "./books-encyclopedia-66.ts";
 
-export interface BookEncyclopediaItem {
-  bookId: string;
-  slug: string;
-  nameEn: string;
-  nameMl: string;
-  authorEn: string;
-  authorMl: string;
-  authorshipNoteEn: string;
-  authorshipNoteMl: string;
-  dateRange: string;
-  dateConfidence: EpistemicLevel;
-  audienceEn: string;
-  audienceMl: string;
-  purposeEn: string;
-  purposeMl: string;
-  themesEn: string[];
-  themesMl: string[];
-  outlineEn: string[];
-  keyVerses: string[];
-}
-
-export const BOOK_ENCYCLOPEDIA: BookEncyclopediaItem[] = [
-  {
-    bookId: "GEN",
-    slug: "genesis",
-    nameEn: "Genesis",
-    nameMl: "ഉല്പത്തി",
-    authorEn: "Traditionally attributed to Moses; modern scholarship notes compiled ancestral traditions.",
-    authorMl: "പരമ്പരാഗതമായി മോശെ; ആധുനിക പണ്ഡിതർ പ്രാചീന പാരമ്പര്യങ്ങളുടെ സമാഹാരമായി കാണുന്നു.",
-    authorshipNoteEn: "Jewish and early Christian tradition attributes the Torah to Moses; critical scholarship discusses multi-source redaction (J, E, P) completed in the 1st millennium BCE.",
-    authorshipNoteMl: "യഹൂദ-ക്രൈസ്തവ പാരമ്പര്യം മോശെയെ കർത്താവായി കരുതുന്നു; വിവിധ പ്രാചീന രേഖകളുടെ സമാഹരണമാണെന്ന് പണ്ഡിതാഭിപ്രായം.",
-    dateRange: "15th–5th century BCE (composition/compilation)",
-    dateConfidence: "Scholarly Disagreement",
-    audienceEn: "Israelite covenant community",
-    audienceMl: "ഇസ്രായേൽ ഉടമ്പടി സമൂഹം",
-    purposeEn: "Establishes Yahweh as Creator of all nations and traces God's covenant promises from Abraham through Joseph.",
-    purposeMl: "സർവ്വലോകത്തിന്റെയും സ്രഷ്ടാവായ ദൈവത്തെയും അബ്രഹാമുമായുള്ള ഉടമ്പടിയെയും പരിചയപ്പെടുത്തുന്നു.",
-    themesEn: ["Creation & Blessing", "Fall & Human Responsibility", "Abrahamic Covenant", "Divine Providence"],
-    themesMl: ["സൃഷ്ടിയും അനുഗ്രഹവും", "പതനം", "അബ്രഹാമിക് ഉടമ്പടി", "ദൈവിക പരിപാലന"],
-    outlineEn: ["Ch. 1–11: Primeval History (Creation, Flood, Babel)", "Ch. 12–25: Abraham & Covenant Promise", "Ch. 25–36: Isaac & Jacob", "Ch. 37–50: Joseph in Egypt"],
-    keyVerses: ["GEN.1.1", "GEN.12.1", "GEN.50.20"],
-  },
-  {
-    bookId: "PSA",
-    slug: "psalms",
-    nameEn: "Psalms",
-    nameMl: "സങ്കീർത്തനങ്ങൾ",
-    authorEn: "David (73 psalms), Asaph, Sons of Korah, Solomon, Moses, Ethan, and anonymous liturgists.",
-    authorMl: "ദാവീദ് (73 സങ്കീർത്തനങ്ങൾ), ആസാഫ്, കോരഹ് പുത്രന്മാർ, ശലോമോൻ, മോശെ എന്നിവർ.",
-    authorshipNoteEn: "Compiled over centuries into five liturgical books for Temple and synagogue worship.",
-    authorshipNoteMl: "നൂറ്റാണ്ടുകളിലായി അഞ്ച് കാണ്ഡങ്ങളായി ആലയ ആരാധനയ്ക്കായി സമാഹരിക്കപ്പെട്ടു.",
-    dateRange: "c. 1000–400 BCE",
-    dateConfidence: "Scholarly Consensus",
-    audienceEn: "Worshiping community of Israel and subsequent generations",
-    audienceMl: "ഇസ്രായേലിലെ ആരാധനാ സമൂഹം",
-    purposeEn: "Models honest prayer in joy, lament, repentance, thanksgiving, and royal/messianic hope.",
-    purposeMl: "സന്തോഷത്തിലും ദുഃഖത്തിലും പ്രാർത്ഥനയുടെയും സ്തുതിയുടെയും മാതൃക നൽകുന്നു.",
-    themesEn: ["God's Kingship", "Lament & Trust", "Torah Wisdom", "Messianic Hope"],
-    themesMl: ["ദൈവരാജത്വം", "വിലാപവും ആശ്രയവും", "വചനധ്യാനം", "മശീഹാ പ്രത്യാശ"],
-    outlineEn: ["Book I (1–41)", "Book II (42–72)", "Book III (73–89)", "Book IV (90–106)", "Book V (107–150)"],
-    keyVerses: ["PSA.1.1", "PSA.23.1", "PSA.119.105"],
-  },
-  {
-    bookId: "JHN",
-    slug: "john",
-    nameEn: "Gospel of John",
-    nameMl: "യോഹന്നാന്റെ സുവിശേഷം",
-    authorEn: "The Beloved Disciple (traditionally John, son of Zebedee)",
-    authorMl: "യേശു സ്നേഹിച്ച ശിഷ്യൻ (പരമ്പരാഗതമായി സെബെദിപുത്രൻ യോഹന്നാൻ)",
-    authorshipNoteEn: "Early church fathers (Irenaeus) identify John; some modern scholars propose a Johannine community final editor.",
-    authorshipNoteMl: "ആദിമ സഭാപിതാക്കന്മാർ യോഹന്നാനെ കർത്താവായി അംഗീകരിക്കുന്നു; ചില പണ്ഡിതർ ശിഷ്യസമൂഹത്തിന്റെ പങ്കും ചർച്ച ചെയ്യുന്നു.",
-    dateRange: "c. 85–95 CE",
-    dateConfidence: "Scholarly Consensus",
-    audienceEn: "Jewish and Hellenistic readers across the Greco-Roman world",
-    audienceMl: "യഹൂദരും ഗ്രീക്കോ-റോമൻ ലോകത്തെ വിശ്വാസികളും",
-    purposeEn: "Written 'that you may believe that Jesus is the Christ, the Son of God, and that believing you may have life in his name' (John 20:31).",
-    purposeMl: "യേശു ദൈവപുത്രനായ ക്രിസ്തു എന്ന് വിശ്വസിച്ച് നിത്യജീവൻ പ്രാപിക്കേണ്ടതിന്നു എഴുതപ്പെട്ടു (യോഹ. 20:31).",
-    themesEn: ["Word Made Flesh", "Seven Signs", "Living Water & Light", "Eternal Life Now"],
-    themesMl: ["ജഡമായ വചനം", "ഏഴു അടയാളങ്ങൾ", "ജീവജലവും വെളിച്ചവും", "നിത്യജീവൻ"],
-    outlineEn: ["1:1–18: Prologue", "1:19–12:50: Book of Signs", "13:1–17:26: Upper Room Discourse", "18:1–20:31: Passion & Resurrection", "21: Epilogue in Galilee"],
-    keyVerses: ["JHN.1.1", "JHN.3.16", "JHN.4.14", "JHN.20.31"],
-  },
-  {
-    bookId: "ROM",
-    slug: "romans",
-    nameEn: "Romans",
-    nameMl: "റോമർ",
-    authorEn: "Apostle Paul (dictated to Tertius, Rom 16:22)",
-    authorMl: "പൗലോസ് അപ്പൊസ്തലൻ (തേർത്തിയൊസ് എഴുതിയത്)",
-    authorshipNoteEn: "Undisputed Pauline epistle written from Corinth during Paul's third missionary journey.",
-    authorshipNoteMl: "പൗലോസിന്റെ ആധികാരിക ലേഖനമായി സർവ്വസമ്മതമായി അംഗീകരിക്കപ്പെട്ടിരിക്കുന്നു.",
-    dateRange: "c. 57 CE",
-    dateConfidence: "Historical Fact",
-    audienceEn: "House churches of Jewish and Gentile believers in Rome",
-    audienceMl: "റോമിലെ യഹൂദ-വിജാതീയ വിശ്വാസി സമൂഹം",
-    purposeEn: "Presents a systematic exposition of the Gospel of righteousness by faith and reconciles Jewish and Gentile believers.",
-    purposeMl: "വിശ്വാസത്താലുള്ള നീതീകരണത്തിന്റെ സുവിശേഷം വ്യക്തമാക്കുകയും യഹൂദ-വിജാതീയ ഐക്യം പഠിപ്പിക്കുകയും ചെയ്യുന്നു.",
-    themesEn: ["Righteousness of God", "Justification by Faith", "Life in the Spirit", "Israel & the Nations"],
-    themesMl: ["ദൈവനീതി", "വിശ്വാസത്താലുള്ള നീതീകരണം", "ആത്മാവിലെ ജീവിതം", "ഇസ്രായേലും ജാതികളും"],
-    outlineEn: ["1–4: Sin & Justification", "5–8: Reconciliation & Spirit Life", "9–11: God's Faithfulness to Israel", "12–16: Living Sacrifice & Community"],
-    keyVerses: ["ROM.1.16", "ROM.5.8", "ROM.8.28"],
-  },
-  {
-    bookId: "1CO",
-    slug: "1-corinthians",
-    nameEn: "1 Corinthians",
-    nameMl: "1 കൊരിന്ത്യർ",
-    authorEn: "Apostle Paul",
-    authorMl: "പൗലോസ് അപ്പൊസ്തലൻ",
-    authorshipNoteEn: "Undisputed Pauline letter written from Ephesus in response to reports from Chloe's household and Corinthian questions.",
-    authorshipNoteMl: "എഫെസൊസിൽ നിന്നാണ് പൗലോസ് ഈ ലേഖനം എഴുതിയത്.",
-    dateRange: "c. 53–55 CE",
-    dateConfidence: "Historical Fact",
-    audienceEn: "The church in Corinth, a cosmopolitan Roman port city",
-    audienceMl: "റോമൻ തുറമുഖ നഗരമായ കൊരിന്തിലെ സഭ",
-    purposeEn: "Addresses divisions, ethics, worship order, spiritual gifts, and the bodily resurrection of Christ.",
-    purposeMl: "സഭയിലെ ഭിന്നതകൾ, സദാചാരം, ആത്മീയ വരങ്ങൾ, പുനരുത്ഥാനം എന്നിവയ്ക്ക് പ്രായോഗിക മറുപടി നൽകുന്നു.",
-    themesEn: ["Wisdom of the Cross", "Unity of the Body", "Agape Love", "Resurrection Hope"],
-    themesMl: ["ക്രൂശിന്റെ ജ്ഞാനം", "സഭൈക്യം", "അഗാപ്പെ സ്നേഹം", "പുനരുത്ഥാന പ്രത്യാശ"],
-    outlineEn: ["1–4: Divisions & Cross", "5–10: Ethics & Freedom", "11–14: Worship, Love & Gifts", "15–16: Resurrection & Final Matters"],
-    keyVerses: ["1CO.1.18", "1CO.13.4", "1CO.15.20"],
-  }
-];
+export const BOOK_ENCYCLOPEDIA = ALL_66_BOOKS_ENCYCLOPEDIA;
 
 export interface CharacterMoment {
   titleEn: string;
@@ -5948,7 +5828,117 @@ export const TOPICS_CUSTOMS_DATA: TopicCustomItem[] = [
     traditionsNoteEn: "Confirmed archaeologically at Magdala, Gamla, and Capernaum.",
     traditionsNoteMl: "മഗ്ദല, ഗംല, കഫർന്നഹൂം എന്നിവിടങ്ങളിലെ ഉദ്ഖനനങ്ങൾ തെളിവാണ്.",
     keyVerses: ["LUK.4.16", "ACT.13.15"],
-  }
+  },
+  {
+    id: "sabbath",
+    kind: "custom",
+    titleEn: "Sabbath Rest & Weekly Rhythm (Shabbat)",
+    titleMl: "ശബ്ബത്ത് വിശ്രമവും ആഴ്ചതോറുമുള്ള ആരാധനയും",
+    summaryEn: "Seventh-day sacred rest rooted in Creation and Exodus freedom, marked at sundown by oil lamps, blessing over bread and wine, and unhurried fellowship.",
+    summaryMl: "സൃഷ്ടിപ്പിനെയും പുറപ്പാടിനെയും അനുസ്മരിച്ച് സൂര്യാസ്തമയം മുതൽ ആചരിക്കുന്ന ഏഴാം ദിവസത്തെ വിശുദ്ധ വിശ്രമം.",
+    traditionsNoteEn: "While Jewish observance centers on Friday dusk to Saturday dusk, most Christian traditions honor the Lord's Day (Sunday Resurrection) while retaining Sabbath principles of rest and worship.",
+    traditionsNoteMl: "യഹൂദ ശബ്ബത്ത് പാരമ്പര്യവും ക്രൈസ്തവ കർത്തൃദിവസ (ഞായറാഴ്ച) ആരാധനയും വിശ്രമത്തിന്റെയും ആരാധനയുടെയും തത്വം പങ്കിടുന്നു.",
+    keyVerses: ["EXO.20.8", "ISA.58.13", "MRK.2.27"],
+  },
+  {
+    id: "shepherd",
+    kind: "topic",
+    titleEn: "The Good Shepherd & Flock Motif",
+    titleMl: "നല്ല ഇടയനും ആട്ടിൻകൂട്ടവും",
+    summaryEn: "Across the Judean hill country, shepherds led flocks by voice rather than driving them from behind—shaping Psalm 23, Ezekiel 34, and John 10.",
+    summaryMl: "യെഹൂദ്യ കുന്നുകളിൽ ആടുകളെ പേര് ചൊല്ലി വിളിച്ചു നയിക്കുന്ന ഇടയജീവിതം സങ്കീർത്തനം 23-നും യോഹന്നാൻ 10-നും ആഴമേറിയ അർത്ഥം നൽകുന്നു.",
+    traditionsNoteEn: "Patristic and Reformation commentators alike view Jesus' 'I AM the Good Shepherd' declaration as claiming Yahweh's own prophetic role in Ezekiel 34.",
+    traditionsNoteMl: "യെഹെസ്കേൽ 34-ലെ ദൈവിക ഇടയ വാഗ്ദാനത്തിന്റെ പൂർത്തീകരണമാണ് യേശുവിന്റെ 'ഞാൻ നല്ല ഇടയൻ' എന്ന പ്രഖ്യാപനം.",
+    keyVerses: ["PSA.23.1", "EZE.34.11", "JHN.10.11"],
+  },
+  {
+    id: "atonement",
+    kind: "topic",
+    titleEn: "Day of Atonement & Mercy Seat",
+    titleMl: "പ്രായശ്ചിത്ത ദിനവും കൃപാസനവും (യോം കിപ്പൂർ)",
+    summaryEn: "Once a year on Tishri 10, the High Priest entered the Most Holy Place with incense and sacrificial blood to cleanse sanctuary and people.",
+    summaryMl: "വർഷത്തിലൊരിക്കൽ മഹാപുരോഹിതൻ അതിപരിശുദ്ധ സ്ഥലത്ത് പ്രവേശിച്ചു ജനത്തിനും ആലയത്തിനും പ്രായശ്ചിത്തം വരുത്തിയിരുന്ന വിശുദ്ധ ദിനം.",
+    traditionsNoteEn: "Hebrews 9 interprets Christ as both High Priest and spotless sacrifice entering the heavenly sanctuary once for all; Romans 3:25 uses the Greek 'hilasterion' (mercy seat).",
+    traditionsNoteMl: "ക്രിസ്തു ഒരിക്കലായി സ്വർഗ്ഗീയ വിശുദ്ധമന്ദിരത്തിൽ പ്രവേശിച്ച നിത്യമഹാപുരോഹിതനും യാഗവുമാണെന്ന് എബ്രായർ 9 വ്യക്തമാക്കുന്നു.",
+    keyVerses: ["LEV.16.15", "ROM.3.25", "HEB.9.11"],
+  },
+  {
+    id: "kingdom",
+    kind: "topic",
+    titleEn: "Kingdom of God & Upside-Down Ethics",
+    titleMl: "ദൈവരാജ്യവും ഗിരിപ്രഭാഷണ മൂല്യങ്ങളും",
+    summaryEn: "God's restorative reign breaking into history—inaugurated in Jesus' ministry of healing, forgiveness, and peace, and consummated at His return.",
+    summaryMl: "യേശുവിന്റെ ശുശ്രൂഷയിലൂടെ ചരിത്രത്തിൽ ആരംഭിക്കുകയും പുനരാഗമനത്തിൽ പൂർണ്ണമാകുകയും ചെയ്യുന്ന ദൈവത്തിന്റെ നീതിയുടെ ഭരണം.",
+    traditionsNoteEn: "Biblical scholars widely describe the Kingdom as 'already, not yet'—present through the Spirit today while awaiting full cosmic renewal.",
+    traditionsNoteMl: "ദൈവരാജ്യം 'ഇപ്പോൾത്തന്നെ ആരംഭിച്ചു, എന്നാൽ പൂർണ്ണത വരാനിരിക്കുന്നു' എന്ന നിലയിലാണ് പണ്ഡിതന്മാർ വിലയിരുത്തുന്നത്.",
+    keyVerses: ["ISA.9.6", "MAT.5.3", "LUK.17.21"],
+  },
+  {
+    id: "hospitality",
+    kind: "custom",
+    titleEn: "Ancient Near Eastern Hospitality",
+    titleMl: "പുരാതന പൗരസ്ത്യ ആതിഥ്യമര്യാദ",
+    summaryEn: "Welcoming travelers with foot-washing water, olive oil anointing, shared bread, and safe shelter was a sacred moral duty from Abraham at Mamre to the early Church.",
+    summaryMl: "യാത്രക്കാരെ കാൽ കഴുകി സ്വീകരിക്കുകയും അപ്പവും അഭയവും നൽകുകയും ചെയ്യുക എന്നത് അബ്രഹാമിന്റെ കാലം മുതൽക്കുള്ള പവിത്ര കടമയായിരുന്നു.",
+    traditionsNoteEn: "In Luke 7:44–46 and John 13, Jesus turns the absence or performance of household foot-washing into profound lessons on humble love and grace.",
+    traditionsNoteMl: "ലൂക്കൊസ് 7-ലും യോഹന്നാൻ 13-ലും ഈ ആതിഥ്യ ശുശ്രൂഷയെ താഴ്മയുടെയും കൃപയുടെയും മാതൃകയായി യേശു പഠിപ്പിക്കുന്നു.",
+    keyVerses: ["GEN.18.2", "LUK.7.44", "HEB.13.2"],
+  },
+  {
+    id: "wedding",
+    kind: "custom",
+    titleEn: "Betrothal & Seven-Day Wedding Feast",
+    titleMl: "വിവാഹനിശ്ചയവും ഏഴു ദിവസത്തെ കല്യാണവിരുന്നും",
+    summaryEn: "First-century Jewish marriage began with binding legal betrothal (kiddushin), followed months later by a joyful lamp-lit procession and week-long village banquet.",
+    summaryMl: "നിയമപരമായ വിവാഹനിശ്ചയത്തിന് ശേഷം മാസങ്ങൾ കഴിഞ്ഞ് ദീപാലങ്കൃത ഘോഷയാത്രയോടും ഏഴു ദിവസത്തെ വിരുന്നോടും കൂടിയാണ് വിവാഹം ആഘോഷിച്ചിരുന്നത്.",
+    traditionsNoteEn: "Illuminates Joseph's dilemma in Matthew 1, the ten virgins' lamp parable in Matthew 25, Cana's stone purification jars in John 2, and Christ the Bridegroom in Revelation 19.",
+    traditionsNoteMl: "മത്തായി 25-ലെ വിളക്കുകളുടെ ഉപമയും യോഹന്നാൻ 2-ലെ കാനാ കല്യാണവും ഈ ഒന്നാം നൂറ്റാണ്ടിലെ വിവാഹ ആചാരത്തെ വ്യക്തമാക്കുന്നു.",
+    keyVerses: ["GEN.29.22", "MAT.25.1", "JHN.2.1"],
+  },
+  {
+    id: "tabernacles",
+    kind: "custom",
+    titleEn: "Feast of Tabernacles (Sukkot)",
+    titleMl: "കൂടാരപ്പെരുന്നാൾ (സുക്കോത്ത്)",
+    summaryEn: "Autumn harvest festival during which families dwelt seven days in leafy booths (sukkot), accompanied by Temple water-pouring ceremonies and luminous courtyard torches.",
+    summaryMl: "മരുഭൂമി യാത്രയിലെ ദൈവസംരക്ഷണം ഓർമ്മിക്കാൻ ഏഴു ദിവസം പച്ചിലക്കൂടാരങ്ങളിൽ വസിച്ചിരുന്ന വിളവെടുപ്പ് പെരുന്നാൾ.",
+    traditionsNoteEn: "During Sukkot's final water-libation day in Jerusalem, Jesus stood and cried out: 'If anyone thirsts, let him come to me and drink' (John 7:37).",
+    traditionsNoteMl: "കൂടാരപ്പെരുന്നാളിന്റെ മഹാദിനത്തിലെ ജലസമർപ്പണ പശ്ചാത്തലത്തിലാണ് 'ദാഹിക്കുന്നവൻ എന്റെ അടുക്കൽ വന്നു കുടിക്കട്ടെ' എന്ന് യേശു ആഹ്വാനം ചെയ്തത്.",
+    keyVerses: ["LEV.23.34", "NEH.8.14", "JHN.7.37"],
+  },
+  {
+    id: "baptism",
+    kind: "custom",
+    titleEn: "Ritual Immersion (Mikveh) & Baptism",
+    titleMl: "ശുദ്ധീകരണ സ്നാനവും (മിക്വെ) ക്രിസ്തീയ സ്നാനവും",
+    summaryEn: "Excavated stepped limestone immersion pools (mikva'ot) around Jerusalem and Qumran show how full-body water immersion signified ritual renewal before worship.",
+    summaryMl: "യെരൂശലേമിന് ചുറ്റും ഖനനം ചെയ്ത പടികളുള്ള കൽക്കുളങ്ങൾ (മിക്വെ) പൂർണ്ണ ജലസ്നാനത്തിലൂടെയുള്ള ശുദ്ധീകരണ പാരമ്പര്യം വെളിപ്പെടുത്തുന്നു.",
+    traditionsNoteEn: "John's Jordan baptism of repentance and early Christian baptism (Acts 2, Romans 6) transformed familiar Jewish immersion into a decisive sign of union with Christ's death and resurrection.",
+    traditionsNoteMl: "പാപമോചനത്തിനായുള്ള യോഹന്നാന്റെ സ്നാനവും റോമർ 6-ലെ ക്രിസ്തീയ സ്നാനവും ഈ പാരമ്പര്യത്തിൽ നിന്ന് പുതിയ അർത്ഥം കൈക്കൊണ്ടു.",
+    keyVerses: ["LEV.15.13", "MAT.3.13", "ROM.6.4"],
+  },
+  {
+    id: "jubilee",
+    kind: "topic",
+    titleEn: "Year of Jubilee, Tithe & Social Justice",
+    titleMl: "ജൂബിലി വർഷവും സാമൂഹിക നീതിയും",
+    summaryEn: "Every fiftieth year, the shofar proclaimed liberty throughout the land: ancestral lands returned, debts were canceled, and bonded laborers went free.",
+    summaryMl: "അൻപതാം വർഷത്തിൽ കാഹളനാദത്തോടെ കടങ്ങൾ ഇളച്ചുകൊടുക്കുകയും അടിമകൾക്ക് സ്വാതന്ത്ര്യം നൽകുകയും ചെയ്തിരുന്ന വിമോചന വർഷം.",
+    traditionsNoteEn: "Jesus inaugurated His public ministry in Nazareth by reading Isaiah 61's Jubilee proclamation ('to proclaim liberty to the captives', Luke 4:18–19).",
+    traditionsNoteMl: "നസറെത്ത് സിനഗോഗിൽ യെശയ്യാവു 61 വായിച്ചുകൊണ്ടാണ് യേശു തന്റെ പരസ്യശുശ്രൂഷ ആരംഭിച്ചത്.",
+    keyVerses: ["LEV.25.10", "ISA.61.1", "LUK.4.18"],
+  },
+  {
+    id: "resurrection",
+    kind: "topic",
+    titleEn: "Resurrection & New Creation Hope",
+    titleMl: "പുനരുത്ഥാനവും പുതിയ സൃഷ്ടിയുടെ പ്രത്യാശയും",
+    summaryEn: "Biblical hope centers not on escaping physical reality, but on bodily resurrection and the renewal of heaven and earth where God dwells with humanity.",
+    summaryMl: "ഭൗതിക ലോകത്തിൽ നിന്നുള്ള പലായനമല്ല, മറിച്ച് ശാരീരിക പുനരുത്ഥാനവും പുതിയ ആകാശവും പുതിയ ഭൂമിയുമാണ് തിരുവെഴുത്തിന്റെ പ്രത്യാശ.",
+    traditionsNoteEn: "Second Temple Pharisaic hope in the resurrection (Daniel 12:2) finds historical vindication for Christians in Easter morning and 1 Corinthians 15's 'firstfruits'.",
+    traditionsNoteMl: "ദാനീയേൽ 12-ലെ പ്രത്യാശയും 1 കൊരിന്ത്യർ 15-ലെ 'ആദ്യഫലമായ ക്രിസ്തുവും' ക്രൈസ്തവ വിശ്വാസത്തിന്റെ അടിത്തറയാണ്.",
+    keyVerses: ["ISA.25.8", "1CO.15.20", "REV.21.1"],
+  },
 ];
 
 export interface VisualGalleryPlate {

@@ -100,20 +100,20 @@ export function AppHeader({
   return (
     <>
       <header className="no-print sticky top-0 z-40 border-b border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/85 dark:bg-[#12100e]/85 backdrop-blur-2xl backdrop-saturate-150">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 lg:gap-4 px-3 sm:px-5 lg:px-6">
           {/* Zone 1: Single-line Architectural Brand Wordmark */}
           <button
             type="button"
             onClick={() => handleMobileNav("home")}
-            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a743b]"
+            className="flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a743b]"
           >
             <img
               src="/src/assets/images/sbn_bible_logo_1794760444933.jpg"
               alt="SBN BIBLE emblem"
               referrerPolicy="no-referrer"
-              className="h-8 w-8 rounded-full border border-[#1b1815]/15 dark:border-white/15 object-cover shadow-sm"
+              className="h-7 w-7 rounded-full border border-[#1b1815]/15 dark:border-white/15 object-cover shadow-sm"
             />
-            <span className="font-display text-[15px] sm:text-lg font-bold tracking-[0.11em] uppercase text-[#1b1815] dark:text-[#f4efe6]">
+            <span className="font-display text-sm sm:text-base font-bold tracking-[0.1em] uppercase text-[#1b1815] dark:text-[#f4efe6]">
               {copy.brand}
             </span>
           </button>
@@ -121,7 +121,7 @@ export function AppHeader({
           {/* Zone 2: Floating Smoked-Glass Navigation Island (Desktop / Tablet) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#1c1916]/88 dark:bg-[#24201b]/90 px-2.5 py-1 shadow-[0_12px_28px_-14px_rgba(27,24,21,0.45)] backdrop-blur-xl"
+            className="hidden md:flex items-center gap-0.5 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#1c1916]/90 dark:bg-[#24201b]/92 p-1 shadow-[0_10px_24px_-14px_rgba(27,24,21,0.45)] backdrop-blur-xl"
           >
             {desktopLinks.map((item) => {
               const isActive = activeTab === item.id;
@@ -130,10 +130,10 @@ export function AppHeader({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`relative px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+                  className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
                     isActive
                       ? "text-[#1b1815]"
-                      : "text-[#e7dfd3]/80 hover:text-white"
+                      : "text-[#e7dfd3]/85 hover:text-white"
                   }`}
                 >
                   {isActive && (
@@ -150,7 +150,7 @@ export function AppHeader({
           </nav>
 
           {/* Zone 3: Install, Theme & Language Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <PWAInstallButton locale={locale} />
 
             <button
@@ -158,7 +158,7 @@ export function AppHeader({
               onClick={onToggleTheme}
               title={theme === "dark" ? "Travertine Light" : "Obsidian Espresso"}
               aria-label={theme === "dark" ? "Switch to Travertine Light" : "Switch to Obsidian Espresso"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/80 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
             >
               {theme === "dark" ? (
                 <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />

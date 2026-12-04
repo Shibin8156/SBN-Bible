@@ -17,6 +17,10 @@ import {
   searchPatternStudies,
 } from "../../data/patterns-data";
 import { offlineDb, type SavedPatternRecord } from "../../lib/offline-db";
+import { createPersistentAiCache } from "../../lib/ai-study-cache";
+import { consumeNdjsonOrJson } from "../../lib/ndjson-stream";
+import { EXPLORE_FEATURE_PLATES } from "../../lib/explore-visuals";
+import { ResilientPlateImage } from "../ExploreVisualModels";
 import { PatternStudyDetail } from "./PatternStudyDetail";
 import {
   ArrowRight,
@@ -38,6 +42,8 @@ interface PatternsConnectionsViewProps {
 
 type ShowcaseMode = "featured" | "popular" | "recent" | "all";
 
+const patternClientCache = createPersistentAiCache<PatternStudy>("patterns-ai", { maxEntries: 36 });
+
 export function PatternsConnectionsView({
   locale,
   onOpenBibleRef,
@@ -55,6 +61,7 @@ export function PatternsConnectionsView({
   const [aiCategoryId, setAiCategoryId] = useState<PatternCategoryId>("hidden_connections");
   const [aiLang, setAiLang] = useState<Locale>(locale);
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiStreaming, setAiStreaming] = useState(false);
   const [aiElapsedSec, setAiElapsedSec] = useState(0);
   const [aiError, setAiError] = useState<string | null>(null);
   const [savedRecords, setSavedRecords] = useState<SavedPatternRecord[]>([]);
@@ -105,6 +112,8 @@ export function PatternsConnectionsView({
     setAiCategoryId(categoryId);
     setAiError(null);
 
+    const cacheKey = `${trimmed.toLowerCase()}|${categoryId}|${aiLang}`;
+
     if (!forceFresh) {
       const matchingSaved = savedRecords.find(
         (rec) =>
@@ -112,40 +121,43 @@ export function PatternsConnectionsView({
           (rec.patternStudy.studyLanguage || "en") === aiLang
       );
       if (matchingSaved) {
+        setAiStreaming(false);
         setSelectedStudy(matchingSaved.patternStudy);
+        return;
+      }
+      const cachedPattern = patternClientCache.get(cacheKey);
+      if (cachedPattern) {
+        setAiStreaming(false);
+        setSelectedStudy(cachedPattern);
         return;
       }
     }
 
     setAiLoading(true);
+    setAiStreaming(false);
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 55000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 50000);
 
     try {
       const res = await fetch("/api/patterns/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/x-ndjson, application/json",
+        },
         signal: controller.signal,
         body: JSON.stringify({
           question: trimmed,
           categoryId,
           studyLanguage: aiLang,
+          stream: true,
         }),
       });
 
-      const rawText = await res.text();
-      let data: { patternStudy?: PatternStudy; error?: string } = {};
-      if (rawText) {
-        try {
-          data = JSON.parse(rawText) as { patternStudy?: PatternStudy; error?: string };
-        } catch {
-          data = {};
-        }
-      }
-
-      if (!res.ok || !data.patternStudy) {
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(
-          data.error ||
+          errData.error ||
             (res.status >= 500
               ? locale === "ml"
                 ? "എ.ഐ. സെർവർ താൽക്കാലികമായി തിരക്കിലാണ്. ദയവായി വീണ്ടും ശ്രമിക്കുക."
@@ -156,7 +168,56 @@ export function PatternsConnectionsView({
         );
       }
 
-      const study = data.patternStudy;
+      let finalStudy: PatternStudy | null = null;
+      let streamError: string | null = null;
+
+      await consumeNdjsonOrJson<{
+        type: "patch" | "complete" | "error";
+        patternStudy?: PatternStudy;
+        error?: string;
+      }>(
+        res,
+        (ev) => {
+          if (ev.type === "error") {
+            streamError = ev.error || "Failed to generate Biblical Pattern research.";
+            return;
+          }
+          if (ev.type === "patch" && ev.patternStudy) {
+            setAiStreaming(true);
+            setAiLoading(false);
+            setSelectedStudy(ev.patternStudy);
+          } else if (ev.type === "complete" && ev.patternStudy) {
+            finalStudy = ev.patternStudy;
+            setAiStreaming(false);
+            setAiLoading(false);
+            setSelectedStudy(ev.patternStudy);
+          }
+        },
+        (json) => {
+          const data = json as { patternStudy?: PatternStudy; error?: string };
+          if (data.error) {
+            streamError = data.error;
+          } else if (data.patternStudy) {
+            finalStudy = data.patternStudy;
+            setAiStreaming(false);
+            setSelectedStudy(data.patternStudy);
+          }
+        }
+      );
+
+      if (streamError) {
+        throw new Error(streamError);
+      }
+      if (!finalStudy) {
+        throw new Error(
+          locale === "ml"
+            ? "വേദപുസ്തക പഠനം തയ്യാറാക്കാനായില്ല."
+            : "Failed to generate Biblical Pattern research."
+        );
+      }
+
+      const study: PatternStudy = finalStudy;
+      patternClientCache.set(cacheKey, study);
       try {
         await offlineDb.savedPatterns.add({
           slug: study.slug,
@@ -170,7 +231,6 @@ export function PatternsConnectionsView({
       } catch {
         // Still open the generated study even if IndexedDB write fails
       }
-      setSelectedStudy(study);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setAiError(
@@ -185,6 +245,7 @@ export function PatternsConnectionsView({
       }
     } finally {
       window.clearTimeout(timeoutId);
+      setAiStreaming(false);
       setAiLoading(false);
     }
   }
@@ -235,8 +296,10 @@ export function PatternsConnectionsView({
       <PatternStudyDetail
         study={selectedStudy}
         locale={locale}
+        isStreaming={aiStreaming}
         onBack={() => {
           setSelectedStudy(null);
+          setAiStreaming(false);
           loadSavedPatterns();
         }}
         onOpenBibleRef={onOpenBibleRef}
@@ -249,33 +312,57 @@ export function PatternsConnectionsView({
     <div className="space-y-10">
       {/* 1. GUIDING HEADER & BIBLICAL INTEGRITY STANDARD */}
       <section className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="space-y-2 max-w-3xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
-              {locale === "ml"
-                ? "വേദപുസ്തക ഗവേഷണവും കണ്ടെത്തൽ കേന്ദ്രവും"
-                : "Biblical Research & Discovery Centre · Categories A–J"}
-            </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
-              {locale === "ml"
-                ? "വേദപുസ്തക മാതൃകകളും ആഴമേറിയ ബന്ധങ്ങളും"
-                : "Biblical Patterns & Connections"}
-            </h2>
-            <p className="text-sm sm:text-base text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-              {locale === "ml"
-                ? "മാതൃകകൾ കണ്ടെത്തുക. ബന്ധങ്ങൾ മനസ്സിലാക്കുക. ഉല്പത്തി മുതൽ വെളിപ്പാട് വരെയുള്ള തിരുവെഴുത്തിന്റെ മഹത്തായ കഥ പര്യവേക്ഷണം ചെയ്യുക."
-                : "Discover the patterns. Understand the connections. Explore the deeper story of Scripture—comparing shared motifs, original languages, historical contexts, and crucial differences from Genesis to Revelation."}
-            </p>
+        <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+          <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+            <div className="space-y-2 max-w-3xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
+                {locale === "ml"
+                  ? "വേദപുസ്തക ഗവേഷണവും കണ്ടെത്തൽ കേന്ദ്രവും"
+                  : "Biblical Research & Discovery Centre · Categories A–J"}
+              </p>
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
+                {locale === "ml"
+                  ? "വേദപുസ്തക മാതൃകകളും ആഴമേറിയ ബന്ധങ്ങളും"
+                  : "Biblical Patterns & Connections"}
+              </h2>
+              <p className="text-sm sm:text-base text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                {locale === "ml"
+                  ? "മാതൃകകൾ കണ്ടെത്തുക. ബന്ധങ്ങൾ മനസ്സിലാക്കുക. ഉല്പത്തി മുതൽ വെളിപ്പാട് വരെയുള്ള തിരുവെഴുത്തിന്റെ മഹത്തായ കഥ പര്യവേക്ഷണം ചെയ്യുക."
+                  : "Discover the patterns. Understand the connections. Explore the deeper story of Scripture—comparing shared motifs, original languages, historical contexts, and crucial differences from Genesis to Revelation."}
+              </p>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={openRandomDiscovery}
+                className="inline-flex items-center gap-2 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] px-4 py-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <Shuffle className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+                <span>{locale === "ml" ? "ക്രമരഹിത കണ്ടെത്തൽ" : "Random Biblical Discovery"}</span>
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openRandomDiscovery}
-            className="inline-flex items-center gap-2 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] px-4 py-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap shrink-0 self-start lg:self-end"
-          >
-            <Shuffle className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
-            <span>{locale === "ml" ? "ക്രമരഹിത കണ്ടെത്തൽ" : "Random Biblical Discovery"}</span>
-          </button>
+          <figure className="lg:col-span-5 relative overflow-hidden rounded-[22px] border border-[#1b1815]/10 dark:border-white/10 min-h-[190px] sm:min-h-[220px]">
+            <ResilientPlateImage
+              src={EXPLORE_FEATURE_PLATES.patterns.imageUrl}
+              alt={EXPLORE_FEATURE_PLATES.patterns.altEn}
+              fallbackTitle={EXPLORE_FEATURE_PLATES.patterns.classification}
+              className="h-full w-full object-cover"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-[#12100e]/25 to-transparent" />
+            <figcaption className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 space-y-0.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d4b47b]">
+                {EXPLORE_FEATURE_PLATES.patterns.classification}
+              </p>
+              <p className="text-xs text-[#f4efe6]/95 leading-snug">
+                {locale === "ml"
+                  ? EXPLORE_FEATURE_PLATES.patterns.captionMl
+                  : EXPLORE_FEATURE_PLATES.patterns.captionEn}
+              </p>
+            </figcaption>
+          </figure>
         </div>
 
         {/* 5-Level Evidence Classification Legend (unboxed colored dots + clean typography) */}

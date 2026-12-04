@@ -153,7 +153,7 @@ export const UI_COPY: Record<
     study: {
       title: "Bible Study Mentor",
       subtitle:
-        "Structured 8-section inductive study grounded in verified biblical texts, lexical records, and explicit epistemic reliability labels.",
+        "20-section Biblical Research Assistant & Theological Guide with English and Malayalam verse-by-verse explanations, Hebrew/Greek study, historical geography, and interactive knowledge check.",
       generateBtn: "Generate Study",
       generating: "Synthesizing Study...",
       saveStudy: "Save to Library",
@@ -252,7 +252,7 @@ export const UI_COPY: Record<
     study: {
       title: "ബൈബിൾ പഠന സഹായി",
       subtitle:
-        "നിരീക്ഷണം, ചരിത്ര പശ്ചാത്തലം, വ്യാഖ്യാനം, ദൈവശാസ്ത്രം, പ്രയോഗം എന്നിവ ഉൾപ്പെടുന്ന 8-ഘട്ട പഠന സംവിധാനം.",
+        "ഇംഗ്ലീഷിലും മലയാളത്തിലും വാക്യാധിഷ്ഠിത വിശദീകരണം, മൂലഭാഷാ പഠനം, ചരിത്ര-ഭൂമിശാസ്ത്ര പശ്ചാത്തലം, ദൈവശാസ്ത്രം, പ്രയോഗം, ക്വിസ് എന്നിവ ഉൾപ്പെടുന്ന 20-ഘട്ട ബൈബിൾ ഗവേഷണ സഹായി.",
       generateBtn: "പഠനം തയ്യാറാക്കുക",
       generating: "പഠനം തയ്യാറാക്കുന്നു...",
       saveStudy: "ലൈബ്രറിയിൽ സൂക്ഷിക്കുക",

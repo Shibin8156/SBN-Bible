@@ -126,9 +126,10 @@ export function CurvedBibleArchiveHero({
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const isMobile = rect.width < 768;
+    const maxSafeH = Math.max(150, (rect.height - 42) / 1.22);
     const H = isMobile
-      ? Math.min(255, Math.max(195, rect.height * 0.72))
-      : Math.min(325, Math.max(240, rect.height * 0.8));
+      ? Math.min(235, maxSafeH, Math.max(170, rect.height * 0.68))
+      : Math.min(305, maxSafeH, Math.max(210, rect.height * 0.72));
     const ws = isMobile ? H * 0.155 : H * 0.168;
     const wc = isMobile ? H * 0.8 : H * 0.9; // Constant Big Bible width (zero snap on open!)
     const bigH = H * 1.15;
@@ -667,11 +668,11 @@ export function CurvedBibleArchiveHero({
       onPointerUp={handleStagePointerUp}
       onPointerLeave={handleStagePointerLeave}
       aria-label={locale === "ml" ? "66 ബൈബിൾ പുസ്തകങ്ങളുടെ ശേഖരം" : "66-Book Bible Archive"}
-      className={`bible-archive-stage relative flex w-full flex-col justify-between gap-4 sm:gap-5 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 py-5 sm:py-7 select-none ${
+      className={`bible-archive-stage relative flex w-full flex-col justify-between gap-5 sm:gap-6 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 py-5 sm:py-7 select-none ${
         isDragging ? "cursor-grabbing" : ""
       }`}
       style={{
-        minHeight: "clamp(480px, 60svh, 640px)",
+        minHeight: "clamp(500px, 60svh, 620px)",
         touchAction: "pan-y",
         ["--book-accent" as string]: activeBook.plateAccent,
       }}
@@ -701,7 +702,7 @@ export function CurvedBibleArchiveHero({
         ref={shelfRef}
         className="relative mx-auto w-full flex items-center justify-center"
         style={{
-          height: "clamp(270px, 43vh, 390px)",
+          height: "clamp(285px, 40vh, 380px)",
           perspective: "1450px",
           perspectiveOrigin: "50% 50%",
         }}
@@ -831,15 +832,15 @@ export function CurvedBibleArchiveHero({
       </div>
 
       {/* 4. Clean Centered Book Summary & Actions */}
-      <div className="relative z-20 mx-auto w-full max-w-3xl px-4 sm:px-8">
-        <div className="mx-auto flex flex-col items-center text-center space-y-2.5">
+      <div className="relative z-20 mx-auto w-full max-w-3xl px-3 sm:px-6 pt-2 sm:pt-3">
+        <div className="mx-auto flex flex-col items-center text-center space-y-2">
           {/* Book Title */}
           <div className="overflow-hidden w-full">
             <div
               ref={(el) => {
                 captionMaskRefs.current[0] = el;
               }}
-              className="flex items-center justify-center gap-2.5"
+              className="flex items-center justify-center gap-2"
             >
               <span className="font-mono-tabular text-xs font-semibold text-[var(--muted)]">
                 {String(activeBook.bookNumber).padStart(2, "0")}/66
@@ -847,8 +848,8 @@ export function CurvedBibleArchiveHero({
               <h1
                 className={`book-accent-text font-archive-sans font-bold tracking-[-0.025em] leading-[1.08] truncate ${
                   locale === "ml"
-                    ? "scripture-serif-ml text-2xl sm:text-4xl"
-                    : "text-2xl sm:text-[2.45rem]"
+                    ? "scripture-serif-ml text-2xl sm:text-3xl"
+                    : "text-2xl sm:text-[2.15rem]"
                 }`}
               >
                 {locale === "ml" ? activeBook.nameMl : activeBook.nameEn}
@@ -862,7 +863,7 @@ export function CurvedBibleArchiveHero({
               ref={(el) => {
                 captionMaskRefs.current[1] = el;
               }}
-              className="flex flex-wrap items-center justify-center gap-x-2 text-xs sm:text-sm font-medium text-[var(--muted)]"
+              className="flex flex-wrap items-center justify-center gap-x-2 text-xs font-medium text-[var(--muted)]"
             >
               <span className={locale === "ml" ? "font-archive-sans" : "scripture-ml text-xs"}>
                 {locale === "ml" ? activeBook.nameEn : activeBook.nameMl}
@@ -885,7 +886,7 @@ export function CurvedBibleArchiveHero({
               ref={(el) => {
                 captionMaskRefs.current[2] = el;
               }}
-              className={`text-xs sm:text-sm text-[var(--ink)]/75 line-clamp-2 ${
+              className={`text-xs text-[var(--ink)]/75 line-clamp-1 sm:line-clamp-2 ${
                 locale === "ml" ? "scripture-ml" : ""
               }`}
             >
@@ -893,12 +894,12 @@ export function CurvedBibleArchiveHero({
             </p>
           </div>
 
-          {/* Reader & Study Actions */}
-          <div className="pt-1.5 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 text-xs font-semibold">
+          {/* Reader & Study Actions — Unified Compact Dock */}
+          <div className="pt-1 inline-flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 rounded-2xl sm:rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/85 dark:bg-[#1c1916]/85 backdrop-blur-xl p-1 text-[11px] sm:text-xs font-semibold shadow-sm max-w-full">
             <button
               type="button"
               onClick={() => onOpenBible(activeBook.slug, 1)}
-              className="inline-flex max-w-full items-center gap-2 rounded-full px-5 py-2 text-white shadow-[0_10px_24px_-8px_rgba(27,24,21,0.38)] hover:brightness-110 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-white shadow-xs hover:brightness-110 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: activeBook.plateAccent }}
             >
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -912,7 +913,7 @@ export function CurvedBibleArchiveHero({
             <button
               type="button"
               onClick={() => openDetailSheet(activeBook)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-[#1c1916]/80 backdrop-blur-xl px-4 py-2 text-[var(--ink)] shadow-sm hover:border-[#9a743b] dark:hover:border-[#c7a46b] active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
             >
               <FileText
                 className="h-3.5 w-3.5"
@@ -925,7 +926,7 @@ export function CurvedBibleArchiveHero({
             <button
               type="button"
               onClick={() => onOpenStudy(activeBook.keyVerseRef)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-transparent hover:border-[#1b1815]/12 dark:hover:border-white/15 hover:bg-[#faf7f2]/65 dark:hover:bg-white/8 px-3.5 py-2 text-[var(--ink)]/85 hover:text-[var(--ink)] active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)]/85 hover:text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
             >
               <GraduationCap
                 className="h-3.5 w-3.5"

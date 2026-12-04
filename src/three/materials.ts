@@ -12,14 +12,25 @@ export interface SanctuaryMaterialLibrary {
   oliveWood: THREE.MeshStandardMaterial;
   courtyardStone: THREE.MeshStandardMaterial;
   jerusalemAshlar: THREE.MeshStandardMaterial;
+  cliffLimestone: THREE.MeshStandardMaterial;
+  sandstoneRock: THREE.MeshStandardMaterial;
   darkPlinthStone: THREE.MeshStandardMaterial;
-  tabletStone: THREE.MeshStandardMaterial;
+  tabletStoneLeft: THREE.MeshStandardMaterial;
+  tabletStoneRight: THREE.MeshStandardMaterial;
   sacredVeil: THREE.MeshStandardMaterial;
   ephodFabric: THREE.MeshStandardMaterial;
+  royalBlueCloth: THREE.MeshStandardMaterial;
   linenWall: THREE.MeshStandardMaterial;
+  ramSkinRed: THREE.MeshStandardMaterial;
+  goatHairDark: THREE.MeshStandardMaterial;
+  tachashHide: THREE.MeshStandardMaterial;
   bakedBread: THREE.MeshStandardMaterial;
+  frankincenseResin: THREE.MeshPhysicalMaterial;
+  almondBlossomWhite: THREE.MeshStandardMaterial;
+  almondBudGreen: THREE.MeshStandardMaterial;
   waterSurface: THREE.MeshPhysicalMaterial;
   flameCore: THREE.MeshBasicMaterial;
+  flameOuter: THREE.MeshBasicMaterial;
   incenseEmber: THREE.MeshBasicMaterial;
   incenseSmoke: THREE.MeshBasicMaterial;
   onyxGem: THREE.MeshPhysicalMaterial;
@@ -55,47 +66,52 @@ export function createSanctuaryMaterials(
   isSoftwareGl: boolean
 ): SanctuaryMaterialLibrary {
   const brushedGold = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#e8b84b"),
+    color: new THREE.Color("#ebbc50"),
     metalness: 0.94,
-    roughness: 0.18,
-    anisotropy: isSoftwareGl ? 0 : 0.75,
+    roughness: 0.55,
+    roughnessMap: tex.goldRoughness,
+    anisotropy: isSoftwareGl ? 0 : 0.72,
     anisotropyRotation: Math.PI * 0.25,
     bumpMap: tex.goldBump,
-    bumpScale: 0.008,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 1.25,
+    bumpScale: 0.011,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 1.28,
   });
 
   const castGoldTrim = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#ffd97d"),
+    color: new THREE.Color("#ffdc82"),
     metalness: 0.96,
-    roughness: 0.12,
+    roughness: 0.38,
+    roughnessMap: tex.goldRoughness,
     bumpMap: tex.goldBump,
-    bumpScale: 0.004,
-    envMapIntensity: 1.35,
+    bumpScale: 0.005,
+    envMapIntensity: 1.38,
   });
 
   const hammeredBronze = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#9e6234"),
+    color: new THREE.Color("#a86a3a"),
     metalness: 0.86,
-    roughness: 0.34,
+    roughness: 0.68,
+    roughnessMap: tex.bronzeRoughness,
     bumpMap: tex.bronzeBump,
-    bumpScale: 0.015,
-    envMapIntensity: 1.05,
+    bumpScale: 0.02,
+    envMapIntensity: 1.12,
   });
 
   const silverCap = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#d5dde6"),
+    color: new THREE.Color("#dce3ec"),
     metalness: 0.92,
     roughness: 0.22,
-    envMapIntensity: 1.15,
+    bumpMap: tex.goldBump,
+    bumpScale: 0.004,
+    envMapIntensity: 1.18,
   });
 
   const acaciaWood = new THREE.MeshStandardMaterial({
     map: tex.woodAlbedo,
     bumpMap: tex.woodBump,
-    bumpScale: 0.012,
+    bumpScale: 0.015,
     roughness: 0.76,
     metalness: 0.04,
   });
@@ -103,7 +119,7 @@ export function createSanctuaryMaterials(
   const cedarWood = new THREE.MeshStandardMaterial({
     map: tex.cedarAlbedo,
     bumpMap: tex.cedarBump,
-    bumpScale: 0.014,
+    bumpScale: 0.016,
     roughness: 0.72,
     metalness: 0.04,
   });
@@ -111,23 +127,23 @@ export function createSanctuaryMaterials(
   const pitchedWood = new THREE.MeshStandardMaterial({
     map: tex.pitchWoodAlbedo,
     bumpMap: tex.cedarBump,
-    bumpScale: 0.016,
-    roughness: 0.54,
+    bumpScale: 0.018,
+    roughness: 0.52,
     metalness: 0.08,
   });
 
   const oliveWood = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#8f5d34"),
+    map: tex.oliveBarkAlbedo,
     bumpMap: tex.woodBump,
-    bumpScale: 0.01,
-    roughness: 0.66,
-    metalness: 0.05,
+    bumpScale: 0.018,
+    roughness: 0.78,
+    metalness: 0.03,
   });
 
   const courtyardStone = new THREE.MeshStandardMaterial({
     map: tex.stoneAlbedo,
     bumpMap: tex.stoneBump,
-    bumpScale: 0.02,
+    bumpScale: 0.024,
     roughness: 0.88,
     metalness: 0.02,
   });
@@ -135,70 +151,166 @@ export function createSanctuaryMaterials(
   const jerusalemAshlar = new THREE.MeshStandardMaterial({
     map: tex.jerusalemStoneAlbedo,
     bumpMap: tex.jerusalemStoneBump,
-    bumpScale: 0.018,
+    bumpScale: 0.024,
     roughness: 0.84,
     metalness: 0.03,
   });
 
+  const cliffLimestone = new THREE.MeshStandardMaterial({
+    map: tex.cliffRockAlbedo,
+    bumpMap: tex.cliffRockBump,
+    bumpScale: 0.035,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+
+  const sandstoneRock = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#a97d56"),
+    bumpMap: tex.cliffRockBump,
+    bumpScale: 0.032,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+
   const darkPlinthStone = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#2a2621"),
+    color: new THREE.Color("#292520"),
     bumpMap: tex.stoneBump,
-    bumpScale: 0.015,
+    bumpScale: 0.018,
     roughness: 0.78,
     metalness: 0.08,
   });
 
-  const tabletStone = new THREE.MeshStandardMaterial({
-    map: tex.tabletDecal,
-    roughness: 0.44,
-    metalness: 0.12,
+  const tabletStoneLeft = new THREE.MeshStandardMaterial({
+    map: tex.tabletDecalLeft,
+    bumpMap: tex.tabletBump,
+    bumpScale: 0.014,
+    roughness: 0.38,
+    metalness: 0.14,
+  });
+
+  const tabletStoneRight = new THREE.MeshStandardMaterial({
+    map: tex.tabletDecalRight,
+    bumpMap: tex.tabletBump,
+    bumpScale: 0.014,
+    roughness: 0.38,
+    metalness: 0.14,
   });
 
   const sacredVeil = new THREE.MeshStandardMaterial({
     map: tex.veilAlbedo,
-    roughness: 0.86,
-    metalness: 0.02,
+    bumpMap: tex.veilBump,
+    bumpScale: 0.014,
+    roughness: 0.82,
+    metalness: 0.08,
     side: THREE.DoubleSide,
   });
 
   const ephodFabric = new THREE.MeshStandardMaterial({
     map: tex.ephodAlbedo,
-    roughness: 0.78,
-    metalness: 0.16,
+    bumpMap: tex.ephodBump,
+    bumpScale: 0.016,
+    roughness: 0.72,
+    metalness: 0.22,
+    side: THREE.DoubleSide,
+  });
+
+  const royalBlueCloth = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#1f3f7a"),
+    bumpMap: tex.linenShroudBump,
+    bumpScale: 0.01,
+    roughness: 0.86,
+    metalness: 0.02,
     side: THREE.DoubleSide,
   });
 
   const linenWall = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#eee7d6"),
+    map: tex.linenShroudAlbedo,
+    bumpMap: tex.linenShroudBump,
+    bumpScale: 0.008,
+    color: new THREE.Color("#f7f2e7"),
     roughness: 0.92,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
 
+  const ramSkinRed = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#852620"),
+    bumpMap: tex.woodBump,
+    bumpScale: 0.012,
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+
+  const goatHairDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#2b241f"),
+    bumpMap: tex.linenShroudBump,
+    bumpScale: 0.016,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+
+  const tachashHide = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#3b3430"),
+    bumpMap: tex.stoneBump,
+    bumpScale: 0.012,
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+
   const bakedBread = new THREE.MeshStandardMaterial({
     map: tex.breadCrustAlbedo,
-    roughness: 0.88,
+    bumpMap: tex.breadBump,
+    bumpScale: 0.016,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+
+  const frankincenseResin = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#f8ecd4"),
+    roughness: 0.34,
+    metalness: 0.02,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.22,
+  });
+
+  const almondBlossomWhite = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#fdf0eb"),
+    roughness: 0.72,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+
+  const almondBudGreen = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#6e8e4a"),
+    roughness: 0.76,
     metalness: 0.0,
   });
 
   const waterSurface = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color("#3b82a6"),
-    metalness: 0.08,
+    metalness: 0.06,
     roughness: 0.08,
     bumpMap: tex.waterRippleBump,
-    bumpScale: 0.015,
+    bumpScale: 0.018,
     transmission: isSoftwareGl ? 0 : 0.72,
     transparent: true,
-    opacity: isSoftwareGl ? 0.65 : 0.92,
+    opacity: isSoftwareGl ? 0.66 : 0.92,
     ior: 1.33,
     thickness: 0.4,
-    envMapIntensity: 1.4,
+    envMapIntensity: 1.45,
   });
 
   const flameCore = new THREE.MeshBasicMaterial({
-    color: new THREE.Color("#ffcf63"),
+    color: new THREE.Color("#fff0ad"),
     transparent: true,
-    opacity: 0.94,
+    opacity: 0.96,
+  });
+
+  const flameOuter = new THREE.MeshBasicMaterial({
+    color: new THREE.Color("#ff8424"),
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
   });
 
   const incenseEmber = new THREE.MeshBasicMaterial({
@@ -206,9 +318,9 @@ export function createSanctuaryMaterials(
   });
 
   const incenseSmoke = new THREE.MeshBasicMaterial({
-    color: new THREE.Color("#efe8d8"),
+    color: new THREE.Color("#f2ece0"),
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.16,
     depthWrite: false,
   });
 
@@ -235,58 +347,60 @@ export function createSanctuaryMaterials(
       new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(spec.color),
         emissive: new THREE.Color(spec.emissive),
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.36,
         metalness: 0.08,
-        roughness: 0.08,
+        roughness: 0.07,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
+        clearcoatRoughness: 0.05,
         ior: 1.78,
-        envMapIntensity: 1.6,
+        envMapIntensity: 1.65,
       })
   );
 
   const bakedBrick = new THREE.MeshStandardMaterial({
     map: tex.bakedBrickAlbedo,
     bumpMap: tex.bakedBrickBump,
-    bumpScale: 0.022,
+    bumpScale: 0.024,
     roughness: 0.88,
     metalness: 0.02,
   });
 
   const bitumenCore = new THREE.MeshStandardMaterial({
     map: tex.bitumenAlbedo,
-    roughness: 0.56,
+    roughness: 0.54,
     metalness: 0.08,
   });
 
   const serpentBronze = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#c2843e"),
-    metalness: 0.92,
-    roughness: 0.22,
-    bumpMap: tex.bronzeBump,
-    bumpScale: 0.01,
-    clearcoat: 0.4,
+    map: tex.serpentScaleAlbedo,
+    bumpMap: tex.serpentScaleBump,
+    bumpScale: 0.022,
+    metalness: 0.9,
+    roughness: 0.24,
+    clearcoat: 0.38,
     clearcoatRoughness: 0.2,
-    envMapIntensity: 1.3,
+    envMapIntensity: 1.35,
   });
 
   const linenShroud = new THREE.MeshStandardMaterial({
     map: tex.linenShroudAlbedo,
+    bumpMap: tex.linenShroudBump,
+    bumpScale: 0.01,
     roughness: 0.9,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
 
   const gardenFoliage = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#4f6b47"),
-    roughness: 0.84,
+    map: tex.oliveLeafAlbedo,
+    roughness: 0.82,
     metalness: 0.0,
   });
 
   const carvedRockDark = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#1c1915"),
-    bumpMap: tex.stoneBump,
-    bumpScale: 0.02,
+    color: new THREE.Color("#1f1b16"),
+    bumpMap: tex.cliffRockBump,
+    bumpScale: 0.024,
     roughness: 0.94,
     metalness: 0.0,
   });
@@ -294,7 +408,7 @@ export function createSanctuaryMaterials(
   const contactShadow = new THREE.MeshBasicMaterial({
     map: tex.contactShadow,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.52,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -312,14 +426,25 @@ export function createSanctuaryMaterials(
     oliveWood,
     courtyardStone,
     jerusalemAshlar,
+    cliffLimestone,
+    sandstoneRock,
     darkPlinthStone,
-    tabletStone,
+    tabletStoneLeft,
+    tabletStoneRight,
     sacredVeil,
     ephodFabric,
+    royalBlueCloth,
     linenWall,
+    ramSkinRed,
+    goatHairDark,
+    tachashHide,
     bakedBread,
+    frankincenseResin,
+    almondBlossomWhite,
+    almondBudGreen,
     waterSurface,
     flameCore,
+    flameOuter,
     incenseEmber,
     incenseSmoke,
     onyxGem,
@@ -345,14 +470,25 @@ export function createSanctuaryMaterials(
     oliveWood,
     courtyardStone,
     jerusalemAshlar,
+    cliffLimestone,
+    sandstoneRock,
     darkPlinthStone,
-    tabletStone,
+    tabletStoneLeft,
+    tabletStoneRight,
     sacredVeil,
     ephodFabric,
+    royalBlueCloth,
     linenWall,
+    ramSkinRed,
+    goatHairDark,
+    tachashHide,
     bakedBread,
+    frankincenseResin,
+    almondBlossomWhite,
+    almondBudGreen,
     waterSurface,
     flameCore,
+    flameOuter,
     incenseEmber,
     incenseSmoke,
     onyxGem,

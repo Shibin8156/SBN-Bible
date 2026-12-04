@@ -15,6 +15,11 @@ import {
   getSuggestedQuestionsForUnit,
   type MeasureAiExplainResponse,
 } from "../lib/measures-ai";
+import { createPersistentAiCache } from "../lib/ai-study-cache";
+
+const measureAiClientCache = createPersistentAiCache<MeasureAiExplainResponse>("measures-ai", {
+  maxEntries: 60,
+});
 
 interface Props {
   locale: Locale;
@@ -55,15 +60,29 @@ export function MeasureAiAssistant({
     const trimmed = rawQuestion.trim();
     if (!trimmed || loading) return;
 
+    const cacheKey = `${unit.id}|${qty}|${locale}|${trimmed.toLowerCase()}`;
+    const cached = measureAiClientCache.get(cacheKey);
+    if (cached) {
+      setErrorMsg(null);
+      setActiveQuestion(trimmed);
+      setLastRequestedQuestion(trimmed);
+      setExplanation(cached);
+      return;
+    }
+
     setLoading(true);
     setErrorMsg(null);
     setActiveQuestion(trimmed);
     setLastRequestedQuestion(trimmed);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+
     try {
       const res = await fetch("/api/measures/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           unitId: unit.id,
           unitName: locale === "ml" ? unit.nameMl : unit.nameEn,
@@ -86,16 +105,22 @@ export function MeasureAiAssistant({
               : "Could not load the AI explanation right now.")
         );
       }
+      measureAiClientCache.set(cacheKey, data.explanation);
       setExplanation(data.explanation);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : locale === "ml"
-            ? "ഒരു തകരാർ സംഭവിച്ചു."
-            : "Something went wrong."
+        err instanceof DOMException && err.name === "AbortError"
+          ? locale === "ml"
+            ? "വിശദീകരണം ലഭിക്കാൻ കൂടുതൽ സമയം എടുത്തു. വീണ്ടും ശ്രമിക്കുക."
+            : "Request timed out. Please tap Retry."
+          : err instanceof Error
+            ? err.message
+            : locale === "ml"
+              ? "ഒരു തകരാർ സംഭവിച്ചു."
+              : "Something went wrong."
       );
     } finally {
+      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   }
