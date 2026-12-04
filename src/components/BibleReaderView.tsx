@@ -35,6 +35,7 @@ import {
   BookOpen,
   Bookmark,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Columns2,
@@ -870,240 +871,301 @@ export function BibleReaderView({
 
   return (
     <div className="transition-colors duration-300">
-      {/* Reader Workspace Toolbar */}
+      {/* Reader Workspace Toolbar — 3 Distinct Functional Zones */}
       <div
         ref={pickerWrapperRef}
-        className="no-print sticky top-14 z-30 border-b border-[#1b1815]/10 dark:border-white/10 bg-gradient-to-r from-[#f7f2e8]/94 via-[#f3efe8]/94 to-[#edf2f7]/94 dark:from-[#171411]/94 dark:via-[#12100e]/94 dark:to-[#13181f]/94 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(27,24,21,0.14)]"
+        className="no-print sticky top-14 z-30 border-b border-[#1b1815]/10 dark:border-white/10 bg-[#f6f2ea]/95 dark:bg-[#141210]/95 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(27,24,21,0.14)]"
       >
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-5 lg:px-6 py-1.5">
-          {/* Book + Chapter + Verse + Prev/Next Unified Capsule */}
-          <div className="inline-flex items-center rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/95 dark:bg-[#1c1916] p-0.5 min-w-0 max-w-full shadow-xs">
-            <button
-              type="button"
-              onClick={() => openPickerAt("book")}
-              aria-expanded={showBookPicker && pickerStep === "book"}
-              aria-label={locale === "ml" ? "പുസ്തകം തിരഞ്ഞെടുക്കുക" : "Select Bible book"}
-              className={`flex items-center gap-1.5 rounded-full pl-1 pr-2 py-0.5 text-xs sm:text-[13px] font-semibold max-w-[125px] sm:max-w-none shrink-0 cursor-pointer transition-colors ${
-                showBookPicker && pickerStep === "book"
-                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
-              }`}
-            >
-              <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full shrink-0 ${bookTheme.badgeClass}`}>
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <span className="truncate">{bookDisplayName}</span>
-            </button>
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 sm:px-5 lg:px-6 py-2">
+          {/* Zone 1: Warm Parchment & Bronze Passage Navigator (Book -> Chapter -> Verse) */}
+          <div
+            role="group"
+            aria-label={locale === "ml" ? "വാക്യവും അധ്യായവും തിരഞ്ഞെടുക്കുക" : "Passage and verse navigation"}
+            className="flex items-center justify-between sm:justify-start gap-1 rounded-xl border border-[#9a743b]/32 dark:border-[#d4b47b]/28 bg-[#f5ecdc] dark:bg-[#231c15] p-1 w-full sm:w-auto min-w-0 shadow-xs"
+          >
+            <div className="flex items-center min-w-0 flex-1 sm:flex-initial">
+              <button
+                type="button"
+                onClick={() => openPickerAt("book")}
+                aria-expanded={showBookPicker && pickerStep === "book"}
+                aria-label={locale === "ml" ? "പുസ്തകം തിരഞ്ഞെടുക്കുക" : "Select Bible book"}
+                className={`flex items-center gap-1.5 rounded-lg pl-1 pr-2 py-1 text-xs sm:text-[13px] font-semibold max-w-[140px] sm:max-w-none shrink-0 cursor-pointer transition-colors ${
+                  showBookPicker && pickerStep === "book"
+                    ? "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#161310] shadow-xs"
+                    : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#9a743b]/12 dark:hover:bg-white/10"
+                }`}
+              >
+                <span
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-md shrink-0 ${
+                    showBookPicker && pickerStep === "book"
+                      ? "bg-white/20 text-current"
+                      : "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#161310]"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span className="truncate">{bookDisplayName}</span>
+                <ChevronDown
+                  className={`h-3 w-3 shrink-0 opacity-70 transition-transform ${
+                    showBookPicker && pickerStep === "book" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
 
-            <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
+              <div className="mx-1 h-4 w-px bg-[#9a743b]/25 dark:bg-[#d4b47b]/25 shrink-0" />
 
-            <button
-              type="button"
-              onClick={() => openPickerAt("chapter")}
-              aria-expanded={showBookPicker && pickerStep === "chapter"}
-              aria-label={locale === "ml" ? "അധ്യായം തിരഞ്ഞെടുക്കുക" : "Select chapter"}
-              className={`rounded-full px-2 py-1 text-xs sm:text-[13px] font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
-                showBookPicker && pickerStep === "chapter"
-                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
-              }`}
-            >
-              {locale === "ml" ? `അ. ${chapter}` : `Ch. ${chapter}`}
-            </button>
+              <button
+                type="button"
+                onClick={() => openPickerAt("chapter")}
+                aria-expanded={showBookPicker && pickerStep === "chapter"}
+                aria-label={locale === "ml" ? "അധ്യായം തിരഞ്ഞെടുക്കുക" : "Select chapter"}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs sm:text-[13px] font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
+                  showBookPicker && pickerStep === "chapter"
+                    ? "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#161310] shadow-xs"
+                    : "text-[#4c3718] dark:text-[#ebd8b5] hover:bg-[#9a743b]/12 dark:hover:bg-white/10"
+                }`}
+              >
+                <span>{locale === "ml" ? `അ. ${chapter}` : `Ch. ${chapter}`}</span>
+                <ChevronDown
+                  className={`h-3 w-3 opacity-65 transition-transform ${
+                    showBookPicker && pickerStep === "chapter" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
 
-            <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
+              <div className="mx-1 h-4 w-px bg-[#9a743b]/25 dark:bg-[#d4b47b]/25 shrink-0" />
 
-            <button
-              type="button"
-              onClick={() => openPickerAt("verse")}
-              aria-expanded={showBookPicker && pickerStep === "verse"}
-              aria-label={locale === "ml" ? "വാക്യം തിരഞ്ഞെടുക്കുക" : "Jump to verse"}
-              className={`rounded-full px-2 py-1 text-xs font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
-                showBookPicker && pickerStep === "verse"
-                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
-                  : selectedVerses.length === 1
-                    ? "text-[#9a743b] dark:text-[#d4b47b] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
-                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
-              }`}
-            >
-              {selectedVerses.length === 1
-                ? locale === "ml"
-                  ? `വാ. ${selectedVerses[0]}`
-                  : `v.${selectedVerses[0]}`
-                : locale === "ml"
-                  ? "വാക്യം"
-                  : "Verse"}
-            </button>
+              <button
+                type="button"
+                onClick={() => openPickerAt("verse")}
+                aria-expanded={showBookPicker && pickerStep === "verse"}
+                aria-label={locale === "ml" ? "വാക്യം തിരഞ്ഞെടുക്കുക" : "Jump to verse"}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
+                  showBookPicker && pickerStep === "verse"
+                    ? "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#161310] shadow-xs"
+                    : selectedVerses.length === 1
+                      ? "bg-[#9a743b]/16 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f2d9a8] hover:bg-[#9a743b]/24"
+                      : "text-[#6b5332] dark:text-[#d4c2a3] hover:bg-[#9a743b]/12 dark:hover:bg-white/10"
+                }`}
+              >
+                <span>
+                  {selectedVerses.length === 1
+                    ? locale === "ml"
+                      ? `വാ. ${selectedVerses[0]}`
+                      : `v.${selectedVerses[0]}`
+                    : locale === "ml"
+                      ? "വാക്യം"
+                      : "Verse"}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 opacity-65 transition-transform ${
+                    showBookPicker && pickerStep === "verse" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
 
-            <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
-
-            <button
-              type="button"
-              disabled={chapter <= 1}
-              onClick={() => onChangeLocation(currentBook.slug, chapter - 1)}
-              aria-label="Previous chapter"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#1b1815] dark:text-[#f4efe6] disabled:opacity-35 hover:bg-[#eae3d7] dark:hover:bg-white/10 cursor-pointer transition-colors shrink-0"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              disabled={chapter >= currentBook.chapterCount}
-              onClick={() => onChangeLocation(currentBook.slug, chapter + 1)}
-              aria-label="Next chapter"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#1b1815] dark:text-[#f4efe6] disabled:opacity-35 hover:bg-[#eae3d7] dark:hover:bg-white/10 cursor-pointer transition-colors shrink-0"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-0.5 rounded-lg bg-[#e9dcc4]/80 dark:bg-black/25 p-0.5 shrink-0">
+              <button
+                type="button"
+                disabled={chapter <= 1}
+                onClick={() => onChangeLocation(currentBook.slug, chapter - 1)}
+                aria-label="Previous chapter"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#4c3718] dark:text-[#ebd8b5] disabled:opacity-35 hover:bg-white/70 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={chapter >= currentBook.chapterCount}
+                onClick={() => onChangeLocation(currentBook.slug, chapter + 1)}
+                aria-label="Next chapter"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#4c3718] dark:text-[#ebd8b5] disabled:opacity-35 hover:bg-white/70 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Translation, Parallel Compare & Comfort Controls — Compact Segmented Strip */}
-          <div className="inline-flex flex-nowrap items-center justify-between sm:justify-start gap-0.5 sm:gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/92 dark:bg-[#1c1916]/95 p-0.5 w-full sm:w-auto overflow-x-auto no-scrollbar shadow-xs">
-            <select
-              aria-label="Primary translation"
-              value={primaryId}
-              onChange={(e) => setPrimaryId(e.target.value)}
-              className={`h-7 ${compareId ? "max-w-[74px]" : "max-w-[94px]"} sm:max-w-[176px] truncate rounded-full bg-transparent hover:bg-[#eae3d7]/70 dark:hover:bg-white/8 px-2 sm:px-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] focus:outline-none cursor-pointer [&>option]:bg-[#faf7f2] dark:[&>option]:bg-[#1c1916]`}
+          {/* Zone 2 & 3: Cool Lapis-Slate Bible Version Selector + Quiet Utility Strip */}
+          <div className="flex w-full sm:w-auto flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2">
+            {/* Zone 2: Cool Slate-Blue Bible Version & Parallel Edition Control */}
+            <div
+              role="group"
+              aria-label={locale === "ml" ? "ബൈബിൾ പതിപ്പ് തിരഞ്ഞെടുക്കുക" : "Bible version selector"}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#295173]/28 dark:border-[#85b2d9]/28 bg-[#eaf0f6] dark:bg-[#131d27] p-1 shrink-0 max-w-full shadow-xs"
             >
-              <optgroup label={locale === "ml" ? "English Editions" : "English Editions"}>
-                {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.code} — {t.nativeName}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={locale === "ml" ? "മലയാളം പതിപ്പുകൾ" : "Malayalam Editions"}>
-                {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.code} — {t.nativeName}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+              <div className="relative inline-flex items-center rounded-lg border border-[#295173]/18 dark:border-[#85b2d9]/20 bg-white/90 dark:bg-[#0c131b] pl-2 pr-1.5 h-7 min-w-0">
+                <Languages
+                  className="h-3.5 w-3.5 text-[#224869] dark:text-[#8ebae0] mr-1.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="hidden lg:inline text-[11px] font-medium text-[#224869]/75 dark:text-[#8ebae0]/80 mr-1 whitespace-nowrap">
+                  {locale === "ml" ? "പതിപ്പ്:" : "Version:"}
+                </span>
+                <select
+                  aria-label="Primary translation"
+                  value={primaryId}
+                  onChange={(e) => setPrimaryId(e.target.value)}
+                  className={`appearance-none bg-transparent pr-4 text-xs font-semibold text-[#18354f] dark:text-[#d9ebfb] focus:outline-none cursor-pointer [&>option]:bg-[#faf7f2] dark:[&>option]:bg-[#1c1916] ${
+                    compareId ? "max-w-[78px] sm:max-w-[140px]" : "max-w-[126px] sm:max-w-[205px]"
+                  } truncate`}
+                >
+                  <optgroup label={locale === "ml" ? "English Editions" : "English Editions"}>
+                    {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.code} — {t.nativeName}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={locale === "ml" ? "മലയാളം പതിപ്പുകൾ" : "Malayalam Editions"}>
+                    {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.code} — {t.nativeName}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#224869]/75 dark:text-[#8ebae0]/75"
+                  aria-hidden="true"
+                />
+              </div>
 
-            <div className="hidden sm:block h-4 w-px bg-[#1b1815]/10 dark:bg-white/10 shrink-0" />
-
-            <button
-              type="button"
-              onClick={() =>
-                setCompareId((c) => (c ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal"))
-              }
-              className={`inline-flex h-7 items-center gap-1 rounded-full px-2 sm:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                compareId
-                  ? "bg-gradient-to-r from-[#295173] to-[#1e3d59] text-[#faf7f2] shadow-xs dark:from-[#85b2d9] dark:to-[#6596c2] dark:text-[#12161c]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10"
-              }`}
-            >
-              <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{compareId ? copy.stopCompare : copy.compare}</span>
-            </button>
-
-            {compareId && (
-              <select
-                aria-label="Comparison translation"
-                value={compareId}
-                onChange={(e) => setCompareId(e.target.value)}
-                className="h-7 max-w-[74px] truncate rounded-full border border-[#295173]/25 dark:border-[#85b2d9]/25 bg-[#eef4fa] dark:bg-[#16202a] px-2 text-xs font-semibold text-[#1b3c59] dark:text-[#a2c8eb] focus:outline-none cursor-pointer"
+              <button
+                type="button"
+                onClick={() =>
+                  setCompareId((c) => (c ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal"))
+                }
+                className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 sm:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  compareId
+                    ? "bg-[#1e3d59] text-[#faf7f2] shadow-xs dark:bg-[#85b2d9] dark:text-[#101820]"
+                    : "text-[#1e3d59] dark:text-[#b4d4f0] hover:bg-[#295173]/12 dark:hover:bg-white/10"
+                }`}
               >
-                <optgroup label="English">
-                  {TRANSLATIONS.filter((t) => t.languageCode === "en" && t.id !== primaryId).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.code}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="മലയാളം">
-                  {TRANSLATIONS.filter((t) => t.languageCode === "ml" && t.id !== primaryId).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.code}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            )}
+                <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{compareId ? copy.stopCompare : copy.compare}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handleToggleSpeech}
-              aria-label={speaking ? "Stop reading aloud" : copy.audioListen}
-              className={`inline-flex h-7 w-7 sm:w-auto items-center justify-center gap-1 rounded-full px-0 sm:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                speaking
-                  ? "bg-gradient-to-r from-[#c7a46b] to-[#9a743b] text-[#faf7f2] shadow-xs dark:from-[#e2c287] dark:to-[#c7a46b] dark:text-[#12100e]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10"
-              }`}
-            >
-              {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{copy.audioListen}</span>
-            </button>
+              {compareId && (
+                <div className="relative inline-flex items-center rounded-lg border border-[#295173]/30 dark:border-[#85b2d9]/30 bg-white dark:bg-[#0c131b] px-2 h-7">
+                  <select
+                    aria-label="Comparison translation"
+                    value={compareId}
+                    onChange={(e) => setCompareId(e.target.value)}
+                    className="appearance-none bg-transparent pr-3.5 max-w-[68px] truncate text-xs font-semibold text-[#1b3c59] dark:text-[#a2c8eb] focus:outline-none cursor-pointer [&>option]:bg-[#faf7f2] dark:[&>option]:bg-[#1c1916]"
+                  >
+                    <optgroup label="English">
+                      {TRANSLATIONS.filter((t) => t.languageCode === "en" && t.id !== primaryId).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.code}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="മലയാളം">
+                      {TRANSLATIONS.filter((t) => t.languageCode === "ml" && t.id !== primaryId).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.code}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-1 h-3 w-3 text-[#224869]/75 dark:text-[#8ebae0]/75"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
+            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setShowSettings((s) => !s);
-                setShowBookPicker(false);
-              }}
-              aria-label={copy.settings}
-              className={`inline-flex h-7 w-7 items-center justify-center rounded-full cursor-pointer transition-colors shrink-0 ${
-                showSettings
-                  ? "bg-[#9a743b]/15 text-[#9a743b] dark:text-[#d4b47b]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10"
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-            </button>
+            {/* Zone 3: Quiet Workspace Utility Controls */}
+            <div className="inline-flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleSpeech}
+                aria-label={speaking ? "Stop reading aloud" : copy.audioListen}
+                className={`inline-flex h-8 w-8 sm:w-auto items-center justify-center gap-1 rounded-lg px-0 sm:px-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  speaking
+                    ? "bg-[#9a743b] text-[#faf7f2] shadow-xs dark:bg-[#d4b47b] dark:text-[#12100e]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white"
+                }`}
+              >
+                {speaking ? <Square className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                <span className="hidden lg:inline">{copy.audioListen}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Toggle light or dark mode"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10 cursor-pointer transition-colors shrink-0"
-            >
-              {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-[#d4b47b]" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSettings((s) => !s);
+                  setShowBookPicker(false);
+                }}
+                aria-label={copy.settings}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer transition-colors shrink-0 ${
+                  showSettings
+                    ? "bg-[#9a743b]/16 text-[#9a743b] dark:text-[#d4b47b]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white"
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              aria-label="Print chapter"
-              className="hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-full text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10 cursor-pointer transition-colors shrink-0"
-            >
-              <Printer className="h-3.5 w-3.5" />
-            </button>
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label="Toggle light or dark mode"
+                className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors shrink-0"
+              >
+                {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-[#d4b47b]" /> : <Moon className="h-3.5 w-3.5" />}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setDistractionFree((d) => !d)}
-              aria-pressed={distractionFree}
-              aria-label={distractionFree ? copy.exitFullscreen : copy.distractionFree}
-              className={`inline-flex h-7 w-7 items-center justify-center rounded-full cursor-pointer transition-colors shrink-0 ${
-                distractionFree
-                  ? "bg-[#1b1815] text-[#f3efe8] shadow-xs dark:bg-[#f3efe8] dark:text-[#1b1815]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10"
-              }`}
-            >
-              {distractionFree ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                aria-label="Print chapter"
+                className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors shrink-0"
+              >
+                <Printer className="h-3.5 w-3.5" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowSideNotes((s) => !s)}
-              aria-pressed={showSideNotes}
-              title={
-                locale === "ml"
-                  ? "അധ്യായത്തിന്റെ വശങ്ങളിലുള്ള പഠന കുറിപ്പുകളും ഭൂപടവും"
-                  : "Toggle chapter side study notes, names, map & cross-references"
-              }
-              className={`inline-flex h-7 w-7 md:w-auto items-center justify-center gap-1 rounded-full px-0 md:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                showSideNotes
-                  ? "bg-[#2e5a44] text-[#faf7f2] shadow-xs dark:bg-[#7ec49f] dark:text-[#111915]"
-                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/80 dark:hover:bg-white/10"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">
-                {locale === "ml" ? "പഠന വശങ്ങൾ" : "Study Sides"}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setDistractionFree((d) => !d)}
+                aria-pressed={distractionFree}
+                aria-label={distractionFree ? copy.exitFullscreen : copy.distractionFree}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer transition-colors shrink-0 ${
+                  distractionFree
+                    ? "bg-[#1b1815]/10 text-[#1b1815] dark:bg-white/14 dark:text-[#f4efe6]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10"
+                }`}
+              >
+                {distractionFree ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSideNotes((s) => !s)}
+                aria-pressed={showSideNotes}
+                title={
+                  locale === "ml"
+                    ? "അധ്യായത്തിന്റെ വശങ്ങളിലുള്ള പഠന കുറിപ്പുകളും ഭൂപടവും"
+                    : "Toggle chapter side study notes, names, map & cross-references"
+                }
+                className={`inline-flex h-8 w-8 md:w-auto items-center justify-center gap-1.5 rounded-lg px-0 md:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  showSideNotes
+                    ? "bg-[#2e5a44] text-[#faf7f2] shadow-xs dark:bg-[#7ec49f] dark:text-[#111915]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">
+                  {locale === "ml" ? "പഠന വശങ്ങൾ" : "Study Sides"}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
