@@ -1973,7 +1973,7 @@ export function BibleReaderView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="no-print fixed bottom-[68px] md:bottom-5 inset-x-0 z-40 mx-auto max-w-3xl px-3 sm:px-4 flex flex-col gap-2.5 pointer-events-none"
+            className="no-print fixed bottom-[66px] md:bottom-4 inset-x-0 z-40 mx-auto max-w-3xl px-3 sm:px-4 flex flex-col gap-1.5 pointer-events-none"
           >
             {/* Compact Character / Place / Measurement Quick Overview Popup */}
             {selectedEntities.length > 0 && dismissedEntityKey !== selectedVerseSignature && (() => {
@@ -2031,13 +2031,13 @@ export function BibleReaderView({
                   : title;
 
               return (
-                <div className="pointer-events-auto surface-panel max-h-[42vh] sm:max-h-[45vh] overflow-y-auto rounded-[22px] sm:rounded-[24px] p-3.5 sm:p-5 shadow-2xl shadow-black/25 border border-[#1b1815]/12 dark:border-white/14">
-                  <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[#1b1815]/10 dark:border-white/10">
+                <div className="pointer-events-auto max-h-[40vh] sm:max-h-[44vh] overflow-y-auto rounded-2xl border border-[#9a743b]/32 dark:border-[#d4b47b]/28 bg-[#f6ede0] dark:bg-[#241d15] p-3 sm:p-3.5 shadow-[0_14px_34px_-12px_rgba(27,24,21,0.28)] dark:shadow-[0_18px_40px_-10px_rgba(0,0,0,0.65)]">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#9a743b]/18 dark:border-[#d4b47b]/16">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${
                           isChar
-                            ? "bg-[#9a743b]/14 text-[#9a743b] dark:text-[#d4b47b]"
+                            ? "bg-[#9a743b]/16 text-[#855e25] dark:text-[#d4b47b]"
                             : isMeasure
                               ? "bg-[#0d9488]/15 text-[#0f766e] dark:text-[#2dd4bf]"
                               : "bg-[#4f6f52]/15 text-[#3a5a40] dark:text-[#a3c9a8]"
@@ -2051,7 +2051,7 @@ export function BibleReaderView({
                           <MapPin className="h-3.5 w-3.5" />
                         )}
                       </span>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92] truncate">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#635645] dark:text-[#bfb29f] truncate">
                         {locale === "ml"
                           ? `${selectedRefLabel} — കണ്ടെത്തിയ പരാമർശങ്ങൾ (${selectedEntities.length})`
                           : `Mentioned in ${selectedRefLabel} (${selectedEntities.length})`}
@@ -2061,14 +2061,14 @@ export function BibleReaderView({
                       type="button"
                       onClick={() => setDismissedEntityKey(selectedVerseSignature)}
                       aria-label="Dismiss overview popup"
-                      className="rounded-full p-1 text-[#6b6257] hover:bg-[#eae3d7] dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#635645] dark:text-[#bfb29f] hover:bg-[#9a743b]/14 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
                   {selectedEntities.length > 1 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-1">
                       {selectedEntities.map((item, idx) => {
                         const selected = idx === Math.min(activeEntityIdx, selectedEntities.length - 1);
                         const chipLabel =
@@ -2088,12 +2088,12 @@ export function BibleReaderView({
                             key={`${item.kind}-${item.id}`}
                             type="button"
                             onClick={() => setActiveEntityIdx(idx)}
-                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium cursor-pointer transition-colors ${
                               selected
                                 ? item.kind === "measurement"
                                   ? "bg-[#0d9488] text-white"
                                   : "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815]"
-                                : "bg-[#eae3d7]/75 dark:bg-white/8 text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7] dark:hover:bg-white/14"
+                                : "bg-white/75 dark:bg-white/8 text-[#4a4136] dark:text-[#cfc7bc] hover:bg-white dark:hover:bg-white/14"
                             }`}
                           >
                             {item.kind === "character" ? (
@@ -2110,10 +2110,10 @@ export function BibleReaderView({
                     </div>
                   )}
 
-                  <div className="mt-3 flex items-start gap-3 sm:gap-3.5">
+                  <div className="mt-2 flex items-start gap-2.5 sm:gap-3">
                     {isMeasure ? (
-                      <div className="h-16 w-16 sm:h-24 sm:w-24 shrink-0 rounded-2xl border border-[#0d9488]/30 bg-gradient-to-br from-[#0d9488]/15 via-[#faf7f2] to-[#c7a46b]/18 dark:from-[#0d9488]/20 dark:via-[#1c1916] dark:to-[#d4b47b]/14 flex flex-col items-center justify-center p-1.5 sm:p-2 text-center">
-                        <Scale className="h-4 w-4 sm:h-5 sm:w-5 text-[#0f766e] dark:text-[#2dd4bf] mb-0.5 sm:mb-1" />
+                      <div className="h-14 w-14 sm:h-20 sm:w-20 shrink-0 rounded-xl border border-[#0d9488]/30 bg-gradient-to-br from-[#0d9488]/15 via-[#faf7f2] to-[#c7a46b]/18 dark:from-[#0d9488]/20 dark:via-[#1c1916] dark:to-[#d4b47b]/14 flex flex-col items-center justify-center p-1.5 text-center">
+                        <Scale className="h-4 w-4 sm:h-5 sm:w-5 text-[#0f766e] dark:text-[#2dd4bf] mb-0.5" />
                         <span className="text-[11px] sm:text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] leading-tight line-clamp-1">
                           {activeItem.measurement.originalScript}
                         </span>
@@ -2126,15 +2126,15 @@ export function BibleReaderView({
                         src={imageUrl}
                         alt={imageAlt}
                         referrerPolicy="no-referrer"
-                        className="h-16 w-16 sm:h-24 sm:w-24 shrink-0 rounded-2xl object-cover border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7] dark:bg-[#26221d]"
+                        className="h-14 w-14 sm:h-20 sm:w-20 shrink-0 rounded-xl object-cover border border-[#9a743b]/20 dark:border-white/12 bg-[#eae3d7] dark:bg-[#26221d]"
                       />
                     )}
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <p
                         className={`text-[11px] font-semibold uppercase tracking-[0.14em] truncate ${
                           isMeasure
                             ? "text-[#0f766e] dark:text-[#2dd4bf]"
-                            : "text-[#9a743b] dark:text-[#d4b47b]"
+                            : "text-[#855e25] dark:text-[#d4b47b]"
                         }`}
                       >
                         {eyebrow}
@@ -2146,16 +2146,16 @@ export function BibleReaderView({
                         className={`text-xs font-medium truncate ${
                           isMeasure
                             ? "font-mono-tabular text-[#0f766e] dark:text-[#2dd4bf]"
-                            : "text-[#6b6257] dark:text-[#a99f92]"
+                            : "text-[#635645] dark:text-[#b5a998]"
                         }`}
                       >
                         {subtitle}
                       </p>
-                      <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed line-clamp-3">
+                      <p className="text-xs sm:text-sm text-[#4a4136] dark:text-[#cfc7bc] leading-snug line-clamp-2 sm:line-clamp-3">
                         {summary}
                       </p>
-                      <div className="pt-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <span className="text-[11px] text-[#6b6257] dark:text-[#a99f92] truncate">
+                      <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                        <span className="text-[11px] text-[#635645] dark:text-[#b5a998] truncate">
                           {isChar
                             ? `${activeItem.character.definingMoments.length} ${locale === "ml" ? "പ്രധാന സംഭവങ്ങൾ" : "defining moments"} · ${activeItem.character.booksAppearingIn.length} ${locale === "ml" ? "പുസ്തകങ്ങൾ" : "books"}`
                             : isMeasure
@@ -2178,7 +2178,7 @@ export function BibleReaderView({
                               onOpenPlaceProfile(activeItem.id);
                             }
                           }}
-                          className={`inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 cursor-pointer transition-opacity ${
+                          className={`inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold hover:opacity-90 cursor-pointer transition-opacity ${
                             isMeasure
                               ? "bg-[#0d9488] text-white"
                               : "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815]"
@@ -2202,19 +2202,21 @@ export function BibleReaderView({
               );
             })()}
 
-            <div className="pointer-events-auto surface-panel rounded-[22px] sm:rounded-[24px] p-3 sm:p-4 shadow-2xl shadow-black/25">
-              <div className="mb-2.5 flex items-center justify-between text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                <span className="font-mono-tabular text-[#9a743b] dark:text-[#d4b47b]">{selectedRefLabel}</span>
+            <div className="pointer-events-auto rounded-2xl border border-[#295173]/30 dark:border-[#85b2d9]/28 bg-[#e6eef6] dark:bg-[#131d28] px-3 py-2.5 sm:px-4 sm:py-2.5 shadow-[0_16px_36px_-12px_rgba(24,53,79,0.26)] dark:shadow-[0_20px_44px_-10px_rgba(0,0,0,0.7)]">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="font-mono-tabular text-[#1e3d59] dark:text-[#8ebae0]">{selectedRefLabel}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedVerses([])}
-                  className="text-[#6b6257] hover:text-[#1b1815] dark:hover:text-[#f4efe6] cursor-pointer"
+                  aria-label={locale === "ml" ? "അടയ്ക്കുക" : "Close bookmarks & verse actions"}
+                  title={copy.clear}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#4b6075] dark:text-[#9cb6cf] hover:bg-[#295173]/12 dark:hover:bg-white/10 hover:text-[#18354f] dark:hover:text-white cursor-pointer transition-colors"
                 >
-                  {copy.clear}
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {VERSE_HIGHLIGHT_SWATCHES.map((swatch) => (
                   <button
                     key={swatch.id}
@@ -2229,7 +2231,7 @@ export function BibleReaderView({
                 <button
                   type="button"
                   onClick={handleToggleBookmark}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#9a743b]/22 dark:border-[#d4b47b]/25 bg-[#faf4e8]/90 dark:bg-[#262018] px-3 py-1.5 text-xs font-medium text-[#7d5721] dark:text-[#e2c287] hover:border-[#9a743b] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#9a743b]/28 dark:border-[#d4b47b]/30 bg-[#faf4e8] dark:bg-[#262018] px-2.5 py-1 text-xs font-medium text-[#7d5721] dark:text-[#e2c287] hover:border-[#9a743b] cursor-pointer transition-colors"
                 >
                   <Bookmark className="h-3.5 w-3.5" /> {copy.bookmark}
                 </button>
@@ -2237,7 +2239,7 @@ export function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => setShowNoteEditor((s) => !s)}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#295173]/22 dark:border-[#85b2d9]/25 bg-[#eef4f9]/90 dark:bg-[#16202a] px-3 py-1.5 text-xs font-medium text-[#224869] dark:text-[#8ebae0] hover:border-[#295173] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#295173]/28 dark:border-[#85b2d9]/30 bg-white/90 dark:bg-[#192634] px-2.5 py-1 text-xs font-medium text-[#1e3d59] dark:text-[#9cc5ea] hover:border-[#295173] cursor-pointer transition-colors"
                 >
                   <StickyNote className="h-3.5 w-3.5" /> {copy.note}
                 </button>
@@ -2245,7 +2247,7 @@ export function BibleReaderView({
                 <button
                   type="button"
                   onClick={handleCopySelected}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/85 dark:bg-white/6 px-3 py-1.5 text-xs font-medium hover:border-[#9a743b] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#295173]/22 dark:border-white/14 bg-white/85 dark:bg-white/8 px-2.5 py-1 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#295173] cursor-pointer transition-colors"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? copy.copied : copy.copy}
@@ -2255,7 +2257,7 @@ export function BibleReaderView({
                   <button
                     type="button"
                     onClick={() => onOpenOriginalLang(firstSelectedKey)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#9a4a31]/22 dark:border-[#e08d72]/25 bg-[#faf2ef]/90 dark:bg-[#271b18] px-3 py-1.5 text-xs font-medium text-[#94422a] dark:text-[#e79d84] hover:border-[#9a4a31] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#9a4a31]/25 dark:border-[#e08d72]/28 bg-[#faf2ef] dark:bg-[#271b18] px-2.5 py-1 text-xs font-medium text-[#94422a] dark:text-[#e79d84] hover:border-[#9a4a31] cursor-pointer transition-colors"
                   >
                     <Languages className="h-3.5 w-3.5" /> {copy.originalLang}
                   </button>
@@ -2265,7 +2267,7 @@ export function BibleReaderView({
                   <button
                     type="button"
                     onClick={() => onOpenCrossRefs(firstSelectedKey)}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#2e5a44]/22 dark:border-[#7ec49f]/25 bg-[#eff7f3]/90 dark:bg-[#15231c] px-3 py-1.5 text-xs font-medium text-[#26513c] dark:text-[#88cca8] hover:border-[#2e5a44] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#2e5a44]/25 dark:border-[#7ec49f]/28 bg-[#eff7f3] dark:bg-[#15231c] px-2.5 py-1 text-xs font-medium text-[#26513c] dark:text-[#88cca8] hover:border-[#2e5a44] cursor-pointer transition-colors"
                   >
                     <GitBranch className="h-3.5 w-3.5" /> {copy.crossRefs}
                   </button>
@@ -2274,7 +2276,7 @@ export function BibleReaderView({
                 <button
                   type="button"
                   onClick={() => onOpenStudyMentor(selectedKeys, primaryId)}
-                  className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#e5c78f] via-[#c7a46b] to-[#b58c4c] px-4 py-1.5 text-xs font-semibold text-[#1b1815] shadow-md hover:brightness-105 cursor-pointer transition-all"
+                  className="w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#e5c78f] via-[#c7a46b] to-[#b58c4c] px-3.5 py-1 text-xs font-semibold text-[#1b1815] shadow-md hover:brightness-105 cursor-pointer transition-all"
                 >
                   <GraduationCap className="h-3.5 w-3.5" />
                   <span>{copy.studyMentor}</span>
@@ -2282,7 +2284,7 @@ export function BibleReaderView({
               </div>
 
               {showNoteEditor && (
-                <div className="mt-3 flex flex-wrap sm:flex-nowrap items-center gap-2 border-t border-[#1b1815]/10 dark:border-white/10 pt-3">
+                <div className="mt-2 flex flex-wrap sm:flex-nowrap items-center gap-2 border-t border-[#295173]/18 dark:border-white/10 pt-2">
                   <input
                     type="text"
                     value={noteDraft}
@@ -2292,7 +2294,7 @@ export function BibleReaderView({
                         ? "പഠന കുറിപ്പ് എഴുതുക അല്ലെങ്കിൽ സംസാരിക്കുക..."
                         : "Write or dictate a private study note..."
                     }
-                    className="min-w-[160px] flex-1 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#f3efe8] dark:bg-[#12100e] px-3.5 sm:px-4 py-1.5 text-sm text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
+                    className="min-w-[160px] flex-1 rounded-full border border-[#295173]/25 dark:border-white/14 bg-white dark:bg-[#0d141c] px-3.5 py-1 text-sm text-[#1b1815] dark:text-[#f4efe6] focus:border-[#295173] focus:outline-none"
                   />
                   <VoiceMicButton
                     locale={locale}
@@ -2304,7 +2306,7 @@ export function BibleReaderView({
                   <button
                     type="button"
                     onClick={handleSaveNote}
-                    className="rounded-full bg-[#9a743b] dark:bg-[#c7a46b] px-4 py-1.5 text-xs font-semibold text-[#faf7f2] dark:text-[#12100e] cursor-pointer whitespace-nowrap"
+                    className="rounded-full bg-[#1e3d59] dark:bg-[#85b2d9] px-3.5 py-1 text-xs font-semibold text-[#faf7f2] dark:text-[#101820] cursor-pointer whitespace-nowrap"
                   >
                     Save Note
                   </button>
