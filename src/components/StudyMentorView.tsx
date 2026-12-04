@@ -4,6 +4,7 @@ import type { CanonBook, Locale, StudyResult } from "../types/bible";
 import { CANON_66, TRANSLATIONS, findBookBySlugOrQuery } from "../data/canon";
 import { UI_COPY } from "../data/i18n";
 import { offlineDb } from "../lib/offline-db";
+import { CURATED_CHAPTERS } from "../data/scripture-corpus";
 import { createPersistentAiCache } from "../lib/ai-study-cache";
 import { consumeNdjsonOrJson } from "../lib/ndjson-stream";
 import { VoiceMicButton } from "./VoiceMicButton";
@@ -24,6 +25,10 @@ import {
   parsePassageRefOrRange,
   type VerseSelection,
 } from "../lib/passage-selection";
+import {
+  buildPickerCacheKey,
+  getEstimatedVerseCountFallback,
+} from "../lib/verse-navigation";
 import {
   ArrowRight,
   BookOpen,
@@ -72,6 +77,7 @@ export function StudyMentorView({
   const [selectedChapter, setSelectedChapter] = useState(initialChapter);
   const [verseSelection, setVerseSelection] = useState<VerseSelection>(initialSelection);
   const [chapterVerseCount, setChapterVerseCount] = useState<number>(54);
+  const [chapterVersesLoading, setChapterVersesLoading] = useState<boolean>(false);
 
   // 3-in-1 Expandable Grid state
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -92,6 +98,7 @@ export function StudyMentorView({
     initialSelection.mode === "range" ? String(initialSelection.end) : "10"
   );
   const smartBarWrapperRef = useRef<HTMLDivElement | null>(null);
+  const pickerStepScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [translationId, setTranslationId] = useState(initialTranslation);
   const [studyLanguage, setStudyLanguage] = useState<Locale>(locale);
@@ -159,38 +166,68 @@ export function StudyMentorView({
     return CANON_66.filter((b) => b.testament === testamentFilter);
   }, [testamentFilter]);
 
+  // Reset picker grid scroll to top when switching steps so no downward scroll is needed
+  useEffect(() => {
+    if (!pickerOpen) return;
+    pickerStepScrollRef.current?.scrollTo({ top: 0 });
+  }, [pickerOpen, pickerStep, selectedBook.id, selectedChapter]);
+
   // Keep verse selector populated with exact verse count for the chosen Book + Chapter
   useEffect(() => {
     if (entryType !== "passage") return;
     let cancelled = false;
-    const fallbackCount =
-      selectedBook.id === "PSA" && selectedChapter === 119 ? 176 : 50;
+    const cacheKey = buildPickerCacheKey("en-web", selectedBook.id, selectedChapter);
+    const fallbackCount = getEstimatedVerseCountFallback(selectedBook.id, selectedChapter);
 
     async function loadChapterVerseCount() {
+      setChapterVersesLoading(true);
       try {
-        const cached = await offlineDb.cachedChapters.get(
-          `en-web:${selectedBook.id}:${selectedChapter}`
-        );
+        const cached = await offlineDb.cachedChapters.get(cacheKey);
         if (!cancelled && cached?.verses?.length) {
           setChapterVerseCount(cached.verses.length);
+          setChapterVersesLoading(false);
+          return;
+        }
+        const curated = CURATED_CHAPTERS[cacheKey];
+        if (!cancelled && curated?.length) {
+          setChapterVerseCount(curated.length);
+          setChapterVersesLoading(false);
           return;
         }
         const resp = await fetch(
           `/api/bible/chapter?book=${encodeURIComponent(selectedBook.slug)}&chapter=${selectedChapter}&versions=en-web`
         );
         if (!resp.ok || cancelled) {
-          if (!cancelled) setChapterVerseCount(fallbackCount);
+          if (!cancelled) {
+            setChapterVerseCount(fallbackCount);
+            setChapterVersesLoading(false);
+          }
           return;
         }
         const data = (await resp.json()) as {
-          translations?: Record<string, { verses?: { verse: number }[] }>;
+          translations?: Record<string, { verses?: { verse: number; verseKey: string; text: string; sectionHeading?: string }[] }>;
         };
-        const count = data.translations?.["en-web"]?.verses?.length;
+        const verses = data.translations?.["en-web"]?.verses;
+        if (verses && verses.length > 0) {
+          await offlineDb.cachedChapters.put({
+            id: cacheKey,
+            translationId: "en-web",
+            bookId: selectedBook.id,
+            chapter: selectedChapter,
+            verses,
+            cachedAt: Date.now(),
+          });
+        }
+        const count = verses?.length;
         if (!cancelled) {
           setChapterVerseCount(count && count > 0 ? count : fallbackCount);
+          setChapterVersesLoading(false);
         }
       } catch {
-        if (!cancelled) setChapterVerseCount(fallbackCount);
+        if (!cancelled) {
+          setChapterVerseCount(fallbackCount);
+          setChapterVersesLoading(false);
+        }
       }
     }
 
@@ -833,7 +870,10 @@ export function StudyMentorView({
                             : "No matching book found. You can still submit your typed query directly."}
                         </p>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto pr-1">
+                        <div
+                          ref={pickerStepScrollRef}
+                          className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto pr-1"
+                        >
                           {filteredBooks.map((book) => {
                             const isSelected = book.id === selectedBook.id;
                             const bookIndex = CANON_66.findIndex((b) => b.id === book.id) + 1;
@@ -883,7 +923,10 @@ export function StudyMentorView({
                           ← {locale === "ml" ? "പുസ്തകങ്ങൾ" : "Change book"}
                         </button>
                       </div>
-                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                      <div
+                        ref={pickerStepScrollRef}
+                        className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1"
+                      >
                         {Array.from({ length: selectedBook.chapterCount }, (_, idx) => idx + 1).map(
                           (ch) => {
                             const isSelected = ch === selectedChapter;
@@ -1055,9 +1098,22 @@ export function StudyMentorView({
                         </div>
                       )}
 
-                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1">
-                        {Array.from({ length: effectiveVerseCount }, (_, idx) => idx + 1).map(
-                          (v) => {
+                      {chapterVersesLoading ? (
+                        <div className="flex items-center gap-2 py-5 text-xs text-[#b5aba0]">
+                          <Loader2 className="h-4 w-4 animate-spin text-[#c7a46b]" />
+                          <span>
+                            {locale === "ml"
+                              ? `${selectedBook.nameMl} ${selectedChapter}-ലെ വാക്യങ്ങൾ തയ്യാറാക്കുന്നു...`
+                              : `Loading verses for ${selectedBook.nameEn} ${selectedChapter}...`}
+                          </span>
+                        </div>
+                      ) : (
+                        <div
+                          ref={pickerStepScrollRef}
+                          className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-56 overflow-y-auto pr-1"
+                        >
+                          {Array.from({ length: effectiveVerseCount }, (_, idx) => idx + 1).map(
+                            (v) => {
                             const isEndpoint =
                               rangeStartDraft !== null
                                 ? v === rangeStartDraft
@@ -1113,7 +1169,8 @@ export function StudyMentorView({
                             );
                           }
                         )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </motion.div>

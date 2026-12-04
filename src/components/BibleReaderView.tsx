@@ -23,6 +23,14 @@ import {
   getBookCategoryTheme,
 } from "../lib/bible-themes";
 import {
+  buildPickerCacheKey,
+  getChapterNumbersForBook,
+  getEstimatedVerseCountFallback,
+  parseQuickJumpTarget,
+  resolveVerseNumbersForPicker,
+  type ReaderPickerStep,
+} from "../lib/verse-navigation";
+import {
   ArrowRight,
   BookOpen,
   Bookmark,
@@ -111,6 +119,16 @@ export function BibleReaderView({
   const [showVerseNumbers, setShowVerseNumbers] = useState(true);
   const [showHeadings, setShowHeadings] = useState(true);
   const [showBookPicker, setShowBookPicker] = useState(false);
+  const [pickerStep, setPickerStep] = useState<ReaderPickerStep>("book");
+  const [pickerBookSlug, setPickerBookSlug] = useState<string>(currentBook.slug);
+  const [pickerChapter, setPickerChapter] = useState<number>(chapter);
+  const [pickerTestamentFilter, setPickerTestamentFilter] = useState<"ALL" | "OT" | "NT">("ALL");
+  const [pickerVerseNumbers, setPickerVerseNumbers] = useState<number[]>([]);
+  const [pickerVersesLoading, setPickerVersesLoading] = useState(false);
+  const [pickerVersesEstimated, setPickerVersesEstimated] = useState(false);
+  const pickerWrapperRef = useRef<HTMLDivElement | null>(null);
+  const pickerScrollRef = useRef<HTMLDivElement | null>(null);
+  const pickerVerseCacheRef = useRef<Map<string, number[]>>(new Map());
   const [showSettings, setShowSettings] = useState(false);
   const [distractionFree, setDistractionFree] = useState(true);
   const [showSideNotes, setShowSideNotes] = useState(true);
@@ -145,11 +163,15 @@ export function BibleReaderView({
     [primaryId, compareId]
   );
 
+  // Sync highlighted/selected verse without reloading the chapter
+  useEffect(() => {
+    setSelectedVerses(highlightVerse ? [highlightVerse] : []);
+    setShowNoteEditor(false);
+  }, [currentBook.id, chapter, highlightVerse]);
+
   // Sync reading position & fetch chapter data (with offline Dexie cache fallback)
   useEffect(() => {
     let cancelled = false;
-    setSelectedVerses(highlightVerse ? [highlightVerse] : []);
-    setShowNoteEditor(false);
 
     offlineDb.readingPosition.put({
       id: "last_position",
@@ -239,7 +261,7 @@ export function BibleReaderView({
       setSpeaking(false);
       setSpeakingVerse(null);
     };
-  }, [currentBook.id, currentBook.slug, chapter, primaryId, compareId, activeIds, highlightVerse]);
+  }, [currentBook.id, currentBook.slug, chapter, primaryId, compareId, activeIds]);
 
   // Load personal bookmarks and highlights
   useEffect(() => {
@@ -279,17 +301,208 @@ export function BibleReaderView({
     return map;
   }, [versesByTrans]);
 
+  const pickerBook = useMemo(
+    () => findBookBySlugOrQuery(pickerBookSlug) || currentBook,
+    [pickerBookSlug, currentBook]
+  );
+  const pickerBookTheme = useMemo(
+    () => getBookCategoryTheme(pickerBook.category),
+    [pickerBook.category]
+  );
+  const pickerChapterList = useMemo(
+    () => getChapterNumbersForBook(pickerBook),
+    [pickerBook]
+  );
+
+  // Close progressive navigation drawer on Escape or outside click
+  useEffect(() => {
+    if (!showBookPicker) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (pickerWrapperRef.current && !pickerWrapperRef.current.contains(e.target as Node)) {
+        setShowBookPicker(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setShowBookPicker(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [showBookPicker]);
+
+  // Reset picker scroll container to top whenever step/book/chapter changes so no downward scrolling is needed
+  useEffect(() => {
+    if (!showBookPicker) return;
+    pickerScrollRef.current?.scrollTo({ top: 0 });
+  }, [showBookPicker, pickerStep, pickerBook.id, pickerChapter]);
+
+  // Resolve full list of verses for the currently staged book + chapter in Step 3
+  useEffect(() => {
+    if (!showBookPicker || pickerStep !== "verse") return;
+    let cancelled = false;
+
+    const safeCh = Math.max(1, Math.min(pickerBook.chapterCount, pickerChapter));
+    const primaryCacheKey = buildPickerCacheKey(primaryId, pickerBook.id, safeCh);
+    const englishCacheKey = buildPickerCacheKey("en-web", pickerBook.id, safeCh);
+
+    if (pickerBook.id === currentBook.id && safeCh === chapter && verseNumbers.length > 0) {
+      pickerVerseCacheRef.current.set(primaryCacheKey, verseNumbers);
+      setPickerVerseNumbers(verseNumbers);
+      setPickerVersesLoading(false);
+      setPickerVersesEstimated(false);
+      return;
+    }
+
+    const memHit =
+      pickerVerseCacheRef.current.get(primaryCacheKey) ||
+      pickerVerseCacheRef.current.get(englishCacheKey);
+    if (memHit && memHit.length > 0) {
+      setPickerVerseNumbers(memHit);
+      setPickerVersesLoading(false);
+      setPickerVersesEstimated(false);
+      return;
+    }
+
+    async function loadPickerVerses() {
+      setPickerVersesLoading(true);
+      setPickerVersesEstimated(false);
+
+      try {
+        const cachedPrimary = await offlineDb.cachedChapters.get(primaryCacheKey);
+        if (!cancelled && cachedPrimary?.verses?.length) {
+          const nums = resolveVerseNumbersForPicker(cachedPrimary.verses);
+          pickerVerseCacheRef.current.set(primaryCacheKey, nums);
+          setPickerVerseNumbers(nums);
+          setPickerVersesLoading(false);
+          return;
+        }
+
+        if (primaryId !== "en-web") {
+          const cachedEn = await offlineDb.cachedChapters.get(englishCacheKey);
+          if (!cancelled && cachedEn?.verses?.length) {
+            const nums = resolveVerseNumbersForPicker(cachedEn.verses);
+            pickerVerseCacheRef.current.set(englishCacheKey, nums);
+            setPickerVerseNumbers(nums);
+            setPickerVersesLoading(false);
+            return;
+          }
+        }
+
+        const curated = CURATED_CHAPTERS[primaryCacheKey] || CURATED_CHAPTERS[englishCacheKey];
+        if (!cancelled && curated && curated.length > 0) {
+          const nums = resolveVerseNumbersForPicker(curated);
+          pickerVerseCacheRef.current.set(primaryCacheKey, nums);
+          setPickerVerseNumbers(nums);
+          setPickerVersesLoading(false);
+          return;
+        }
+
+        const versions = primaryId === "en-web" ? "en-web" : `${primaryId},en-web`;
+        const resp = await fetch(
+          `/api/bible/chapter?book=${encodeURIComponent(pickerBook.slug)}&chapter=${safeCh}&versions=${encodeURIComponent(versions)}`
+        );
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            translations?: Record<string, { verses?: VerseEntry[] }>;
+          };
+          if (cancelled) return;
+          const translations = data.translations || {};
+          for (const [tId, payload] of Object.entries(translations)) {
+            if (payload?.verses && payload.verses.length > 0) {
+              await offlineDb.cachedChapters.put({
+                id: buildPickerCacheKey(tId, pickerBook.id, safeCh),
+                translationId: tId,
+                bookId: pickerBook.id,
+                chapter: safeCh,
+                verses: payload.verses,
+                cachedAt: Date.now(),
+              });
+            }
+          }
+          const primaryList = translations[primaryId]?.verses;
+          const fallbackList = translations["en-web"]?.verses;
+          const chosen =
+            primaryList && primaryList.length > 0
+              ? primaryList
+              : fallbackList && fallbackList.length > 0
+                ? fallbackList
+                : [];
+          if (chosen.length > 0) {
+            const nums = resolveVerseNumbersForPicker(chosen);
+            pickerVerseCacheRef.current.set(primaryCacheKey, nums);
+            setPickerVerseNumbers(nums);
+            setPickerVersesLoading(false);
+            setPickerVersesEstimated(false);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to deterministic fallback below
+      }
+
+      if (!cancelled) {
+        const estCount = getEstimatedVerseCountFallback(pickerBook.id, safeCh);
+        setPickerVerseNumbers(resolveVerseNumbersForPicker(undefined, estCount));
+        setPickerVersesEstimated(true);
+        setPickerVersesLoading(false);
+      }
+    }
+
+    void loadPickerVerses();
+    return () => {
+      cancelled = true;
+    };
+  }, [showBookPicker, pickerStep, pickerBook.id, pickerBook.slug, pickerBook.chapterCount, pickerChapter, primaryId, currentBook.id, chapter, verseNumbers]);
+
+  function openPickerAt(step: ReaderPickerStep) {
+    if (showBookPicker && pickerStep === step) {
+      setShowBookPicker(false);
+      return;
+    }
+    setPickerBookSlug(currentBook.slug);
+    setPickerChapter(chapter);
+    setPickerStep(step);
+    setShowSettings(false);
+    setShowBookPicker(true);
+  }
+
+  function handleSelectPickerBook(book: CanonBook) {
+    setPickerBookSlug(book.slug);
+    setPickerChapter(book.id === currentBook.id ? chapter : 1);
+    setPickerStep("chapter");
+  }
+
+  function handleSelectPickerChapter(ch: number) {
+    setPickerChapter(Math.max(1, Math.min(pickerBook.chapterCount, ch)));
+    setPickerStep("verse");
+  }
+
+  function handleSelectPickerVerse(vNum: number) {
+    const targetSignature = `${pickerBook.id}:${pickerChapter}:${vNum}`;
+    setDismissedEntityKey(targetSignature);
+    setShowBookPicker(false);
+    if (pickerBook.slug === currentBook.slug && pickerChapter === chapter) {
+      jumpToChapterVerse(vNum);
+    }
+    onChangeLocation(pickerBook.slug, pickerChapter, vNum);
+  }
+
   function handleQuickJump(e: React.FormEvent) {
     e.preventDefault();
-    const match = quickJump.trim().match(/^(.+?)\s+(\d+)(?::(\d+))?$/);
-    if (!match) return;
-    const found = findBookBySlugOrQuery(match[1]);
-    if (found) {
-      const targetCh = Math.min(found.chapterCount, Math.max(1, parseInt(match[2], 10)));
-      onChangeLocation(found.slug, targetCh);
-      setQuickJump("");
-      setShowBookPicker(false);
+    const target = parseQuickJumpTarget(quickJump, CANON_66);
+    if (!target) return;
+    if (target.verse !== undefined) {
+      setDismissedEntityKey(`${target.book.id}:${target.chapter}:${target.verse}`);
+      if (target.book.slug === currentBook.slug && target.chapter === chapter) {
+        jumpToChapterVerse(target.verse);
+      }
     }
+    onChangeLocation(target.book.slug, target.chapter, target.verse);
+    setQuickJump("");
+    setShowBookPicker(false);
   }
 
   const companionData = useMemo(
@@ -659,25 +872,67 @@ export function BibleReaderView({
     <div className="transition-colors duration-300">
       {/* Reader Workspace Toolbar */}
       <div
+        ref={pickerWrapperRef}
         className="no-print sticky top-14 z-30 border-b border-[#1b1815]/10 dark:border-white/10 bg-gradient-to-r from-[#f7f2e8]/94 via-[#f3efe8]/94 to-[#edf2f7]/94 dark:from-[#171411]/94 dark:via-[#12100e]/94 dark:to-[#13181f]/94 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(27,24,21,0.14)]"
       >
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-5 lg:px-6 py-1.5">
-          {/* Book + Chapter + Prev/Next Unified Capsule */}
+          {/* Book + Chapter + Verse + Prev/Next Unified Capsule */}
           <div className="inline-flex items-center rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/95 dark:bg-[#1c1916] p-0.5 min-w-0 max-w-full shadow-xs">
             <button
               type="button"
-              onClick={() => {
-                setShowBookPicker((s) => !s);
-                setShowSettings(false);
-              }}
-              className="flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 text-xs sm:text-[13px] font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8 max-w-[175px] sm:max-w-none shrink-0 cursor-pointer transition-colors"
+              onClick={() => openPickerAt("book")}
+              aria-expanded={showBookPicker && pickerStep === "book"}
+              aria-label={locale === "ml" ? "പുസ്തകം തിരഞ്ഞെടുക്കുക" : "Select Bible book"}
+              className={`flex items-center gap-1.5 rounded-full pl-1 pr-2 py-0.5 text-xs sm:text-[13px] font-semibold max-w-[125px] sm:max-w-none shrink-0 cursor-pointer transition-colors ${
+                showBookPicker && pickerStep === "book"
+                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
+              }`}
             >
               <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full shrink-0 ${bookTheme.badgeClass}`}>
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
-              <span className="tabular-nums truncate">
-                {bookDisplayName} {chapter}
-              </span>
+              <span className="truncate">{bookDisplayName}</span>
+            </button>
+
+            <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
+
+            <button
+              type="button"
+              onClick={() => openPickerAt("chapter")}
+              aria-expanded={showBookPicker && pickerStep === "chapter"}
+              aria-label={locale === "ml" ? "അധ്യായം തിരഞ്ഞെടുക്കുക" : "Select chapter"}
+              className={`rounded-full px-2 py-1 text-xs sm:text-[13px] font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
+                showBookPicker && pickerStep === "chapter"
+                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                  : "text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
+              }`}
+            >
+              {locale === "ml" ? `അ. ${chapter}` : `Ch. ${chapter}`}
+            </button>
+
+            <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
+
+            <button
+              type="button"
+              onClick={() => openPickerAt("verse")}
+              aria-expanded={showBookPicker && pickerStep === "verse"}
+              aria-label={locale === "ml" ? "വാക്യം തിരഞ്ഞെടുക്കുക" : "Jump to verse"}
+              className={`rounded-full px-2 py-1 text-xs font-semibold font-mono-tabular tabular-nums shrink-0 cursor-pointer transition-colors ${
+                showBookPicker && pickerStep === "verse"
+                  ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                  : selectedVerses.length === 1
+                    ? "text-[#9a743b] dark:text-[#d4b47b] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/75 dark:hover:bg-white/8"
+              }`}
+            >
+              {selectedVerses.length === 1
+                ? locale === "ml"
+                  ? `വാ. ${selectedVerses[0]}`
+                  : `v.${selectedVerses[0]}`
+                : locale === "ml"
+                  ? "വാക്യം"
+                  : "Verse"}
             </button>
 
             <div className="mx-0.5 h-4 w-px bg-[#1b1815]/12 dark:bg-white/12 shrink-0" />
@@ -961,105 +1216,342 @@ export function BibleReaderView({
           )}
         </AnimatePresence>
 
-        {/* 66-Book + Chapter Picker Drawer */}
+        {/* Progressive 3-Step Book -> Chapter -> Verse Navigation Drawer */}
         <AnimatePresence>
           {showBookPicker && (
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="border-t border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/96 dark:bg-[#1c1916]/96 backdrop-blur-xl px-3 sm:px-5 lg:px-6 py-4 shadow-2xl max-h-[72vh] overflow-y-auto"
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="border-t border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/98 dark:bg-[#1c1916]/98 backdrop-blur-xl px-3 sm:px-5 lg:px-6 py-3.5 shadow-2xl"
             >
-              <div className="mx-auto max-w-[1440px] space-y-4">
-                <form onSubmit={handleQuickJump} className="flex gap-2 max-w-md">
-                  <input
-                    type="text"
-                    value={quickJump}
-                    onChange={(e) => setQuickJump(e.target.value)}
-                    placeholder={copy.quickJumpPlaceholder}
-                    className="flex-1 rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-[#f3efe8] dark:bg-[#12100e] px-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] focus:border-[#9a743b] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer hover:opacity-90"
-                  >
-                    Go
-                  </button>
-                </form>
+              <div className="mx-auto max-w-[1440px] space-y-3">
+                {/* Pinned Header: Step Breadcrumbs + Quick Jump + Close */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
+                  <div className="flex flex-wrap items-center gap-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPickerStep("book")}
+                      className={`rounded-xl px-2.5 py-1.5 font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                        pickerStep === "book"
+                          ? "bg-[#9a743b]/16 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                          : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/70 dark:hover:bg-white/8"
+                      }`}
+                    >
+                      1. {locale === "ml" ? pickerBook.nameMl : pickerBook.nameEn}
+                    </button>
+                    <ChevronRight className="h-3.5 w-3.5 text-[#8e8477] shrink-0" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setPickerStep("chapter")}
+                      className={`rounded-xl px-2.5 py-1.5 font-semibold font-mono-tabular cursor-pointer transition-colors whitespace-nowrap ${
+                        pickerStep === "chapter"
+                          ? "bg-[#9a743b]/16 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                          : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/70 dark:hover:bg-white/8"
+                      }`}
+                    >
+                      2.{" "}
+                      {locale === "ml"
+                        ? `അധ്യായം ${pickerChapter}`
+                        : `Chapter ${pickerChapter}`}
+                    </button>
+                    <ChevronRight className="h-3.5 w-3.5 text-[#8e8477] shrink-0" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setPickerStep("verse")}
+                      className={`rounded-xl px-2.5 py-1.5 font-semibold font-mono-tabular cursor-pointer transition-colors whitespace-nowrap ${
+                        pickerStep === "verse"
+                          ? "bg-[#9a743b]/16 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#f4efe6]"
+                          : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#eae3d7]/70 dark:hover:bg-white/8"
+                      }`}
+                    >
+                      3. {locale === "ml" ? "വാക്യം" : "Verse"}
+                    </button>
+                  </div>
 
-                <div className="grid gap-6 md:grid-cols-2">
-                  {(["OT", "NT"] as const).map((testament) => {
-                    const isOt = testament === "OT";
-                    return (
-                      <div
-                        key={testament}
-                        className={`rounded-2xl border p-4 ${
-                          isOt
-                            ? "border-[#9a4a31]/16 dark:border-[#e08d72]/18 bg-[#faf4ee]/70 dark:bg-[#221a16]/65"
-                            : "border-[#295173]/16 dark:border-[#85b2d9]/18 bg-[#f1f6fa]/70 dark:bg-[#161f28]/65"
-                        }`}
+                  <div className="flex items-center gap-2 ml-auto w-full sm:w-auto">
+                    <form onSubmit={handleQuickJump} className="flex flex-1 sm:flex-initial gap-1.5 sm:w-64">
+                      <input
+                        type="text"
+                        value={quickJump}
+                        onChange={(e) => setQuickJump(e.target.value)}
+                        placeholder={copy.quickJumpPlaceholder}
+                        aria-label={locale === "ml" ? "വാക്യത്തിലേക്ക് പോകുക" : "Quick jump to passage"}
+                        className="min-w-0 flex-1 rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-[#f3efe8] dark:bg-[#12100e] px-3.5 py-1.5 text-xs text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] focus:border-[#9a743b] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-3.5 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer hover:opacity-90 shrink-0"
                       >
-                        <h3
-                          className={`mb-2.5 text-xs font-semibold uppercase tracking-[0.16em] ${
-                            isOt
-                              ? "text-[#94422a] dark:text-[#e79d84]"
-                              : "text-[#224869] dark:text-[#8ebae0]"
-                          }`}
-                        >
-                          {isOt ? copy.oldTestament : copy.newTestament}
-                        </h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                          {CANON_66.filter((b) => b.testament === testament).map((b) => (
+                        Go
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      onClick={() => setShowBookPicker(false)}
+                      aria-label={locale === "ml" ? "അടയ്ക്കുക" : "Close verse navigation"}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#6b6257] dark:text-[#a99f92] hover:bg-[#eae3d7] dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scroll-Free Active Step Panel */}
+                <div ref={pickerScrollRef} className="max-h-[56vh] overflow-y-auto pr-0.5">
+                  {pickerStep === "book" && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-[#574f46] dark:text-[#c7bfb4]">
+                          {locale === "ml"
+                            ? "അധ്യായങ്ങളും വാക്യങ്ങളും കാണാൻ ഒരു പുസ്തകം തിരഞ്ഞെടുക്കുക:"
+                            : "Select a book to immediately view its chapters:"}
+                        </p>
+                        <div className="inline-flex items-center rounded-xl bg-[#eae3d7]/75 dark:bg-white/[0.06] p-0.5 text-[11px] font-semibold">
+                          {(
+                            [
+                              { id: "ALL", en: "All 66", ml: "66" },
+                              { id: "OT", en: "OT 39", ml: "പഴയ (39)" },
+                              { id: "NT", en: "NT 27", ml: "പുതിയ (27)" },
+                            ] as const
+                          ).map((tf) => (
                             <button
-                              key={b.id}
+                              key={tf.id}
                               type="button"
-                              onClick={() => {
-                                onChangeLocation(b.slug, 1);
-                                setShowBookPicker(false);
-                              }}
-                              className={`rounded-xl px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors ${
-                                b.id === currentBook.id
-                                  ? isOt
-                                    ? "bg-gradient-to-r from-[#9a4a31] to-[#7a352e] dark:from-[#e08d72] dark:to-[#c96a4e] text-[#faf7f2] dark:text-[#1b1815] font-semibold shadow-xs"
-                                    : "bg-gradient-to-r from-[#295173] to-[#1e3d59] dark:from-[#85b2d9] dark:to-[#6596c2] text-[#faf7f2] dark:text-[#12161c] font-semibold shadow-xs"
-                                  : isOt
-                                    ? "hover:bg-[#9a4a31]/12 dark:hover:bg-[#e08d72]/14 text-[#1b1815] dark:text-[#e6dfd4]"
-                                    : "hover:bg-[#295173]/12 dark:hover:bg-[#85b2d9]/14 text-[#1b1815] dark:text-[#e6dfd4]"
+                              onClick={() => setPickerTestamentFilter(tf.id)}
+                              className={`rounded-lg px-2.5 py-1 cursor-pointer transition-colors whitespace-nowrap ${
+                                pickerTestamentFilter === tf.id
+                                  ? "bg-[#1b1815] text-[#f3efe8] dark:bg-[#f3efe8] dark:text-[#1b1815]"
+                                  : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white"
                               }`}
                             >
-                              {locale === "ml" ? b.nameMl : b.nameEn}
+                              {locale === "ml" ? tf.ml : tf.en}
                             </button>
                           ))}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
 
-                <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4">
-                  <p className={`mb-2.5 text-xs font-semibold uppercase tracking-[0.16em] ${bookTheme.eyebrowTextClass}`}>
-                    {bookDisplayName} — Chapters ({currentBook.chapterCount})
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Array.from({ length: currentBook.chapterCount }, (_, idx) => idx + 1).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => {
-                          onChangeLocation(currentBook.slug, c);
-                          setShowBookPicker(false);
-                        }}
-                        className={`h-8 w-9 rounded-xl text-xs font-medium font-mono-tabular tabular-nums cursor-pointer transition-colors ${
-                          c === chapter
-                            ? `${bookTheme.badgeClass} font-semibold shadow-xs`
-                            : "border border-[#1b1815]/12 dark:border-white/12 hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                      <div
+                        className={`grid gap-4 ${
+                          pickerTestamentFilter === "ALL" ? "md:grid-cols-2" : "grid-cols-1"
                         }`}
                       >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
+                        {(["OT", "NT"] as const)
+                          .filter(
+                            (t) => pickerTestamentFilter === "ALL" || pickerTestamentFilter === t
+                          )
+                          .map((testament) => {
+                            const isOt = testament === "OT";
+                            return (
+                              <div
+                                key={testament}
+                                className={`rounded-2xl border p-3.5 ${
+                                  isOt
+                                    ? "border-[#9a4a31]/16 dark:border-[#e08d72]/18 bg-[#faf4ee]/70 dark:bg-[#221a16]/65"
+                                    : "border-[#295173]/16 dark:border-[#85b2d9]/18 bg-[#f1f6fa]/70 dark:bg-[#161f28]/65"
+                                }`}
+                              >
+                                <h3
+                                  className={`mb-2 text-xs font-semibold uppercase tracking-[0.16em] ${
+                                    isOt
+                                      ? "text-[#94422a] dark:text-[#e79d84]"
+                                      : "text-[#224869] dark:text-[#8ebae0]"
+                                  }`}
+                                >
+                                  {isOt ? copy.oldTestament : copy.newTestament}
+                                </h3>
+                                <div
+                                  className={`grid gap-1 ${
+                                    pickerTestamentFilter === "ALL"
+                                      ? "grid-cols-2 sm:grid-cols-3"
+                                      : "grid-cols-2 sm:grid-cols-4 md:grid-cols-6"
+                                  }`}
+                                >
+                                  {CANON_66.filter((b) => b.testament === testament).map((b) => {
+                                    const isActiveBook = b.id === pickerBook.id;
+                                    return (
+                                      <button
+                                        key={b.id}
+                                        type="button"
+                                        onClick={() => handleSelectPickerBook(b)}
+                                        className={`flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-1.5 text-left text-xs cursor-pointer transition-colors ${
+                                          isActiveBook
+                                            ? isOt
+                                              ? "bg-gradient-to-r from-[#9a4a31] to-[#7a352e] dark:from-[#e08d72] dark:to-[#c96a4e] text-[#faf7f2] dark:text-[#1b1815] font-semibold shadow-xs"
+                                              : "bg-gradient-to-r from-[#295173] to-[#1e3d59] dark:from-[#85b2d9] dark:to-[#6596c2] text-[#faf7f2] dark:text-[#12161c] font-semibold shadow-xs"
+                                            : isOt
+                                              ? "hover:bg-[#9a4a31]/12 dark:hover:bg-[#e08d72]/14 text-[#1b1815] dark:text-[#e6dfd4]"
+                                              : "hover:bg-[#295173]/12 dark:hover:bg-[#85b2d9]/14 text-[#1b1815] dark:text-[#e6dfd4]"
+                                        }`}
+                                      >
+                                        <span className="truncate">
+                                          {locale === "ml" ? b.nameMl : b.nameEn}
+                                        </span>
+                                        <span
+                                          className={`font-mono-tabular text-[10px] shrink-0 ${
+                                            isActiveBook
+                                              ? "opacity-85"
+                                              : "text-[#8e8477] dark:text-[#9c9286]"
+                                          }`}
+                                        >
+                                          {b.chapterCount}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {pickerStep === "chapter" && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPickerStep("book")}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#f3efe8] dark:bg-white/[0.06] px-3 py-1 text-xs font-semibold text-[#574f46] dark:text-[#d6cec2] hover:border-[#9a743b] cursor-pointer transition-colors"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{locale === "ml" ? "പുസ്തകങ്ങൾ" : "All Books"}</span>
+                          </button>
+                          <p
+                            className={`text-xs font-semibold uppercase tracking-[0.14em] ${pickerBookTheme.eyebrowTextClass}`}
+                          >
+                            {locale === "ml" ? pickerBook.nameMl : pickerBook.nameEn} —{" "}
+                            {locale === "ml"
+                              ? `${pickerBook.chapterCount} അധ്യായങ്ങൾ`
+                              : `${pickerBook.chapterCount} ${
+                                  pickerBook.chapterCount === 1 ? "Chapter" : "Chapters"
+                                }`}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChangeLocation(pickerBook.slug, pickerChapter);
+                            setShowBookPicker(false);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90 ${pickerBookTheme.badgeClass}`}
+                        >
+                          <span>
+                            {locale === "ml"
+                              ? `അധ്യായം ${pickerChapter} വായിക്കുക`
+                              : `Open Ch. ${pickerChapter}`}
+                          </span>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
+                        {pickerChapterList.map((c) => {
+                          const isSelected = c === pickerChapter;
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => handleSelectPickerChapter(c)}
+                              className={`min-h-[40px] rounded-xl text-xs font-semibold font-mono-tabular tabular-nums cursor-pointer transition-colors ${
+                                isSelected
+                                  ? `${pickerBookTheme.badgeClass} shadow-xs`
+                                  : "border border-[#1b1815]/12 dark:border-white/12 bg-[#f5f1e8]/75 dark:bg-white/[0.04] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                              }`}
+                            >
+                              {c}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {pickerStep === "verse" && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPickerStep("chapter")}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#f3efe8] dark:bg-white/[0.06] px-3 py-1 text-xs font-semibold text-[#574f46] dark:text-[#d6cec2] hover:border-[#9a743b] cursor-pointer transition-colors"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{locale === "ml" ? "അധ്യായങ്ങൾ" : "Chapters"}</span>
+                          </button>
+                          <p
+                            className={`text-xs font-semibold uppercase tracking-[0.14em] ${pickerBookTheme.eyebrowTextClass}`}
+                          >
+                            {locale === "ml" ? pickerBook.nameMl : pickerBook.nameEn}{" "}
+                            {pickerChapter} —{" "}
+                            {pickerVersesLoading
+                              ? locale === "ml"
+                                ? "വാക്യങ്ങൾ ലഭ്യമാക്കുന്നു..."
+                                : "Loading verses..."
+                              : locale === "ml"
+                                ? `${pickerVerseNumbers.length} വാക്യങ്ങൾ`
+                                : `${pickerVerseNumbers.length} Verses${
+                                    pickerVersesEstimated ? " (est.)" : ""
+                                  }`}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChangeLocation(pickerBook.slug, pickerChapter);
+                            setShowBookPicker(false);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90 ${pickerBookTheme.badgeClass}`}
+                        >
+                          <span>
+                            {locale === "ml"
+                              ? `അധ്യായം ${pickerChapter} തുറക്കുക`
+                              : `Open Ch. ${pickerChapter} (v.1)`}
+                          </span>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      {pickerVersesLoading ? (
+                        <div className="flex items-center gap-2 py-6 text-xs text-[#6b6257] dark:text-[#a99f92]">
+                          <Loader2 className="h-4 w-4 animate-spin text-[#9a743b]" />
+                          <span>
+                            {locale === "ml"
+                              ? `${pickerBook.nameMl} ${pickerChapter}-ലെ വാക്യങ്ങൾ തയ്യാറാക്കുന്നു...`
+                              : `Loading verse list for ${pickerBook.nameEn} ${pickerChapter}...`}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
+                          {pickerVerseNumbers.map((vNum) => {
+                            const isActiveVerse =
+                              pickerBook.id === currentBook.id &&
+                              pickerChapter === chapter &&
+                              selectedVerses.includes(vNum);
+                            return (
+                              <button
+                                key={vNum}
+                                type="button"
+                                onClick={() => handleSelectPickerVerse(vNum)}
+                                className={`min-h-[40px] rounded-xl text-xs font-semibold font-mono-tabular tabular-nums cursor-pointer transition-colors ${
+                                  isActiveVerse
+                                    ? `${pickerBookTheme.badgeClass} shadow-xs`
+                                    : "border border-[#1b1815]/12 dark:border-white/12 bg-[#f5f1e8]/75 dark:bg-white/[0.04] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                                }`}
+                              >
+                                {vNum}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>

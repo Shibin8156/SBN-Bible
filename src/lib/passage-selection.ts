@@ -1,5 +1,5 @@
-import type { CanonBook, Locale } from "../types/bible";
-import { findBookBySlugOrQuery } from "../data/canon";
+import type { CanonBook, Locale } from "../types/bible.ts";
+import { findBookBySlugOrQuery } from "../data/canon.ts";
 
 export type VerseSelection =
   | { mode: "single"; verse: number }
