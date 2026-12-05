@@ -5,9 +5,15 @@ export type ProjectorBackdropId =
   | "obsidian"
   | "espresso"
   | "sanctuary-blue"
+  | "light-paper"
+  | "cross-sanctuary"
+  | "starry-galilee"
   | "olive-sanctuary"
   | "galilee-dawn"
-  | "light-paper";
+  | "jerusalem-light"
+  | "shepherd-valley"
+  | "sinai-horizon"
+  | "sanctuary-pavilion";
 export type ProjectorTextScale = "sm" | "md" | "lg" | "xl";
 export type ProjectorScriptMode = "both" | "primary" | "secondary";
 
@@ -33,6 +39,9 @@ export const PROJECTOR_CHANNEL_NAME = "sbn_worship_projector_v1";
 export const PROJECTOR_STORAGE_KEY = "sbn_projector_live_state_v1";
 export const WORSHIP_SETLIST_STORAGE_KEY = "sbn_worship_setlist_v1";
 
+export const CHURCH_NAME_DISPLAY = "MCC Athinilam";
+export const CHURCH_LOGO_URL = "/assets/aistudio/1795053353257_06b2919c.png";
+
 export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   songId: null,
   songTitle: "",
@@ -47,7 +56,7 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   textScale: "lg",
   scriptMode: "both",
   showSlideCounter: true,
-  churchHeader: "SBN BIBLE · Church Worship",
+  churchHeader: CHURCH_NAME_DISPLAY,
   updatedAt: 0,
 };
 
@@ -157,9 +166,14 @@ export function readStoredProjectorState(): ProjectorState {
     const raw = window.localStorage.getItem(PROJECTOR_STORAGE_KEY);
     if (!raw) return DEFAULT_PROJECTOR_STATE;
     const parsed = JSON.parse(raw) as Partial<ProjectorState>;
+    const normalizedHeader =
+      !parsed.churchHeader || parsed.churchHeader === "SBN BIBLE · Church Worship"
+        ? CHURCH_NAME_DISPLAY
+        : parsed.churchHeader;
     return {
       ...DEFAULT_PROJECTOR_STATE,
       ...parsed,
+      churchHeader: normalizedHeader,
       slides: Array.isArray(parsed.slides) ? parsed.slides : [],
       slidesSecondary: Array.isArray(parsed.slidesSecondary) ? parsed.slidesSecondary : [],
     };

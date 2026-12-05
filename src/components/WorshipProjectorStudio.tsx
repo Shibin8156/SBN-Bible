@@ -406,7 +406,7 @@ export function WorshipProjectorStudio({
           <div
             role="group"
             aria-label={isMl ? "പ്രൊജക്ടർ പശ്ചാത്തലം" : "Projector backdrop theme"}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/12 bg-white/5 px-1.5 py-1"
+            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/12 bg-white/5 px-1.5 py-1"
           >
             {PROJECTOR_BACKDROPS.map((b) => {
               const selected = projectorState.backdrop === b.id;
@@ -420,10 +420,19 @@ export function WorshipProjectorStudio({
                   onClick={() =>
                     updateState((p) => ({ ...p, backdrop: b.id as ProjectorBackdropId }))
                   }
-                  className={`h-5 w-5 rounded-md border ${b.swatchClass} cursor-pointer transition-transform ${
-                    selected ? "ring-2 ring-[#e2c287] scale-110" : "opacity-80 hover:opacity-100"
+                  className={`relative h-6 w-8 overflow-hidden rounded-md border ${b.swatchClass} cursor-pointer transition-transform ${
+                    selected ? "ring-2 ring-[#e2c287] scale-105" : "opacity-80 hover:opacity-100"
                   }`}
-                />
+                >
+                  {b.image && (
+                    <img
+                      src={b.image}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </button>
               );
             })}
           </div>

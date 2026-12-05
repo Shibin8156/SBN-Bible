@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
+import crossSanctuaryImg from "../assets/images/projector_cross_light_1796440009727.jpg";
+import starryGalileeImg from "../assets/images/projector_night_sky_1796440009311.jpg";
 import oliveSanctuaryImg from "../assets/images/verse_wallpaper_olive_sanctuary_1794923876521.jpg";
 import galileeDawnImg from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
-import sbnCrestImg from "../assets/images/sbn_bible_logo_1794760444933.jpg";
+import jerusalemLightImg from "../assets/images/verse_wallpaper_jerusalem_light_1794923876350.jpg";
+import shepherdValleyImg from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
+import sinaiHorizonImg from "../assets/images/place_sinai_wilderness_1794761051278.jpg";
+import sanctuaryPavilionImg from "../assets/images/hero_sanctuary_pavilion_1795017538054.jpg";
 import {
+  CHURCH_LOGO_URL,
+  CHURCH_NAME_DISPLAY,
   DEFAULT_PROJECTOR_STATE,
   clampSlideIndex,
   getSlideCountFromState,
@@ -25,6 +32,7 @@ export const PROJECTOR_BACKDROPS: {
   labelEn: string;
   labelMl: string;
   swatchClass: string;
+  image?: string;
 }[] = [
   {
     id: "obsidian",
@@ -45,22 +53,66 @@ export const PROJECTOR_BACKDROPS: {
     swatchClass: "bg-[#0b1b2e] border-[#85b2d9]/45",
   },
   {
+    id: "light-paper",
+    labelEn: "Daylight Hall",
+    labelMl: "പകൽ വെളിച്ചം",
+    swatchClass: "bg-[#faf6ee] border-[#1b1815]/30",
+  },
+  {
+    id: "cross-sanctuary",
+    labelEn: "Sanctuary Cross Rays",
+    labelMl: "ക്രൂശും പ്രകാശവും",
+    swatchClass: "bg-[#1c140d] border-[#d4b47b]/45",
+    image: crossSanctuaryImg,
+  },
+  {
+    id: "starry-galilee",
+    labelEn: "Starry Night Sky",
+    labelMl: "നക്ഷത്ര ആകാശം",
+    swatchClass: "bg-[#0a1626] border-[#9ec5eb]/45",
+    image: starryGalileeImg,
+  },
+  {
     id: "olive-sanctuary",
     labelEn: "Olive Sanctuary",
     labelMl: "ഒലിവ് സങ്കേതം",
     swatchClass: "bg-[#262319] border-[#c7a46b]/45",
+    image: oliveSanctuaryImg,
   },
   {
     id: "galilee-dawn",
     labelEn: "Galilee Dawn",
     labelMl: "ഗലീല പ്രഭാതം",
     swatchClass: "bg-[#132433] border-[#9ec5eb]/45",
+    image: galileeDawnImg,
   },
   {
-    id: "light-paper",
-    labelEn: "Daylight Hall",
-    labelMl: "പകൽ വെളിച്ചം",
-    swatchClass: "bg-[#faf6ee] border-[#1b1815]/30",
+    id: "jerusalem-light",
+    labelEn: "Jerusalem Morning",
+    labelMl: "യെരൂശലേം പ്രഭാതം",
+    swatchClass: "bg-[#241b12] border-[#e2c287]/45",
+    image: jerusalemLightImg,
+  },
+  {
+    id: "shepherd-valley",
+    labelEn: "Green Pastures",
+    labelMl: "പച്ചപ്പുൽമേട്",
+    swatchClass: "bg-[#152417] border-[#9ed4a3]/45",
+    image: shepherdValleyImg,
+  },
+  {
+    id: "sinai-horizon",
+    labelEn: "Sinai Sunrise",
+    labelMl: "സീനായ് ഉദയം",
+    swatchClass: "bg-[#2b1a10] border-[#e5b384]/45",
+    image: sinaiHorizonImg,
+  },
+  {
+    id: "sanctuary-pavilion",
+    labelEn: "Golden Sanctuary",
+    labelMl: "സുവർണ്ണ സങ്കേതം",
+    swatchClass: "bg-[#241d15] border-[#d4b47b]/45",
+    image: sanctuaryPavilionImg,
   },
 ];
 
@@ -72,41 +124,41 @@ function getPrimaryTextClasses(
   if (embedded) {
     switch (scale) {
       case "sm":
-        return "text-[11px] sm:text-xs leading-snug";
+        return "text-[10px] sm:text-xs leading-snug";
       case "md":
-        return "text-xs sm:text-sm leading-snug";
+        return "text-[11px] sm:text-[13px] leading-snug";
       case "xl":
-        return "text-sm sm:text-lg leading-tight";
+        return "text-sm sm:text-base leading-tight";
       case "lg":
       default:
-        return "text-xs sm:text-base leading-snug";
+        return "text-xs sm:text-sm leading-snug";
     }
   }
 
   if (dualActive) {
     switch (scale) {
       case "sm":
-        return "text-[clamp(1.2rem,2.4vw,2rem)] leading-snug";
+        return "text-[clamp(1.15rem,2.3vw,1.9rem)] leading-snug";
       case "md":
-        return "text-[clamp(1.35rem,2.8vw,2.35rem)] leading-snug";
+        return "text-[clamp(1.3rem,2.7vw,2.25rem)] leading-snug";
       case "xl":
-        return "text-[clamp(1.75rem,3.8vw,3.15rem)] leading-tight";
+        return "text-[clamp(1.65rem,3.6vw,3rem)] leading-tight";
       case "lg":
       default:
-        return "text-[clamp(1.5rem,3.3vw,2.75rem)] leading-snug";
+        return "text-[clamp(1.45rem,3.1vw,2.6rem)] leading-snug";
     }
   }
 
   switch (scale) {
     case "sm":
-      return "text-[clamp(1.5rem,3vw,2.4rem)] leading-snug";
+      return "text-[clamp(1.45rem,2.9vw,2.35rem)] leading-snug";
     case "md":
-      return "text-[clamp(1.75rem,3.5vw,2.9rem)] leading-snug";
+      return "text-[clamp(1.7rem,3.4vw,2.85rem)] leading-snug";
     case "xl":
-      return "text-[clamp(2.25rem,4.8vw,4rem)] leading-tight";
+      return "text-[clamp(2.2rem,4.6vw,3.85rem)] leading-tight";
     case "lg":
     default:
-      return "text-[clamp(2rem,4vw,3.35rem)] leading-snug";
+      return "text-[clamp(1.9rem,3.8vw,3.2rem)] leading-snug";
   }
 }
 
@@ -114,27 +166,27 @@ function getSecondaryTextClasses(scale: ProjectorTextScale, embedded: boolean): 
   if (embedded) {
     switch (scale) {
       case "sm":
-        return "text-[9px] sm:text-[11px] leading-snug";
+        return "text-[9px] sm:text-[10px] leading-snug";
       case "md":
-        return "text-[10px] sm:text-xs leading-snug";
+        return "text-[10px] sm:text-[11px] leading-snug";
       case "xl":
-        return "text-xs sm:text-sm leading-snug";
+        return "text-xs sm:text-[13px] leading-snug";
       case "lg":
       default:
-        return "text-[11px] sm:text-xs leading-snug";
+        return "text-[10px] sm:text-xs leading-snug";
     }
   }
 
   switch (scale) {
     case "sm":
-      return "text-[clamp(0.95rem,1.6vw,1.35rem)] leading-snug";
+      return "text-[clamp(0.9rem,1.55vw,1.3rem)] leading-snug";
     case "md":
-      return "text-[clamp(1.05rem,1.9vw,1.55rem)] leading-snug";
+      return "text-[clamp(1rem,1.85vw,1.5rem)] leading-snug";
     case "xl":
-      return "text-[clamp(1.25rem,2.6vw,2.15rem)] leading-snug";
+      return "text-[clamp(1.2rem,2.5vw,2.05rem)] leading-snug";
     case "lg":
     default:
-      return "text-[clamp(1.15rem,2.2vw,1.8rem)] leading-snug";
+      return "text-[clamp(1.1rem,2.1vw,1.72rem)] leading-snug";
   }
 }
 
@@ -192,39 +244,37 @@ export function ProjectorScreen({
     hasSecondary && (active.scriptMode === "both" || active.scriptMode === "secondary");
 
   const isLightPaper = active.backdrop === "light-paper";
+  const matchedBackdrop = PROJECTOR_BACKDROPS.find((b) => b.id === active.backdrop);
 
   let backgroundClass = "bg-[#080808] text-[#faf7f2]";
   let accentTextClass = "text-[#e5c384]";
-  let subtleTextClass = "text-white/55";
-  let backdropImage: string | null = null;
+  let subtleTextClass = "text-white/65";
   let scrimClass = "bg-black/68";
 
   if (active.backdrop === "espresso") {
     backgroundClass =
       "bg-[radial-gradient(circle_at_50%_20%,#261b12_0%,#120d08_65%,#080604_100%)] text-[#faf7f2]";
     accentTextClass = "text-[#e5c384]";
-    subtleTextClass = "text-[#e7dccb]/60";
+    subtleTextClass = "text-[#e7dccb]/70";
   } else if (active.backdrop === "sanctuary-blue") {
     backgroundClass =
       "bg-[radial-gradient(circle_at_50%_18%,#122842_0%,#091524_65%,#050b14_100%)] text-[#f5f9fd]";
     accentTextClass = "text-[#9ec5eb]";
-    subtleTextClass = "text-[#cfe0f0]/60";
-  } else if (active.backdrop === "olive-sanctuary") {
-    backgroundClass = "bg-[#110f0b] text-[#faf7f2]";
-    accentTextClass = "text-[#edd097]";
-    subtleTextClass = "text-[#f2e8d5]/70";
-    backdropImage = oliveSanctuaryImg;
-    scrimClass = "bg-black/68 backdrop-blur-[1px]";
-  } else if (active.backdrop === "galilee-dawn") {
-    backgroundClass = "bg-[#0a131d] text-[#f7fafd]";
-    accentTextClass = "text-[#b6d7f5]";
-    subtleTextClass = "text-[#dce9f5]/70";
-    backdropImage = galileeDawnImg;
-    scrimClass = "bg-[#07101a]/68 backdrop-blur-[1px]";
+    subtleTextClass = "text-[#cfe0f0]/70";
   } else if (active.backdrop === "light-paper") {
     backgroundClass = "bg-[#faf6ee] text-[#1b1815]";
     accentTextClass = "text-[#7d5721]";
-    subtleTextClass = "text-[#574f46]/80";
+    subtleTextClass = "text-[#574f46]/85";
+  } else if (active.backdrop === "starry-galilee" || active.backdrop === "galilee-dawn") {
+    backgroundClass = "bg-[#0a131d] text-[#f7fafd]";
+    accentTextClass = "text-[#b6d7f5]";
+    subtleTextClass = "text-[#dce9f5]/75";
+    scrimClass = "bg-[#07101a]/64 backdrop-blur-[1px]";
+  } else if (matchedBackdrop?.image) {
+    backgroundClass = "bg-[#110f0b] text-[#faf7f2]";
+    accentTextClass = "text-[#edd097]";
+    subtleTextClass = "text-[#f2e8d5]/75";
+    scrimClass = "bg-black/66 backdrop-blur-[1px]";
   }
 
   function handleToggleFullscreen() {
@@ -260,12 +310,18 @@ export function ProjectorScreen({
     );
   }
 
+  const backdropImage = matchedBackdrop?.image || null;
+
   return (
     <div
       data-testid={standalone ? "projector-standalone-screen" : "projector-monitor-screen"}
       data-projector-mode={active.mode}
       className={`group relative w-full flex flex-col justify-between overflow-hidden select-none ${
-        standalone ? "h-dvh px-8 py-6 sm:px-14 sm:py-9" : embedded ? "h-full px-4 py-3" : "h-full px-8 py-6 sm:px-14 sm:py-9"
+        standalone
+          ? "h-dvh px-8 py-5 sm:px-14 sm:py-7"
+          : embedded
+            ? "h-full px-3.5 py-2"
+            : "h-full px-8 py-5 sm:px-14 sm:py-7"
       } ${backgroundClass}`}
     >
       {/* Optional Scenic Backdrop + High-Contrast Scrim */}
@@ -291,101 +347,122 @@ export function ProjectorScreen({
         }`}
       />
 
-      {/* Mode: Clear Background only */}
+      {/* Top-Center Persistent Church Logo */}
+      <div className="relative z-10 shrink-0 flex justify-center">
+        <div
+          className={`inline-flex items-center justify-center rounded-xl bg-[#faf7f2]/95 shadow-md ${
+            isLightPaper
+              ? "border border-[#1b1815]/12"
+              : "border border-white/25"
+          } ${embedded ? "p-0.5 rounded-md" : "p-1"}`}
+        >
+          <img
+            src={CHURCH_LOGO_URL}
+            alt={CHURCH_NAME_DISPLAY}
+            data-testid="projector-church-logo"
+            className={`${
+              embedded ? "h-6 sm:h-7 w-auto" : "h-12 sm:h-14 lg:h-16 w-auto"
+            } rounded-lg object-contain`}
+          />
+        </div>
+      </div>
+
+      {/* Main Content Area by Mode */}
       {active.mode === "clear" ? (
         <div className="relative z-10 flex-1" />
       ) : active.mode === "logo" ? (
         /* Mode: Church Welcome / Logo Screen */
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-3 px-4">
-          <img
-            src={sbnCrestImg}
-            alt=""
-            className={`${
-              embedded ? "h-10 w-10" : "h-20 w-20 sm:h-24 sm:w-24"
-            } rounded-full object-cover border ${
-              isLightPaper ? "border-[#9a743b]/40" : "border-[#d4b47b]/45"
-            } shadow-lg`}
-          />
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-2.5 px-4">
           <div className="h-px w-16 bg-current opacity-25" aria-hidden="true" />
           <p
             className={`font-display font-bold tracking-wide text-balance ${
               embedded ? "text-base sm:text-xl" : "text-3xl sm:text-5xl lg:text-6xl"
             }`}
           >
-            {active.churchHeader?.trim() || "SBN BIBLE · Church Worship"}
+            {active.churchHeader?.trim() || CHURCH_NAME_DISPLAY}
           </p>
           <p
             className={`uppercase tracking-[0.22em] font-semibold ${accentTextClass} ${
-              embedded ? "text-[10px]" : "text-xs sm:text-sm"
+              embedded ? "text-[9px]" : "text-xs sm:text-sm"
             }`}
           >
-            Worship Lyrics Projection
+            &ldquo;We proclaim Christ crucified&rdquo;
           </p>
         </div>
       ) : (
         /* Mode: Live Lyrics Output */
-        <>
-          <div className="relative z-10 flex-1 min-h-0 flex overflow-y-auto py-3">
-            {totalSlides === 0 ? (
-              <div className="m-auto text-center space-y-2 max-w-2xl px-4">
+        <div className="relative z-10 flex-1 min-h-0 flex overflow-y-auto py-1.5 sm:py-2">
+          {totalSlides === 0 ? (
+            <div className="m-auto text-center space-y-2 max-w-2xl px-4">
+              <p
+                className={`font-display font-bold ${
+                  embedded ? "text-sm sm:text-base" : "text-2xl sm:text-4xl"
+                }`}
+              >
+                {active.churchHeader?.trim() || CHURCH_NAME_DISPLAY}
+              </p>
+              <p className={`${subtleTextClass} ${embedded ? "text-[10px]" : "text-sm sm:text-base"}`}>
+                Select any song in the Songs &amp; Projector Console to display lyrics live here.
+              </p>
+            </div>
+          ) : (
+            <div className="w-full max-w-5xl m-auto text-center space-y-2 sm:space-y-3.5 px-2">
+              {showPrimary && primaryText && (
                 <p
-                  className={`font-display font-bold ${
-                    embedded ? "text-sm sm:text-base" : "text-2xl sm:text-4xl"
-                  }`}
+                  className={`whitespace-pre-line font-semibold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] scripture-serif-ml ${getPrimaryTextClasses(
+                    active.textScale,
+                    embedded,
+                    Boolean(showSecondary && secondaryText)
+                  )}`}
                 >
-                  {active.churchHeader?.trim() || "SBN Worship Projector"}
+                  {primaryText}
                 </p>
-                <p className={`${subtleTextClass} ${embedded ? "text-[11px]" : "text-sm sm:text-base"}`}>
-                  Select any song in the Songs &amp; Projector Console to display lyrics live here.
+              )}
+              {showSecondary && secondaryText && (
+                <p
+                  className={`whitespace-pre-line font-medium tracking-normal drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
+                    active.textScale,
+                    embedded
+                  )}`}
+                >
+                  {secondaryText}
                 </p>
-              </div>
-            ) : (
-              <div className="w-full max-w-5xl m-auto text-center space-y-3 sm:space-y-4 px-2">
-                {showPrimary && primaryText && (
-                  <p
-                    className={`whitespace-pre-line font-semibold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] scripture-serif-ml ${getPrimaryTextClasses(
-                      active.textScale,
-                      embedded,
-                      Boolean(showSecondary && secondaryText)
-                    )}`}
-                  >
-                    {primaryText}
-                  </p>
-                )}
-                {showSecondary && secondaryText && (
-                  <p
-                    className={`whitespace-pre-line font-medium tracking-normal drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
-                      active.textScale,
-                      embedded
-                    )}`}
-                  >
-                    {secondaryText}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
-          {active.showSlideCounter && totalSlides > 0 && (
-            <div
-              className={`relative z-10 shrink-0 flex items-center justify-between gap-4 pt-2 border-t ${
-                isLightPaper ? "border-[#1b1815]/10" : "border-white/10"
-              } ${subtleTextClass} ${
-                embedded ? "text-[10px]" : "text-xs sm:text-sm"
-              }`}
-            >
+      {/* Persistent Bottom Bar: Song Title / Counter + Always-Visible "MCC Athinilam" Bottom-Right */}
+      <div
+        className={`relative z-10 shrink-0 flex items-center justify-between gap-3 pt-1.5 border-t ${
+          isLightPaper ? "border-[#1b1815]/12" : "border-white/12"
+        } ${subtleTextClass} ${embedded ? "text-[9px] sm:text-[10px]" : "text-xs sm:text-sm"}`}
+      >
+        <div className="min-w-0 flex items-center gap-2 truncate">
+          {active.mode === "live" && active.showSlideCounter && totalSlides > 0 && (
+            <>
               <span className="truncate font-medium">
                 {active.songNativeTitle && active.songNativeTitle !== active.songTitle
                   ? `${active.songNativeTitle} · ${active.songTitle}`
                   : active.songTitle}
               </span>
-              <span className="font-mono-tabular tabular-nums shrink-0 font-semibold">
-                {String(safeIndex + 1).padStart(2, "0")} / {String(totalSlides).padStart(2, "0")}
+              <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
+                ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
               </span>
-            </div>
+            </>
           )}
-        </>
-      )}
+        </div>
+
+        <span
+          data-testid="projector-church-name-footer"
+          className={`shrink-0 font-display font-semibold tracking-wide ${
+            isLightPaper ? "text-[#1b1815]/85" : accentTextClass
+          }`}
+        >
+          {CHURCH_NAME_DISPLAY}
+        </span>
+      </div>
 
       {/* Standalone Fullscreen Control (only visible on hover/focus so projector remains clean) */}
       {standalone && (
