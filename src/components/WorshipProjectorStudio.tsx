@@ -20,6 +20,7 @@ import type { Locale } from "../types/bible";
 import type { SongDetail, SongSummary } from "../types/songs";
 import { PROJECTOR_BACKDROPS, ProjectorScreen } from "./ProjectorScreen";
 import {
+  CHURCH_NAME_DISPLAY,
   DEFAULT_PROJECTOR_STATE,
   buildProjectorSongPatch,
   clampSlideIndex,
@@ -98,6 +99,11 @@ export function WorshipProjectorStudio({
   const nextSetlistSong = useMemo(
     () => getNextSetlistSong(setlist, song.id),
     [setlist, song.id]
+  );
+
+  const activeBackdropInfo = useMemo(
+    () => PROJECTOR_BACKDROPS.find((b) => b.id === projectorState.backdrop),
+    [projectorState.backdrop]
   );
 
   const updateState = useCallback(
@@ -232,31 +238,35 @@ export function WorshipProjectorStudio({
       role="dialog"
       aria-modal="true"
       aria-label={isMl ? "ചർച്ച് പ്രൊജക്ടർ കൺസോൾ" : "Church Worship Projector Console"}
-      className="fixed inset-0 z-50 h-dvh flex flex-col bg-[#14110f] text-[#f4efe6] overflow-hidden"
+      className="fixed inset-0 z-50 h-dvh flex flex-col bg-[#0d121b] text-slate-100 overflow-hidden"
     >
-      {/* Top Operator Bar */}
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#1a1612] px-4 py-2.5 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e2c287]">
-            {isMl ? "സഭാ ആരാധന പ്രൊജക്ടർ കൺസോൾ" : "Church Worship Projector Console"}
-          </p>
-          <h2 className="truncate text-sm sm:text-base font-bold text-[#faf7f2]">
+      {/* Top Broadcast Header */}
+      <header className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800/90 bg-[#121925] px-4 py-2.5 sm:px-5">
+        <div className="min-w-[200px] flex-1">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+            <span>{CHURCH_NAME_DISPLAY}</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span className="text-slate-400 truncate">
+              {isMl ? "വർഷിപ്പ് പ്രൊജക്ടർ കൺസോൾ" : "Worship Projector Console"}
+            </span>
+          </div>
+          <h2 className="truncate text-sm sm:text-base font-bold text-white">
             {primaryTitle}
             {song.key ? (
-              <span className="ml-2 text-xs font-medium text-[#b7ac9e]">· Key {song.key}</span>
+              <span className="ml-2 text-xs font-medium text-slate-400">· Key {song.key}</span>
             ) : null}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
           {!isInSetlist && (
             <button
               type="button"
               onClick={onAddCurrentToSetlist}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-3 py-1.5 text-xs font-semibold text-[#f4efe6] hover:bg-white/14 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-500/60 hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              <ListPlus className="h-3.5 w-3.5 text-[#e2c287]" aria-hidden="true" />
-              <span>{isMl ? "സെറ്റ്‌ലിസ്റ്റിലേക്ക് ചേർക്കുക" : "+ Setlist"}</span>
+              <ListPlus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+              <span>{isMl ? "+ സെറ്റ്‌ലിസ്റ്റ്" : "+ Setlist"}</span>
             </button>
           )}
 
@@ -265,9 +275,9 @@ export function WorshipProjectorStudio({
             target="_blank"
             rel="noopener noreferrer"
             data-testid="open-projector-window-link"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4b47b]/45 bg-[#292014] px-3 py-1.5 text-xs font-semibold text-[#f2d9a8] hover:bg-[#362a1a] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/12 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap shrink-0 transition-colors"
           >
-            <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+            <Monitor className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
             <span>{isMl ? "പ്രൊജക്ടർ വിൻഡോ" : "Open Projector Output"}</span>
             <ExternalLink className="h-3 w-3 opacity-80" aria-hidden="true" />
           </a>
@@ -275,7 +285,7 @@ export function WorshipProjectorStudio({
           <button
             type="button"
             onClick={handleEnterFullscreen}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4b47b] px-3 py-1.5 text-xs font-semibold text-[#12100e] hover:brightness-105 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isMl ? "ഫുൾസ്ക്രീൻ (F)" : "Fullscreen (F)"}</span>
@@ -285,24 +295,23 @@ export function WorshipProjectorStudio({
             type="button"
             onClick={onClose}
             aria-label={isMl ? "പ്രൊജക്ടർ കൺസോൾ അടയ്ക്കുക" : "Close projector console"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-[#f4efe6] hover:bg-white/15 cursor-pointer shrink-0"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 cursor-pointer shrink-0 transition-colors"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      {/* Stage Controls & Theme Strip */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 bg-[#171310] px-4 py-2 sm:px-6 text-xs">
-        {/* Display Modes */}
+      {/* Clean Stage Modes & Typography Toolbar */}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800/90 bg-[#101621] px-4 py-2 sm:px-5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => updateState((p) => ({ ...p, mode: "live" }))}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "live"
-                ? "bg-emerald-600 text-white"
-                : "border border-white/15 bg-white/6 text-[#e7dfd3] hover:bg-white/12"
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
@@ -315,10 +324,10 @@ export function WorshipProjectorStudio({
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "black") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "black"
-                ? "bg-rose-600 text-white"
-                : "border border-white/15 bg-white/6 text-[#e7dfd3] hover:bg-white/12"
+                ? "bg-rose-600 text-white shadow-xs"
+                : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
             <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -331,10 +340,10 @@ export function WorshipProjectorStudio({
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "clear") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "clear"
-                ? "bg-amber-500 text-[#12100e]"
-                : "border border-white/15 bg-white/6 text-[#e7dfd3] hover:bg-white/12"
+                ? "bg-amber-400 text-slate-950 shadow-xs"
+                : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
             <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
@@ -347,21 +356,20 @@ export function WorshipProjectorStudio({
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "logo") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "logo"
-                ? "bg-[#295173] text-white"
-                : "border border-white/15 bg-white/6 text-[#e7dfd3] hover:bg-white/12"
+                ? "bg-sky-600 text-white shadow-xs"
+                : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isMl ? "ലോഗോ / സ്വാഗതം (L)" : "Logo (L)"}</span>
+            <span>{isMl ? "ലോഗോ / സ്വാഗതം (L)" : "Logo Screen (L)"}</span>
           </button>
         </div>
 
-        {/* Script, Font Scale, Counter, Backdrops */}
         <div className="flex flex-wrap items-center gap-2">
           {hasDualScript && (
-            <div className="inline-flex items-center rounded-lg border border-white/12 bg-white/5 p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900/80 p-0.5">
               {(
                 [
                   { id: "both", en: "Both", ml: "രണ്ടും" },
@@ -373,10 +381,10 @@ export function WorshipProjectorStudio({
                   key={m.id}
                   type="button"
                   onClick={() => updateState((p) => ({ ...p, scriptMode: m.id }))}
-                  className={`rounded-md px-2 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     projectorState.scriptMode === m.id
-                      ? "bg-[#d4b47b] text-[#12100e]"
-                      : "text-[#cfc7bc] hover:text-white"
+                      ? "bg-sky-500 text-white"
+                      : "text-slate-400 hover:text-white"
                   }`}
                 >
                   {isMl ? m.ml : m.en}
@@ -385,16 +393,16 @@ export function WorshipProjectorStudio({
             </div>
           )}
 
-          <div className="inline-flex items-center rounded-lg border border-white/12 bg-white/5 p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900/80 p-0.5">
             {(["sm", "md", "lg", "xl"] as ProjectorTextScale[]).map((sc) => (
               <button
                 key={sc}
                 type="button"
                 onClick={() => updateState((p) => ({ ...p, textScale: sc }))}
-                className={`rounded-md px-2 py-1 text-[11px] font-mono-tabular font-semibold uppercase whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-md px-2 py-1 text-[11px] font-mono-tabular font-semibold uppercase whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   projectorState.textScale === sc
-                    ? "bg-[#d4b47b] text-[#12100e]"
-                    : "text-[#cfc7bc] hover:text-white"
+                    ? "bg-amber-400 text-slate-950"
+                    : "text-slate-400 hover:text-white"
                 }`}
               >
                 {sc}
@@ -402,72 +410,37 @@ export function WorshipProjectorStudio({
             ))}
           </div>
 
-          {/* Theme Backdrops */}
-          <div
-            role="group"
-            aria-label={isMl ? "പ്രൊജക്ടർ പശ്ചാത്തലം" : "Projector backdrop theme"}
-            className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/12 bg-white/5 px-1.5 py-1"
-          >
-            {PROJECTOR_BACKDROPS.map((b) => {
-              const selected = projectorState.backdrop === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  title={isMl ? b.labelMl : b.labelEn}
-                  aria-label={isMl ? b.labelMl : b.labelEn}
-                  aria-pressed={selected}
-                  onClick={() =>
-                    updateState((p) => ({ ...p, backdrop: b.id as ProjectorBackdropId }))
-                  }
-                  className={`relative h-6 w-8 overflow-hidden rounded-md border ${b.swatchClass} cursor-pointer transition-transform ${
-                    selected ? "ring-2 ring-[#e2c287] scale-105" : "opacity-80 hover:opacity-100"
-                  }`}
-                >
-                  {b.image && (
-                    <img
-                      src={b.image}
-                      alt=""
-                      aria-hidden="true"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#cfc7bc] cursor-pointer whitespace-nowrap">
+          <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/60 px-2.5 py-1 text-[11px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap hover:border-slate-600">
             <input
               type="checkbox"
               checked={projectorState.showSlideCounter}
               onChange={(e) =>
                 updateState((p) => ({ ...p, showSlideCounter: e.target.checked }))
               }
-              className="accent-[#d4b47b] rounded cursor-pointer"
+              className="accent-sky-400 rounded cursor-pointer"
             />
             <span>{isMl ? "സ്ലൈഡ് നമ്പർ" : "Slide #"}</span>
           </label>
         </div>
       </div>
 
-      {/* Main Split Workspace: Clickable Slide Grid (Left) + Live 16:9 Output & Setlist (Right) */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4 p-4 sm:p-5 overflow-y-auto lg:overflow-hidden">
-        {/* Left: Slide Cues Grid + Transport Footer */}
-        <div className="min-h-0 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2 text-xs text-[#b7ac9e]">
-            <span className="font-semibold uppercase tracking-[0.12em]">
+      {/* Balanced Two-Column Workspace */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-3.5 p-3.5 sm:p-4 overflow-y-auto lg:overflow-hidden">
+        {/* Left Column: Clickable Slide Cues + Bottom Transport */}
+        <div className="lg:min-h-0 flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#121925] p-3.5">
+          <div className="shrink-0 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold uppercase tracking-[0.12em] text-slate-300">
               {isMl
-                ? `സ്ലൈഡുകൾ തിരഞ്ഞെടുക്കുക (${totalSlides})`
-                : `Click Slide to Project (${totalSlides})`}
+                ? `സ്ലൈഡുകൾ (${totalSlides})`
+                : `Slide Cues (${totalSlides})`}
             </span>
-            <span className="hidden sm:inline font-mono-tabular text-[11px] text-[#9b9083]">
-              Keys: ←/→ Slides · B Black · C Clear · L Logo · F Fullscreen
+            <span className="hidden sm:inline font-mono-tabular text-[11px] text-slate-400">
+              ←/→ Slides · B Black · C Clear · L Logo · F Fullscreen
             </span>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          <div className="max-h-[260px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 content-start">
               {Array.from({ length: totalSlides }, (_, idx) => {
                 const active = idx === safeSlideIndex && projectorState.mode === "live";
                 const primary = projectorState.slides[idx]?.trim() || "";
@@ -479,16 +452,16 @@ export function WorshipProjectorStudio({
                     type="button"
                     data-testid={`projector-slide-card-${idx}`}
                     onClick={() => handleGoToSlide(idx)}
-                    className={`group text-left rounded-xl border p-3.5 transition-colors cursor-pointer flex flex-col justify-start gap-2 ${
+                    className={`group text-left rounded-xl border p-3 transition-all cursor-pointer flex flex-col justify-start gap-2 ${
                       active
-                        ? "border-[#e2c287] bg-[#2a2117] ring-1 ring-[#e2c287]/60"
-                        : "border-white/10 bg-[#1b1714] hover:border-white/25 hover:bg-[#221d18]"
+                        ? "border-sky-400 bg-[#1a2940] shadow-[0_0_0_1px_rgba(56,189,248,0.35)]"
+                        : "border-slate-800 bg-[#161f2e] hover:border-slate-600 hover:bg-[#1a2436]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`font-mono-tabular text-xs font-bold ${
-                          active ? "text-[#f2d9a8]" : "text-[#9c9184]"
+                          active ? "text-sky-300" : "text-slate-400"
                         }`}
                       >
                         {String(idx + 1).padStart(2, "0")}
@@ -501,12 +474,12 @@ export function WorshipProjectorStudio({
                     </div>
                     <div className="space-y-1.5">
                       {primary && (
-                        <p className="whitespace-pre-line text-sm font-semibold leading-snug text-[#f4efe6] scripture-serif-ml line-clamp-4">
+                        <p className="whitespace-pre-line text-sm font-semibold leading-snug text-slate-100 scripture-serif-ml line-clamp-4">
                           {primary}
                         </p>
                       )}
                       {secondary && (
-                        <p className="whitespace-pre-line text-xs leading-snug text-[#c8beae] line-clamp-3">
+                        <p className="whitespace-pre-line text-xs leading-snug text-slate-400 line-clamp-3">
                           {secondary}
                         </p>
                       )}
@@ -517,21 +490,21 @@ export function WorshipProjectorStudio({
             </div>
           </div>
 
-          {/* Transport Controls */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#1a1612] px-3.5 py-2.5">
+          {/* Transport Bar */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
             <button
               type="button"
               data-testid="projector-prev-slide-btn"
               disabled={safeSlideIndex <= 0}
               onClick={() => handleStepSlide(-1)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-4 py-2 text-xs sm:text-sm font-semibold text-[#f4efe6] hover:bg-white/14 disabled:opacity-35 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-35 whitespace-nowrap cursor-pointer transition-colors"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               <span>{isMl ? "മുമ്പത്തെ" : "Previous"}</span>
             </button>
 
             <div className="flex items-center gap-3">
-              <span className="font-mono-tabular text-xs sm:text-sm font-semibold text-[#d9d0c3] tabular-nums">
+              <span className="font-mono-tabular text-xs sm:text-sm font-semibold text-slate-300 tabular-nums">
                 {String(safeSlideIndex + 1).padStart(2, "0")} /{" "}
                 {String(totalSlides).padStart(2, "0")}
               </span>
@@ -539,7 +512,7 @@ export function WorshipProjectorStudio({
                 <button
                   type="button"
                   onClick={() => onSelectSetlistSong(nextSetlistSong)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#d4b47b]/40 bg-[#2a2117] px-3 py-1.5 text-xs font-semibold text-[#f2d9a8] hover:bg-[#382b1d] whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/12 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer transition-colors"
                 >
                   <span>
                     {isMl ? "അടുത്ത ഗാനം:" : "Next Song:"}{" "}
@@ -555,7 +528,7 @@ export function WorshipProjectorStudio({
               data-testid="projector-next-slide-btn"
               disabled={safeSlideIndex >= totalSlides - 1}
               onClick={() => handleStepSlide(1)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4b47b] px-4 py-2 text-xs sm:text-sm font-semibold text-[#12100e] hover:brightness-105 disabled:opacity-35 whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-35 whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>{isMl ? "അടുത്തത്" : "Next Slide"}</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -563,67 +536,109 @@ export function WorshipProjectorStudio({
           </div>
         </div>
 
-        {/* Right Rail: Live 16:9 Projector Monitor + Church Header + Service Setlist */}
-        <aside className="min-h-0 flex flex-col gap-3 lg:overflow-y-auto">
-          <div className="rounded-xl border border-white/12 bg-[#1a1612] p-3 space-y-2.5 shrink-0">
+        {/* Right Control Inspector: Live Monitor + Backdrop Grid + Setlist */}
+        <aside className="min-h-0 flex flex-col gap-3 lg:overflow-y-auto pr-0.5">
+          {/* 1. Live Output Monitor */}
+          <div className="rounded-xl border border-slate-800 bg-[#121925] p-3 space-y-2.5 shrink-0">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold uppercase tracking-[0.12em] text-[#d4b47b]">
-                {isMl ? "പ്രൊജക്ടർ തത്സമയ പ്രദർശനം" : "Live Output Monitor"}
+              <span className="font-semibold uppercase tracking-[0.12em] text-sky-400">
+                {isMl ? "തത്സമയ പ്രൊജക്ടർ പ്രദർശനം" : "Live Output Monitor"}
               </span>
-              <span className="font-mono-tabular text-[11px] uppercase text-[#b7ac9e]">
+              <span className="font-mono-tabular text-[11px] font-semibold uppercase text-emerald-400">
                 {projectorState.mode}
               </span>
             </div>
-            <div className="aspect-video w-full overflow-hidden rounded-lg border border-white/15 bg-black shadow-inner">
+            <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-700/80 bg-black shadow-inner">
               <ProjectorScreen state={projectorState} embedded />
             </div>
 
-            <div className="pt-1">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-semibold text-[#b7ac9e]">
-                  {isMl ? "ചർച്ച് വെൽക്കം തലക്കെട്ട് (Logo Screen)" : "Church Welcome Header (Logo Screen)"}
-                </span>
-                <input
-                  type="text"
-                  value={projectorState.churchHeader}
-                  onChange={(e) =>
-                    updateState((p) => ({ ...p, churchHeader: e.target.value }))
-                  }
-                  placeholder="Grace Fellowship Church"
-                  className="w-full rounded-lg border border-white/14 bg-[#110e0c] px-2.5 py-1.5 text-xs text-[#f4efe6] placeholder:text-[#786e62] focus:border-[#d4b47b] focus:outline-none"
-                />
-              </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-medium text-slate-400">
+                {isMl ? "ചർച്ച് വെൽക്കം തലക്കെട്ട് (Logo Screen)" : "Church Welcome Header (Logo Screen)"}
+              </span>
+              <input
+                type="text"
+                value={projectorState.churchHeader}
+                onChange={(e) =>
+                  updateState((p) => ({ ...p, churchHeader: e.target.value }))
+                }
+                placeholder={CHURCH_NAME_DISPLAY}
+                className="w-full rounded-lg border border-slate-700/80 bg-[#0d121b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* 2. Organized Projector Backgrounds Grid (6x2) */}
+          <div className="rounded-xl border border-slate-800 bg-[#121925] p-3 space-y-2 shrink-0">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold uppercase tracking-[0.12em] text-sky-400">
+                {isMl ? "പശ്ചാത്തലങ്ങൾ" : "Projector Backdrops"}
+              </span>
+              <span className="truncate text-[11px] font-medium text-slate-300">
+                {isMl ? activeBackdropInfo?.labelMl : activeBackdropInfo?.labelEn}
+              </span>
+            </div>
+
+            <div
+              role="group"
+              aria-label={isMl ? "പ്രൊജക്ടർ പശ്ചാത്തലം" : "Projector backdrop theme"}
+              className="grid grid-cols-6 gap-1.5"
+            >
+              {PROJECTOR_BACKDROPS.map((b) => {
+                const selected = projectorState.backdrop === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    title={isMl ? b.labelMl : b.labelEn}
+                    aria-label={isMl ? b.labelMl : b.labelEn}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      updateState((p) => ({ ...p, backdrop: b.id as ProjectorBackdropId }))
+                    }
+                    className={`relative aspect-video w-full overflow-hidden rounded-md border ${b.swatchClass} cursor-pointer transition-all ${
+                      selected
+                        ? "ring-2 ring-amber-400 scale-[1.03]"
+                        : "opacity-80 hover:opacity-100 hover:border-slate-400"
+                    }`}
+                  >
+                    {b.image && (
+                      <img
+                        src={b.image}
+                        alt=""
+                        aria-hidden="true"
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Worship Service Setlist Queue */}
-          <div className="flex-1 min-h-[180px] flex flex-col rounded-xl border border-white/12 bg-[#1a1612] overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5 text-xs">
-              <span className="font-semibold uppercase tracking-[0.12em] text-[#d4b47b]">
+          {/* 3. Compact Worship Service Setlist Queue */}
+          <div className="flex flex-col rounded-xl border border-slate-800 bg-[#121925] overflow-hidden shrink-0 lg:flex-1 lg:min-h-[120px]">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-2 text-xs">
+              <span className="font-semibold uppercase tracking-[0.12em] text-sky-400">
                 {isMl ? `ആരാധന ക്രമം (${setlist.length})` : `Service Setlist (${setlist.length})`}
               </span>
               {!isInSetlist && (
                 <button
                   type="button"
                   onClick={onAddCurrentToSetlist}
-                  className="text-[11px] font-semibold text-[#f2d9a8] hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-amber-300 hover:underline cursor-pointer"
                 >
                   {isMl ? "+ ഇപ്പോൾ ഉള്ളത് ചേർക്കുക" : "+ Add Current"}
                 </button>
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-white/8">
+            <div className="overflow-y-auto divide-y divide-slate-800/80">
               {setlist.length === 0 ? (
-                <div className="p-4 text-xs text-[#9c9184] space-y-1">
-                  <p className="font-semibold text-[#e6ddd0]">
-                    {isMl ? "സെറ്റ്‌ലിസ്റ്റ് ശൂന്യമാണ്" : "No songs in setlist yet"}
-                  </p>
-                  <p>
-                    {isMl
-                      ? "ആരാധനയ്ക്കിടെ വേഗത്തിൽ മാറാൻ ഗാനങ്ങൾ സെറ്റ്‌ലിസ്റ്റിലേക്ക് ചേർക്കുക."
-                      : "Add songs from the catalog or click + Setlist above to cue multiple songs in order."}
-                  </p>
+                <div className="px-3 py-3 text-xs text-slate-400">
+                  {isMl
+                    ? "ഗാനങ്ങൾ ക്രമീകരിക്കാൻ മുകളിലുള്ള + സെറ്റ്‌ലിസ്റ്റ് അമർത്തുക."
+                    : "Click + Setlist to queue multiple worship songs in order."}
                 </div>
               ) : (
                 setlist.map((item, idx) => {
@@ -632,7 +647,7 @@ export function WorshipProjectorStudio({
                     <div
                       key={item.id}
                       className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
-                        isCurrent ? "bg-[#2a2117]" : "hover:bg-white/[0.03]"
+                        isCurrent ? "bg-[#1a2940]" : "hover:bg-slate-800/40"
                       }`}
                     >
                       <button
@@ -642,13 +657,13 @@ export function WorshipProjectorStudio({
                       >
                         <p
                           className={`truncate font-semibold ${
-                            isCurrent ? "text-[#f2d9a8]" : "text-[#f4efe6]"
+                            isCurrent ? "text-sky-300" : "text-slate-100"
                           }`}
                         >
                           {idx + 1}. {item.nativeTitle || item.title}
                         </p>
                         {item.nativeTitle && item.nativeTitle !== item.title && (
-                          <p className="truncate text-[11px] text-[#a99e90]">{item.title}</p>
+                          <p className="truncate text-[11px] text-slate-400">{item.title}</p>
                         )}
                       </button>
                       <div className="flex items-center gap-0.5 shrink-0">
@@ -657,7 +672,7 @@ export function WorshipProjectorStudio({
                           disabled={idx === 0}
                           onClick={() => onMoveSetlistSong(item.id, "up")}
                           aria-label="Move song up"
-                          className="p-1 text-[#b7ac9e] hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -666,7 +681,7 @@ export function WorshipProjectorStudio({
                           disabled={idx === setlist.length - 1}
                           onClick={() => onMoveSetlistSong(item.id, "down")}
                           aria-label="Move song down"
-                          className="p-1 text-[#b7ac9e] hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -674,7 +689,7 @@ export function WorshipProjectorStudio({
                           type="button"
                           onClick={() => onRemoveFromSetlist(item.id)}
                           aria-label="Remove from setlist"
-                          className="p-1 text-[#b7ac9e] hover:text-rose-400 cursor-pointer"
+                          className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -696,8 +711,8 @@ export function WorshipProjectorStudio({
         >
           <ProjectorScreen state={projectorState} />
 
-          {/* Floating Stage Controls Bar (subtle hover/focus on desktop, always tappable at bottom corner) */}
-          <div className="opacity-85 hover:opacity-100 transition-opacity fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/75 px-2.5 py-1.5 text-xs text-white backdrop-blur-md">
+          {/* Floating Stage Controls Bar */}
+          <div className="opacity-85 hover:opacity-100 transition-opacity fixed top-4 right-4 z-50 flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-xs text-white backdrop-blur-md">
             <button
               type="button"
               disabled={safeSlideIndex <= 0}
