@@ -13,6 +13,7 @@ import {
   Home,
   LayoutGrid,
   Moon,
+  Music,
   Scale,
   Sun,
   X,
@@ -27,7 +28,7 @@ interface Props {
   onToggleTheme: () => void;
 }
 
-const SECONDARY_MOBILE_TABS: NavTab[] = ["atlas", "measurements", "sanctuary3d", "library"];
+const SECONDARY_MOBILE_TABS: NavTab[] = ["songs", "atlas", "measurements", "sanctuary3d", "library"];
 
 export function AppHeader({
   locale,
@@ -44,6 +45,7 @@ export function AppHeader({
     { id: "home", label: copy.nav.home },
     { id: "bible", label: copy.nav.bible },
     { id: "study", label: copy.nav.study },
+    { id: "songs", label: copy.nav.songs },
     { id: "explore", label: copy.nav.explore },
     { id: "atlas", label: copy.nav.atlas },
     { id: "measurements", label: locale === "ml" ? "അളവുകൾ" : "Measures" },
@@ -64,6 +66,12 @@ export function AppHeader({
     subtitle: string;
     Icon: typeof Home;
   }> = [
+    {
+      id: "songs",
+      label: copy.nav.songs,
+      subtitle: locale === "ml" ? "4,936 ക്രിസ്തീയ ഗാനങ്ങൾ" : "4,936 Worship Lyrics",
+      Icon: Music,
+    },
     {
       id: "atlas",
       label: copy.nav.atlas,

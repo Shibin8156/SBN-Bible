@@ -9,6 +9,7 @@ export const UI_COPY: Record<
       home: string;
       bible: string;
       study: string;
+      songs: string;
       explore: string;
       atlas: string;
       measurements: string;
@@ -107,6 +108,7 @@ export const UI_COPY: Record<
       home: "Home",
       bible: "Bible",
       study: "Study",
+      songs: "Songs",
       explore: "Explore",
       atlas: "Atlas",
       measurements: "Biblical Measurements",
@@ -206,6 +208,7 @@ export const UI_COPY: Record<
       home: "ഹോം",
       bible: "ബൈബിൾ",
       study: "പഠനം",
+      songs: "ഗാനങ്ങൾ",
       explore: "പര്യവേക്ഷണം",
       atlas: "ഭൂപടം",
       measurements: "ബൈബിൾ അളവുകൾ",

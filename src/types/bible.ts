@@ -1,6 +1,6 @@
 export type Locale = "en" | "ml";
 export type ThemeMode = "light" | "dark";
-export type NavTab = "home" | "bible" | "study" | "explore" | "atlas" | "measurements" | "sanctuary3d" | "library";
+export type NavTab = "home" | "bible" | "study" | "songs" | "explore" | "atlas" | "measurements" | "sanctuary3d" | "library";
 export type ExploreSection =
   | "books"
   | "patterns"

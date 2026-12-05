@@ -30,6 +30,11 @@ import {
   isVerseInSelection,
   parsePassageRefOrRange,
 } from "./src/lib/passage-selection.ts";
+import {
+  getSongDetailById,
+  getSongsCatalogIndex,
+  searchSongsIndex,
+} from "./src/lib/songs-store.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -1251,6 +1256,62 @@ GUIDELINES:
     const classified = classifyGeminiError(err, "Failed to generate measure explanation");
     res.status(classified.status).json({ error: classified.message });
   }
+});
+
+// Endpoints: Imported VerseView Song Lyrics Database (4,936 songs across Malayalam, Sunday School, and English)
+app.get("/api/songs/categories", (_req, res) => {
+  const index = getSongsCatalogIndex(__dirname);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    source: index.source,
+    totalSongs: index.totalSongs,
+    categories: index.categories,
+  });
+});
+
+app.get("/api/songs/search", (req, res) => {
+  const index = getSongsCatalogIndex(__dirname);
+  const category = String(req.query.category || "all");
+  const query = String(req.query.q || "");
+  const letter = String(req.query.letter || "");
+  const page = Math.max(1, parseInt(String(req.query.page || "1"), 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || "40"), 10) || 40));
+
+  let ids: number[] | undefined;
+  if (typeof req.query.ids === "string") {
+    ids = req.query.ids
+      .split(",")
+      .map((s) => parseInt(s.trim(), 10))
+      .filter((n) => Number.isFinite(n) && n > 0);
+  }
+
+  const result = searchSongsIndex(index, {
+    category,
+    query,
+    letter,
+    ids,
+    page,
+    limit,
+  });
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json(result);
+});
+
+app.get("/api/songs/:id", (req, res) => {
+  const id = parseInt(String(req.params.id || ""), 10);
+  if (!Number.isFinite(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid song ID." });
+    return;
+  }
+  const index = getSongsCatalogIndex(__dirname);
+  const song = getSongDetailById(index, id);
+  if (!song) {
+    res.status(404).json({ error: "Song not found." });
+    return;
+  }
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.json({ song });
 });
 
 app.get("/api/health", (_req, res) => {

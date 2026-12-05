@@ -16,10 +16,16 @@ import { ExploreView } from "./components/ExploreView";
 import { BibleAtlasView } from "./components/BibleAtlasView";
 import { BiblicalMeasurementsView } from "./components/BiblicalMeasurementsView";
 import { SacredSanctuary3DView } from "./components/SacredSanctuary3DView";
+import { SongsView } from "./components/SongsView";
+import { ProjectorScreen } from "./components/ProjectorScreen";
 import { LibraryView } from "./components/LibraryView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 
 export default function App() {
+  const isProjectorWindow =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("projector") === "1";
+
   const [locale, setLocale] = useState<Locale>("en");
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [activeTab, setActiveTab] = useState<NavTab>("home");
@@ -126,6 +132,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  if (isProjectorWindow) {
+    return <ProjectorScreen standalone />;
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25">
       {/* Warm Travertine Limestone & Bronze Architectural Ambient Washes */}
@@ -222,6 +232,8 @@ export default function App() {
                 onOpenBibleRef={handleOpenBible}
               />
             )}
+
+            {activeTab === "songs" && <SongsView locale={locale} />}
 
             {activeTab === "explore" && (
               <ExploreView
