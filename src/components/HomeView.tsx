@@ -23,6 +23,7 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Languages,
+  Music,
   Scale,
   Search,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import wallpaperOliveSanctuary from "../assets/images/verse_wallpaper_olive_sanc
 import heroScrollImg from "../assets/images/hero_scroll_manuscript_1794744524575.jpg";
 import placeJerusalemImg from "../assets/images/place_jerusalem_courtyard_1794744525484.jpg";
 import templeReconImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
+import charKingDavidHarpImg from "../assets/images/char_king_david_harp_1794761048316.jpg";
 
 interface Props {
   locale: Locale;
@@ -234,18 +236,18 @@ export function HomeView({
                 {copy.heroSubtitle}
               </p>
 
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/80 dark:bg-white/6 p-1 pt-1 max-w-full">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/80 dark:bg-white/6 p-1 max-w-full">
                 <button
                   type="button"
                   onClick={() => onOpenBible(lastPos?.bookSlug || "john", lastPos?.chapter || 4)}
-                  className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                  className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                 >
                   <span className="truncate">
                     {lastBook
                       ? `${copy.continueReading}: ${locale === "ml" ? lastBook.nameMl : lastBook.nameEn} ${lastPos?.chapter}`
                       : copy.primaryCta}
                   </span>
-                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8]">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8]">
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </button>
@@ -253,10 +255,19 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={() => onOpenStudy("JHN.4.14")}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <GraduationCap className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
                   <span>{locale === "ml" ? "പഠന സഹായി" : "Study Mentor"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab("songs")}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Music className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                  <span>{locale === "ml" ? "ഗാനങ്ങൾ" : "Worship Songs"}</span>
                 </button>
               </div>
             </div>
@@ -354,6 +365,64 @@ export function HomeView({
             </div>
           </motion.div>
         </div>
+      </section>
+
+      {/* Direct Worship Songs & Church Projector Section — Positioned Above Featured Verse */}
+      <section className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-1 pb-4 sm:pt-2 sm:pb-5">
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={VIEWPORT_REVEAL}
+          transition={{ duration: 0.42, ease: ARCHIVE_EASE }}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.995 }}
+          onClick={() => onNavigateTab("songs")}
+          className="glass-card group relative w-full overflow-hidden rounded-[26px] border border-[#1b1815]/12 dark:border-white/12 text-left hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 transition-colors cursor-pointer"
+        >
+          {/* Transparent Background Worship Image */}
+          <img
+            src={charKingDavidHarpImg}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-[0.22] dark:opacity-[0.24] transition-transform duration-700 ease-out group-hover:scale-105"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#faf7f2]/92 via-[#faf7f2]/76 to-[#eae3d7]/40 dark:from-[#1c1916]/94 dark:via-[#1c1916]/80 dark:to-[#1c1916]/45"
+          />
+
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 sm:px-7 sm:py-5">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/90 dark:bg-[#26221d]/90 text-[#9a743b] dark:text-[#d4b47b] shadow-sm">
+                <Music className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#c7a46b]">
+                  {locale === "ml" ? "ആരാധനാ ഗാനശേഖരം" : "WORSHIP SONGBOOK & PROJECTOR"}
+                </p>
+                <h2 className="font-display text-lg sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                  {locale === "ml"
+                    ? "ക്രിസ്തീയ ഗാനങ്ങളും സഭാ പ്രൊജക്ടറും"
+                    : "Church Songbook & Live Projector"}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                  {locale === "ml"
+                    ? "4,936 മലയാളം, ഇംഗ്ലീഷ്, സൺഡേ സ്കൂൾ ഗാനങ്ങൾ · സഭാ പ്രൊജക്ഷൻ സജ്ജീകരണം"
+                    : "Browse 4,936 Malayalam, Sunday School, and English lyrics with dual-screen worship projection."}
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-2.5 self-start sm:self-center shrink-0 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm group-hover:opacity-90 transition-opacity whitespace-nowrap">
+              <span>{locale === "ml" ? "ഗാനങ്ങൾ തുറക്കുക" : "Open Songs"}</span>
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8] group-hover:translate-x-0.5 transition-transform">
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </span>
+          </div>
+        </motion.button>
       </section>
 
       {/* Featured Verse Wallpaper Card — Positioned Above Explore Modules */}
@@ -901,6 +970,18 @@ export function HomeView({
               {locale === "ml" ? "നേരിട്ട് തുറക്കുക" : "OR EXPLORE DIRECTLY"}
             </p>
             <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => onNavigateTab("songs")}
+                className="flex items-center gap-2.5 text-[#f4efe6] hover:text-[#d4b47b] transition-colors cursor-pointer"
+              >
+                <Music className="h-4 w-4 text-[#c7a46b]" aria-hidden="true" />
+                <span>
+                  {locale === "ml"
+                    ? "ആരാധനാ ഗാനങ്ങൾ (4,936)"
+                    : "Worship Songbook (4,936)"}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => onOpenStudy("JHN.4.14")}
