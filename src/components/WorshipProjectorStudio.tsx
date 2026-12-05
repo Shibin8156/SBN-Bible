@@ -12,6 +12,7 @@ import {
   Monitor,
   MonitorOff,
   Play,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
@@ -35,10 +36,13 @@ import {
   type ProjectorState,
   type ProjectorTextScale,
 } from "../lib/projector-sync";
+import { useMalayalamFont } from "../hooks/useMalayalamFont";
+import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../lib/malayalam-font";
 
 interface WorshipProjectorStudioProps {
   locale: Locale;
   song: SongDetail;
+  initialSlideIndex?: number;
   setlist: SongSummary[];
   onSelectSetlistSong: (summary: SongSummary) => Promise<void> | void;
   onRemoveFromSetlist: (songId: number) => void;
@@ -50,6 +54,7 @@ interface WorshipProjectorStudioProps {
 export function WorshipProjectorStudio({
   locale,
   song,
+  initialSlideIndex = 0,
   setlist,
   onSelectSetlistSong,
   onRemoveFromSetlist,
@@ -58,26 +63,34 @@ export function WorshipProjectorStudio({
   onClose,
 }: WorshipProjectorStudioProps) {
   const isMl = locale === "ml";
+  const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
 
   const [projectorState, setProjectorState] = useState<ProjectorState>(() => {
     const stored = readStoredProjectorState();
+    const patch = buildProjectorSongPatch(song);
+    const total = Math.max(song.slides.length, song.slidesSecondary.length);
     return {
       ...DEFAULT_PROJECTOR_STATE,
       ...stored,
-      ...buildProjectorSongPatch(song),
+      ...patch,
+      slideIndex: clampSlideIndex(initialSlideIndex, total),
     };
   });
 
   const [singleFullscreenOpen, setSingleFullscreenOpen] = useState(false);
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const fullscreenStageRef = useRef<HTMLDivElement | null>(null);
+  const displayMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync whenever song prop changes (e.g., user picked another song from Setlist)
+  // Sync whenever song prop or requested initial slide index changes
   useEffect(() => {
+    const total = Math.max(song.slides.length, song.slidesSecondary.length);
     setProjectorState((prev) => ({
       ...prev,
       ...buildProjectorSongPatch(song),
+      slideIndex: clampSlideIndex(initialSlideIndex, total),
     }));
-  }, [song]);
+  }, [song, initialSlideIndex]);
 
   // Broadcast live projector state to /?projector=1 window & localStorage
   useEffect(() => {
@@ -163,6 +176,20 @@ export function WorshipProjectorStudio({
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, []);
 
+  useEffect(() => {
+    if (!displayMenuOpen) return;
+    function handleOutsidePointerDown(e: PointerEvent) {
+      if (
+        displayMenuRef.current &&
+        !displayMenuRef.current.contains(e.target as Node)
+      ) {
+        setDisplayMenuOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, [displayMenuOpen]);
+
   // Worship Operator Keyboard Shortcuts
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -208,7 +235,10 @@ export function WorshipProjectorStudio({
           handleEnterFullscreen();
         }
       } else if (e.key === "Escape") {
-        if (singleFullscreenOpen) {
+        if (displayMenuOpen) {
+          e.preventDefault();
+          setDisplayMenuOpen(false);
+        } else if (singleFullscreenOpen) {
           e.preventDefault();
           handleExitFullscreen();
         } else {
@@ -222,6 +252,7 @@ export function WorshipProjectorStudio({
   }, [
     handleStepSlide,
     updateState,
+    displayMenuOpen,
     singleFullscreenOpen,
     handleEnterFullscreen,
     handleExitFullscreen,
@@ -302,125 +333,212 @@ export function WorshipProjectorStudio({
         </div>
       </header>
 
-      {/* Clean Stage Modes & Typography Toolbar */}
+      {/* Clean Stage Modes & Typography Icon Toolbar */}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800/90 bg-[#101621] px-4 py-2 sm:px-5 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            title={isMl ? "ലൈവ്" : "Live"}
+            aria-label={isMl ? "ലൈവ്" : "Live"}
+            aria-pressed={projectorState.mode === "live"}
             onClick={() => updateState((p) => ({ ...p, mode: "live" }))}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "live"
                 ? "bg-emerald-600 text-white shadow-xs"
                 : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-            <span>{isMl ? "ലൈവ്" : "Live"}</span>
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             data-testid="projector-black-btn"
+            title={isMl ? "കറുപ്പ് (B)" : "Black (B)"}
+            aria-label={isMl ? "കറുപ്പ് (B)" : "Black (B)"}
+            aria-pressed={projectorState.mode === "black"}
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "black") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "black"
                 ? "bg-rose-600 text-white shadow-xs"
                 : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <MonitorOff className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isMl ? "കറുപ്പ് (B)" : "Black (B)"}</span>
+            <MonitorOff className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             data-testid="projector-clear-btn"
+            title={isMl ? "വാക്കുകൾ മായ്ക്കുക (C)" : "Clear Text (C)"}
+            aria-label={isMl ? "വാക്കുകൾ മായ്ക്കുക (C)" : "Clear Text (C)"}
+            aria-pressed={projectorState.mode === "clear"}
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "clear") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "clear"
                 ? "bg-amber-400 text-slate-950 shadow-xs"
                 : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isMl ? "വാക്കുകൾ മായ്ക്കുക (C)" : "Clear Text (C)"}</span>
+            <Eraser className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             data-testid="projector-logo-btn"
+            title={isMl ? "ലോഗോ / സ്വാഗതം (L)" : "Logo Screen (L)"}
+            aria-label={isMl ? "ലോഗോ / സ്വാഗതം (L)" : "Logo Screen (L)"}
+            aria-pressed={projectorState.mode === "logo"}
             onClick={() =>
               updateState((p) => ({ ...p, mode: toggleProjectorMode(p.mode, "logo") }))
             }
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 cursor-pointer transition-colors ${
               projectorState.mode === "logo"
                 ? "bg-sky-600 text-white shadow-xs"
                 : "border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-800 hover:text-white"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isMl ? "ലോഗോ / സ്വാഗതം (L)" : "Logo Screen (L)"}</span>
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {hasDualScript && (
-            <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900/80 p-0.5">
-              {(
-                [
-                  { id: "both", en: "Both", ml: "രണ്ടും" },
-                  { id: "primary", en: "Native", ml: "ലിപി" },
-                  { id: "secondary", en: "Manglish", ml: "മംഗ്ലീഷ്" },
-                ] as { id: ProjectorScriptMode; en: string; ml: string }[]
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => updateState((p) => ({ ...p, scriptMode: m.id }))}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    projectorState.scriptMode === m.id
-                      ? "bg-sky-500 text-white"
-                      : "text-slate-400 hover:text-white"
-                  }`}
+        <div ref={displayMenuRef} className="relative flex items-center">
+          <button
+            type="button"
+            data-testid="projector-display-options-btn"
+            title={isMl ? "ഡിസ്പ്ലേ ക്രമീകരണങ്ങൾ" : "Display options"}
+            aria-label={isMl ? "ഡിസ്പ്ലേ ക്രമീകരണങ്ങൾ" : "Display options"}
+            aria-expanded={displayMenuOpen}
+            aria-haspopup="true"
+            onClick={() => setDisplayMenuOpen((open) => !open)}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
+              displayMenuOpen
+                ? "border-sky-400/70 bg-sky-500/20 text-sky-200 shadow-xs"
+                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-slate-500 hover:text-white"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4 text-sky-400" aria-hidden="true" />
+          </button>
+
+          {displayMenuOpen && (
+            <div
+              role="region"
+              aria-label={isMl ? "പ്രൊജക്ടർ ഡിസ്പ്ലേ ക്രമീകരണങ്ങൾ" : "Projector display options"}
+              data-testid="projector-display-options-panel"
+              className="absolute left-0 md:left-auto md:right-0 top-full mt-2 z-30 w-[min(320px,calc(100vw-2rem))] rounded-xl border border-slate-700/90 bg-[#121925]/98 backdrop-blur-xl p-3.5 shadow-2xl space-y-3"
+            >
+              {hasDualScript && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                    {isMl ? "ലിപി" : "Script"}
+                  </p>
+                  <div className="inline-flex w-full items-center rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5">
+                    {(
+                      [
+                        {
+                          id: "primary",
+                          en: song.category === "malayalam" ? "Malayalam" : "Primary",
+                          ml: "മലയാളം",
+                        },
+                        { id: "both", en: "Both", ml: "രണ്ടും" },
+                        { id: "secondary", en: "Manglish", ml: "മംഗ്ലീഷ്" },
+                      ] as { id: ProjectorScriptMode; en: string; ml: string }[]
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => updateState((p) => ({ ...p, scriptMode: m.id }))}
+                        className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                          projectorState.scriptMode === m.id
+                            ? "bg-sky-500 text-white"
+                            : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {isMl ? m.ml : m.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  {isMl ? "അക്ഷര വലിപ്പം" : "Text Size"}
+                </p>
+                <div className="inline-flex w-full items-center rounded-lg border border-slate-700/80 bg-slate-900/90 p-0.5">
+                  {(["sm", "md", "lg", "xl"] as ProjectorTextScale[]).map((sc) => (
+                    <button
+                      key={sc}
+                      type="button"
+                      onClick={() => updateState((p) => ({ ...p, textScale: sc }))}
+                      className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-mono-tabular font-semibold uppercase whitespace-nowrap cursor-pointer transition-colors ${
+                        projectorState.textScale === sc
+                          ? "bg-amber-400 text-slate-950"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {sc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="block space-y-1.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  {isMl ? "മലയാളം ഫോണ്ട്" : "Malayalam Font"}
+                </span>
+                <select
+                  data-testid="projector-ml-font-select"
+                  aria-label={isMl ? "മലയാളം ഫോണ്ട്" : "Malayalam font"}
+                  value={malayalamFontId}
+                  onChange={(e) => setMalayalamFont(e.target.value as MalayalamFontId)}
+                  className="w-full rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:border-sky-400 focus:outline-none cursor-pointer"
                 >
-                  {isMl ? m.ml : m.en}
-                </button>
-              ))}
+                  {MALAYALAM_FONT_PRESETS.map((preset) => (
+                    <option
+                      key={preset.id}
+                      value={preset.id}
+                      className="bg-[#121925] text-slate-100"
+                    >
+                      {isMl ? preset.labelMl : preset.labelEn}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center justify-between gap-2 rounded-lg border border-slate-700/80 bg-slate-900/70 px-3 py-2 text-xs font-semibold text-slate-200 cursor-pointer hover:border-slate-600">
+                <span>{isMl ? "സ്ലൈഡ് നമ്പർ കാണിക്കുക" : "Show Slide #"}</span>
+                <input
+                  type="checkbox"
+                  checked={projectorState.showSlideCounter}
+                  onChange={(e) =>
+                    updateState((p) => ({ ...p, showSlideCounter: e.target.checked }))
+                  }
+                  className="accent-sky-400 rounded cursor-pointer"
+                />
+              </label>
+
+              <label className="block space-y-1.5 pt-1 border-t border-slate-800/90">
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  {isMl ? "ചർച്ച് വെൽക്കം തലക്കെട്ട് (Logo Screen)" : "Church Welcome Header (Logo Screen)"}
+                </span>
+                <input
+                  type="text"
+                  data-testid="projector-church-header-input"
+                  value={projectorState.churchHeader}
+                  onChange={(e) =>
+                    updateState((p) => ({ ...p, churchHeader: e.target.value }))
+                  }
+                  placeholder={CHURCH_NAME_DISPLAY}
+                  className="w-full rounded-lg border border-slate-700/80 bg-[#0d121b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                />
+              </label>
             </div>
           )}
-
-          <div className="inline-flex items-center rounded-lg border border-slate-700/80 bg-slate-900/80 p-0.5">
-            {(["sm", "md", "lg", "xl"] as ProjectorTextScale[]).map((sc) => (
-              <button
-                key={sc}
-                type="button"
-                onClick={() => updateState((p) => ({ ...p, textScale: sc }))}
-                className={`rounded-md px-2 py-1 text-[11px] font-mono-tabular font-semibold uppercase whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  projectorState.textScale === sc
-                    ? "bg-amber-400 text-slate-950"
-                    : "text-slate-400 hover:text-white"
-                }`}
-              >
-                {sc}
-              </button>
-            ))}
-          </div>
-
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/60 px-2.5 py-1 text-[11px] font-semibold text-slate-300 cursor-pointer whitespace-nowrap hover:border-slate-600">
-            <input
-              type="checkbox"
-              checked={projectorState.showSlideCounter}
-              onChange={(e) =>
-                updateState((p) => ({ ...p, showSlideCounter: e.target.checked }))
-              }
-              className="accent-sky-400 rounded cursor-pointer"
-            />
-            <span>{isMl ? "സ്ലൈഡ് നമ്പർ" : "Slide #"}</span>
-          </label>
         </div>
       </div>
 
@@ -433,9 +551,6 @@ export function WorshipProjectorStudio({
               {isMl
                 ? `സ്ലൈഡുകൾ (${totalSlides})`
                 : `Slide Cues (${totalSlides})`}
-            </span>
-            <span className="hidden sm:inline font-mono-tabular text-[11px] text-slate-400">
-              ←/→ Slides · B Black · C Clear · L Logo · F Fullscreen
             </span>
           </div>
 
@@ -474,7 +589,7 @@ export function WorshipProjectorStudio({
                     </div>
                     <div className="space-y-1.5">
                       {primary && (
-                        <p className="whitespace-pre-line text-sm font-semibold leading-snug text-slate-100 scripture-serif-ml line-clamp-4">
+                        <p className="whitespace-pre-line text-sm font-medium leading-snug text-slate-100 scripture-ml line-clamp-4">
                           {primary}
                         </p>
                       )}
@@ -551,21 +666,6 @@ export function WorshipProjectorStudio({
             <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-700/80 bg-black shadow-inner">
               <ProjectorScreen state={projectorState} embedded />
             </div>
-
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-slate-400">
-                {isMl ? "ചർച്ച് വെൽക്കം തലക്കെട്ട് (Logo Screen)" : "Church Welcome Header (Logo Screen)"}
-              </span>
-              <input
-                type="text"
-                value={projectorState.churchHeader}
-                onChange={(e) =>
-                  updateState((p) => ({ ...p, churchHeader: e.target.value }))
-                }
-                placeholder={CHURCH_NAME_DISPLAY}
-                className="w-full rounded-lg border border-slate-700/80 bg-[#0d121b] px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
-              />
-            </label>
           </div>
 
           {/* 2. Organized Projector Backgrounds Grid (6x2) */}

@@ -22,6 +22,8 @@ import {
   VERSE_HIGHLIGHT_SWATCHES,
   getBookCategoryTheme,
 } from "../lib/bible-themes";
+import { useMalayalamFont } from "../hooks/useMalayalamFont";
+import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../lib/malayalam-font";
 import {
   buildPickerCacheKey,
   getChapterNumbersForBook,
@@ -100,6 +102,7 @@ export function BibleReaderView({
   onOpenPatterns,
 }: Props) {
   const copy = UI_COPY[locale].reader;
+  const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
   const currentBook: CanonBook = useMemo(
     () => findBookBySlugOrQuery(bookSlug) || CANON_66.find((b) => b.id === "JHN")!,
     [bookSlug]
@@ -1199,6 +1202,29 @@ export function BibleReaderView({
                       A+
                     </button>
                   </div>
+
+                  <label className="flex items-center gap-1.5">
+                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">
+                      {locale === "ml" ? "മലയാളം ഫോണ്ട്:" : "ML Font:"}
+                    </span>
+                    <select
+                      data-testid="bible-ml-font-select"
+                      aria-label={locale === "ml" ? "മലയാളം ഫോണ്ട്" : "Malayalam font"}
+                      value={malayalamFontId}
+                      onChange={(e) => setMalayalamFont(e.target.value as MalayalamFontId)}
+                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-transparent px-2.5 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
+                    >
+                      {MALAYALAM_FONT_PRESETS.map((preset) => (
+                        <option
+                          key={preset.id}
+                          value={preset.id}
+                          className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
+                        >
+                          {locale === "ml" ? preset.labelMl : preset.labelEn}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input

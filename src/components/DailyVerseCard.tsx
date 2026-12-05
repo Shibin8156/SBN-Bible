@@ -5,6 +5,7 @@ import type { Locale, VerseEntry } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
 import { getDailyVerseEntry, getDateSeedKey, type DailyVerseSeed } from "../data/daily-verses";
 import { offlineDb } from "../lib/offline-db";
+import { getMalayalamFontPreset, readStoredMalayalamFontId } from "../lib/malayalam-font";
 
 import wallpaperShepherdValley from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
 import wallpaperGalileeDawn from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
@@ -248,8 +249,9 @@ export function DailyVerseCard({
       const isMl = verseLocale === "ml";
       const quoteStr = `“${mainText}”`;
       const fontSize = quoteStr.length > 150 ? 32 : quoteStr.length > 100 ? 36 : 42;
+      const mlPreset = getMalayalamFontPreset(readStoredMalayalamFontId());
       ctx.font = isMl
-        ? `500 ${fontSize}px 'Noto Serif Malayalam', Georgia, serif`
+        ? `600 ${fontSize}px ${mlPreset.canvasFamily}`
         : `500 ${fontSize}px 'Source Serif 4', Georgia, serif`;
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";

@@ -6,9 +6,11 @@ import {
   buildProjectorSongPatch,
   clampSlideIndex,
   getNextSetlistSong,
+  getProjectorFooterTitle,
   moveSetlistSong,
   removeSongFromSetlist,
   stepProjectorSlide,
+  stripProjectorStanzaNumbers,
   toggleProjectorMode,
   type ProjectorState,
 } from "./projector-sync.ts";
@@ -118,4 +120,67 @@ test("buildProjectorSongPatch resets slideIndex and populates song slides", () =
   assert.equal(patch.slideIndex, 0);
   assert.equal(patch.mode, "live");
   assert.equal(patch.slides?.length, 2);
+});
+
+test("stripProjectorStanzaNumbers removes stanza prefixes across Malayalam, Manglish, and English without harming lyric numbers", () => {
+  assert.equal(
+    stripProjectorStanzaNumbers("1 ആ കരതാരിൽ മുഖമൊന്നമർത്തി\nഒന്നു കരയാൻ(2)"),
+    "ആ കരതാരിൽ മുഖമൊന്നമർത്തി\nഒന്നു കരയാൻ(2)"
+  );
+  assert.equal(
+    stripProjectorStanzaNumbers("2. പാപപരിഹാരം ചെയ്യാൻ\n3) ശിരസ്സിൽ"),
+    "പാപപരിഹാരം ചെയ്യാൻ\nശിരസ്സിൽ"
+  );
+  assert.equal(
+    stripProjectorStanzaNumbers("1.തന്നത്താൻ ഒഴിച്ച്\n4.യേശുക്രിസ്തു"),
+    "തന്നത്താൻ ഒഴിച്ച്\nയേശുക്രിസ്തു"
+  );
+  assert.equal(
+    stripProjectorStanzaNumbers("3 aa krooshitha ropathil nokki\n4.paapaparihaaram"),
+    "aa krooshitha ropathil nokki\npaapaparihaaram"
+  );
+  assert.equal(
+    stripProjectorStanzaNumbers("Verse 2: Amazing grace\n[3] How sweet the sound"),
+    "Amazing grace\nHow sweet the sound"
+  );
+  assert.equal(
+    stripProjectorStanzaNumbers("1st and 2nd Corinthians\n10,000 reasons\n70 times 7"),
+    "1st and 2nd Corinthians\n10,000 reasons\n70 times 7"
+  );
+});
+
+test("projector defaults to primary script and omits Manglish footer title when Malayalam title exists", () => {
+  assert.equal(DEFAULT_PROJECTOR_STATE.scriptMode, "primary");
+  assert.equal(
+    getProjectorFooterTitle({
+      songNativeTitle: "ആ കരതാരിൽ മുഖമൊന്നമർത്തി",
+      songTitle: "Aa karathaaril mukhamonnamarthi",
+      scriptMode: "primary",
+    }),
+    "ആ കരതാരിൽ മുഖമൊന്നമർത്തി"
+  );
+  assert.equal(
+    getProjectorFooterTitle({
+      songNativeTitle: "ആ കരതാരിൽ മുഖമൊന്നമർത്തി",
+      songTitle: "Aa karathaaril mukhamonnamarthi",
+      scriptMode: "both",
+    }),
+    "ആ കരതാരിൽ മുഖമൊന്നമർത്തി"
+  );
+  assert.equal(
+    getProjectorFooterTitle({
+      songNativeTitle: "ആ കരതാരിൽ മുഖമൊന്നമർത്തി",
+      songTitle: "Aa karathaaril mukhamonnamarthi",
+      scriptMode: "secondary",
+    }),
+    "Aa karathaaril mukhamonnamarthi"
+  );
+  assert.equal(
+    getProjectorFooterTitle({
+      songNativeTitle: "",
+      songTitle: "Amazing Grace",
+      scriptMode: "primary",
+    }),
+    "Amazing Grace"
+  );
 });

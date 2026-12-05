@@ -2,6 +2,14 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Locale, NavTab, ThemeMode } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
+import {
+  BIBLE_DESKTOP_TABS,
+  BIBLE_MOBILE_SECONDARY_TABS,
+  getHeaderPillarMode,
+  getSongsDesktopNavItems,
+  type SongsNavCounts,
+  type SongsNavSection,
+} from "../lib/songs-nav";
 import { PWAInstallButton } from "./PWAInstallButton";
 import {
   BookOpen,
@@ -12,6 +20,8 @@ import {
   GraduationCap,
   Home,
   LayoutGrid,
+  ListMusic,
+  Monitor,
   Moon,
   Music,
   Scale,
@@ -23,55 +33,66 @@ interface Props {
   locale: Locale;
   theme: ThemeMode;
   activeTab: NavTab;
+  songsSection: SongsNavSection;
+  songsCounts: SongsNavCounts;
   onNavigate: (tab: NavTab) => void;
+  onSelectSongsSection: (section: SongsNavSection) => void;
+  onOpenSongsProjector: () => void;
   onToggleLocale: () => void;
   onToggleTheme: () => void;
 }
-
-const SECONDARY_MOBILE_TABS: NavTab[] = ["songs", "atlas", "measurements", "sanctuary3d", "library"];
 
 export function AppHeader({
   locale,
   theme,
   activeTab,
+  songsSection,
+  songsCounts,
   onNavigate,
+  onSelectSongsSection,
+  onOpenSongsProjector,
   onToggleLocale,
   onToggleTheme,
 }: Props) {
   const copy = UI_COPY[locale];
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
-  const desktopLinks: Array<{ id: NavTab; label: string }> = [
-    { id: "home", label: copy.nav.home },
-    { id: "bible", label: copy.nav.bible },
-    { id: "study", label: copy.nav.study },
-    { id: "songs", label: copy.nav.songs },
-    { id: "explore", label: copy.nav.explore },
-    { id: "atlas", label: copy.nav.atlas },
-    { id: "measurements", label: locale === "ml" ? "അളവുകൾ" : "Measures" },
-    { id: "sanctuary3d", label: "3D" },
-    { id: "library", label: copy.nav.library },
-  ];
+  const pillarMode = getHeaderPillarMode(activeTab);
+  const isBibleMode = pillarMode === "bible";
+  const isSongsMode = pillarMode === "songs";
 
-  const mobilePrimaryLinks: Array<{ id: NavTab; label: string; Icon: typeof Home }> = [
+  const bibleTabLabels: Record<NavTab, string> = {
+    home: copy.nav.home,
+    bible: copy.nav.bible,
+    study: copy.nav.study,
+    songs: copy.nav.songs,
+    explore: copy.nav.explore,
+    atlas: copy.nav.atlas,
+    measurements: locale === "ml" ? "അളവുകൾ" : "Measures",
+    sanctuary3d: "3D",
+    library: copy.nav.library,
+  };
+
+  const desktopBibleLinks = BIBLE_DESKTOP_TABS.map((id) => ({
+    id,
+    label: bibleTabLabels[id],
+  }));
+
+  const desktopSongsLinks = getSongsDesktopNavItems(locale, songsCounts);
+
+  const mobileBiblePrimaryLinks: Array<{ id: NavTab; label: string; Icon: typeof Home }> = [
     { id: "home", label: copy.nav.home, Icon: Home },
     { id: "bible", label: copy.nav.bible, Icon: BookOpen },
     { id: "study", label: copy.nav.study, Icon: GraduationCap },
     { id: "explore", label: copy.nav.explore, Icon: Compass },
   ];
 
-  const mobileSecondaryLinks: Array<{
+  const mobileBibleSecondaryLinks: Array<{
     id: NavTab;
     label: string;
     subtitle: string;
     Icon: typeof Home;
   }> = [
-    {
-      id: "songs",
-      label: copy.nav.songs,
-      subtitle: locale === "ml" ? "4,936 ക്രിസ്തീയ ഗാനങ്ങൾ" : "4,936 Worship Lyrics",
-      Icon: Music,
-    },
     {
       id: "atlas",
       label: copy.nav.atlas,
@@ -98,7 +119,25 @@ export function AppHeader({
     },
   ];
 
-  const isSecondaryActive = SECONDARY_MOBILE_TABS.includes(activeTab);
+  const mobileSongsLinks: Array<{ id: SongsNavSection; label: string; Icon: typeof Music }> = [
+    { id: "all", label: locale === "ml" ? "എല്ലാം" : "All", Icon: Music },
+    { id: "malayalam", label: locale === "ml" ? "മലയാളം" : "Malayalam", Icon: BookOpen },
+    { id: "sunday-school", label: locale === "ml" ? "സൺഡേ" : "Sunday", Icon: GraduationCap },
+    { id: "saved", label: locale === "ml" ? "സൂക്ഷിച്ചവ" : "Saved", Icon: Bookmark },
+    { id: "setlist", label: locale === "ml" ? "ക്രമം" : "Setlist", Icon: ListMusic },
+  ];
+
+  const isSecondaryActive = BIBLE_MOBILE_SECONDARY_TABS.includes(activeTab);
+
+  function handleBibleBrandClick() {
+    setMobileMoreOpen(false);
+    onNavigate("home");
+  }
+
+  function handleSongsBrandClick() {
+    setMobileMoreOpen(false);
+    onSelectSongsSection(songsSection);
+  }
 
   function handleMobileNav(tab: NavTab) {
     setMobileMoreOpen(false);
@@ -107,58 +146,133 @@ export function AppHeader({
 
   return (
     <>
-      <header className="no-print sticky top-0 z-40 border-b border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/85 dark:bg-[#12100e]/85 backdrop-blur-2xl backdrop-saturate-150">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 lg:gap-4 px-3 sm:px-5 lg:px-6">
-          {/* Zone 1: Single-line Architectural Brand Wordmark */}
+      <header className="no-print sticky top-0 z-40 border-b border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/88 dark:bg-[#12100e]/88 backdrop-blur-2xl backdrop-saturate-150">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1.5 sm:gap-2 lg:gap-4 px-2.5 sm:px-5 lg:px-6">
+          {/* Zone 1 (Top Left): SBN BIBLE Primary Brand Tab */}
           <button
             type="button"
-            onClick={() => handleMobileNav("home")}
-            className="flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a743b]"
+            data-testid="sbn-bible-brand-tab"
+            onClick={handleBibleBrandClick}
+            aria-current={isBibleMode ? "page" : undefined}
+            className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+              isBibleMode
+                ? "border-[#9a743b]/45 bg-[#eae3d7]/90 dark:border-[#d4b47b]/45 dark:bg-[#24201b] text-[#1b1815] dark:text-[#f4efe6] shadow-xs"
+                : "border-transparent bg-transparent text-[#574f46] dark:text-[#c7bfb4] hover:border-[#1b1815]/14 dark:hover:border-white/15 hover:text-[#1b1815] dark:hover:text-white"
+            }`}
           >
             <img
               src="/src/assets/images/sbn_bible_logo_1794760444933.jpg"
               alt="SBN BIBLE emblem"
               referrerPolicy="no-referrer"
-              className="h-7 w-7 rounded-full border border-[#1b1815]/15 dark:border-white/15 object-cover shadow-sm"
+              className={`h-6 w-6 sm:h-7 sm:w-7 rounded-full border object-cover shadow-xs ${
+                isBibleMode
+                  ? "border-[#9a743b]/60 dark:border-[#d4b47b]/60"
+                  : "border-[#1b1815]/15 dark:border-white/15"
+              }`}
             />
-            <span className="font-display text-sm sm:text-base font-bold tracking-[0.1em] uppercase text-[#1b1815] dark:text-[#f4efe6]">
+            <span className="font-display text-[11px] sm:text-sm font-bold tracking-[0.07em] sm:tracking-[0.1em] uppercase">
               {copy.brand}
             </span>
           </button>
 
-          {/* Zone 2: Floating Smoked-Glass Navigation Island (Desktop / Tablet) */}
+          {/* Zone 2 (Top Center): Context-Aware Floating Smoked-Glass Navigation Island */}
           <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-0.5 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#1c1916]/90 dark:bg-[#24201b]/92 p-1 shadow-[0_10px_24px_-14px_rgba(27,24,21,0.45)] backdrop-blur-xl"
+            aria-label={isSongsMode ? "Songs navigation" : "Primary navigation"}
+            className="hidden md:flex items-center gap-0.5 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#1c1916]/92 dark:bg-[#24201b]/94 p-1 shadow-[0_10px_24px_-14px_rgba(27,24,21,0.45)] backdrop-blur-xl"
           >
-            {desktopLinks.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onNavigate(item.id)}
-                  className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
-                    isActive
-                      ? "text-[#1b1815]"
-                      : "text-[#e7dfd3]/85 hover:text-white"
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="topNavPill"
-                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                      className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-sm"
-                    />
-                  )}
-                  <span className="relative z-10">{item.label}</span>
-                </button>
-              );
-            })}
+            {isBibleMode
+              ? desktopBibleLinks.map((item) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={`bible-${item.id}`}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+                        isActive
+                          ? "text-[#1b1815]"
+                          : "text-[#e7dfd3]/85 hover:text-white"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="bibleNavPill"
+                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                          className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })
+              : desktopSongsLinks.map((item) => {
+                  if (item.id === "projector") {
+                    return (
+                      <button
+                        key="songs-projector"
+                        type="button"
+                        onClick={onOpenSongsProjector}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1E4068]/85 border border-[#7AAAE0]/45 px-2.5 py-1 text-xs font-semibold text-[#EAF2FB] hover:bg-[#7AAAE0] hover:text-[#0D131B] whitespace-nowrap shrink-0 cursor-pointer transition-colors ml-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7AAAE0]"
+                      >
+                        <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  }
+
+                  const sectionId: SongsNavSection = item.id;
+                  const isActive = songsSection === sectionId;
+                  return (
+                    <button
+                      key={`songs-${sectionId}`}
+                      type="button"
+                      onClick={() => onSelectSongsSection(sectionId)}
+                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+                        isActive
+                          ? "text-[#1b1815]"
+                          : "text-[#e7dfd3]/85 hover:text-white"
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="songsNavPill"
+                          transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                          className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-sm"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </button>
+                  );
+                })}
           </nav>
 
-          {/* Zone 3: Install, Theme & Language Controls */}
-          <div className="flex items-center gap-1 shrink-0">
+          {/* Zone 3 (Top Right): SBN SONGS Brand Tab + Install, Theme & Language Controls */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="sbn-songs-brand-tab"
+              onClick={handleSongsBrandClick}
+              aria-current={isSongsMode ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4068] dark:focus-visible:outline-[#7AAAE0] ${
+                isSongsMode
+                  ? "border-[#1E4068] bg-[#1E4068] text-white dark:border-[#7AAAE0] dark:bg-[#7AAAE0] dark:text-[#0D131B] shadow-sm"
+                  : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#1E4068] dark:hover:border-[#7AAAE0]"
+              }`}
+            >
+              <span
+                className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border shadow-xs ${
+                  isSongsMode
+                    ? "border-white/25 bg-white/15 text-white dark:border-[#0D131B]/20 dark:bg-[#0D131B]/12 dark:text-[#0D131B]"
+                    : "border-[#1b1815]/12 dark:border-white/15 bg-[#eae3d7] dark:bg-[#24201b] text-[#1E4068] dark:text-[#7AAAE0]"
+                }`}
+              >
+                <Music className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <span className="font-display text-[11px] sm:text-sm font-bold tracking-[0.07em] sm:tracking-[0.1em] uppercase">
+                SBN SONGS
+              </span>
+            </button>
+
             <PWAInstallButton locale={locale} />
 
             <button
@@ -166,7 +280,7 @@ export function AppHeader({
               onClick={onToggleTheme}
               title={theme === "dark" ? "Travertine Light" : "Obsidian Espresso"}
               aria-label={theme === "dark" ? "Switch to Travertine Light" : "Switch to Obsidian Espresso"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+              className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
             >
               {theme === "dark" ? (
                 <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
@@ -180,7 +294,7 @@ export function AppHeader({
               onClick={onToggleLocale}
               title={locale === "en" ? "മലയാളം (Malayalam)" : "English"}
               aria-label={locale === "en" ? "Switch to Malayalam" : "Switch to English"}
-              className="inline-flex h-8 w-8 items-center justify-center text-xs font-semibold rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+              className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center text-xs font-semibold rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
             >
               {locale === "en" ? "മ" : "E"}
             </button>
@@ -188,10 +302,10 @@ export function AppHeader({
         </div>
       </header>
 
-      {/* Mobile "Tools & Studio" Slide-Up Sheet for Atlas, Measures, 3D & Library */}
+      {/* Mobile "Tools & Studio" Slide-Up Sheet for SBN BIBLE */}
       <AnimatePresence>
-        {mobileMoreOpen && (
-          <div className="no-print fixed inset-0 z-40 md:hidden">
+        {isBibleMode && mobileMoreOpen && (
+          <div className="no-print fixed inset-0 z-30 md:hidden">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -221,7 +335,7 @@ export function AppHeader({
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
-                {mobileSecondaryLinks.map(({ id, label, subtitle, Icon }) => {
+                {mobileBibleSecondaryLinks.map(({ id, label, subtitle, Icon }) => {
                   const active = activeTab === id;
                   return (
                     <button
@@ -264,59 +378,89 @@ export function AppHeader({
         )}
       </AnimatePresence>
 
-      {/* Compact 5-Slot Mobile Bottom Navigation */}
+      {/* Compact 5-Slot Mobile Bottom Navigation — Context-Aware for Bible or Songs */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={isSongsMode ? "Mobile songs navigation" : "Mobile navigation"}
         className="no-print fixed bottom-0 inset-x-0 z-40 flex md:hidden h-[60px] pb-[env(safe-area-inset-bottom)] border-t border-[#1b1815]/10 dark:border-white/10 bg-[#f3efe8]/92 dark:bg-[#161310]/92 backdrop-blur-2xl backdrop-saturate-150"
       >
-        {mobilePrimaryLinks.map(({ id, label, Icon }) => {
-          const isActive = activeTab === id && !mobileMoreOpen;
-          return (
+        {isBibleMode ? (
+          <>
+            {mobileBiblePrimaryLinks.map(({ id, label, Icon }) => {
+              const isActive = activeTab === id && !mobileMoreOpen;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleMobileNav(id)}
+                  className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
+                    isActive
+                      ? "text-[#9a743b] dark:text-[#d4b47b] font-semibold"
+                      : "text-[#6b6257] dark:text-[#a99f92]"
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="mobileBibleNavIndicator"
+                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                      className="absolute top-0 inset-x-3 h-[2px] bg-[#9a743b] dark:bg-[#d4b47b]"
+                    />
+                  )}
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="truncate max-w-[68px]">{label}</span>
+                </button>
+              );
+            })}
+
             <button
-              key={id}
               type="button"
-              onClick={() => handleMobileNav(id)}
+              onClick={() => setMobileMoreOpen((o) => !o)}
+              aria-expanded={mobileMoreOpen}
               className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
-                isActive
+                isSecondaryActive || mobileMoreOpen
                   ? "text-[#9a743b] dark:text-[#d4b47b] font-semibold"
                   : "text-[#6b6257] dark:text-[#a99f92]"
               }`}
             >
-              {isActive && (
+              {(isSecondaryActive || mobileMoreOpen) && (
                 <motion.span
-                  layoutId="mobileNavIndicator"
+                  layoutId="mobileBibleNavIndicator"
                   transition={{ type: "spring", stiffness: 460, damping: 36 }}
                   className="absolute top-0 inset-x-3 h-[2px] bg-[#9a743b] dark:bg-[#d4b47b]"
                 />
               )}
-              <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-              <span className="truncate max-w-[68px]">{label}</span>
+              <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
+              <span className="truncate max-w-[68px]">
+                {locale === "ml" ? "കൂടുതൽ" : "Tools"}
+              </span>
             </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setMobileMoreOpen((o) => !o)}
-          aria-expanded={mobileMoreOpen}
-          className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
-            isSecondaryActive || mobileMoreOpen
-              ? "text-[#9a743b] dark:text-[#d4b47b] font-semibold"
-              : "text-[#6b6257] dark:text-[#a99f92]"
-          }`}
-        >
-          {(isSecondaryActive || mobileMoreOpen) && (
-            <motion.span
-              layoutId="mobileNavIndicator"
-              transition={{ type: "spring", stiffness: 460, damping: 36 }}
-              className="absolute top-0 inset-x-3 h-[2px] bg-[#9a743b] dark:bg-[#d4b47b]"
-            />
-          )}
-          <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
-          <span className="truncate max-w-[68px]">
-            {locale === "ml" ? "കൂടുതൽ" : "Tools"}
-          </span>
-        </button>
+          </>
+        ) : (
+          mobileSongsLinks.map(({ id, label, Icon }) => {
+            const isActive = songsSection === id;
+            return (
+              <button
+                key={`mobile-song-${id}`}
+                type="button"
+                onClick={() => onSelectSongsSection(id)}
+                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
+                  isActive
+                    ? "text-[#1E4068] dark:text-[#7AAAE0] font-semibold"
+                    : "text-[#57554F] dark:text-[#A1A6B0]"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="mobileSongsNavIndicator"
+                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                    className="absolute top-0 inset-x-3 h-[2px] bg-[#1E4068] dark:bg-[#7AAAE0]"
+                  />
+                )}
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <span className="truncate max-w-[68px]">{label}</span>
+              </button>
+            );
+          })
+        )}
       </nav>
     </>
   );

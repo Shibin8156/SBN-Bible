@@ -2,14 +2,14 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", "Noto Sans Malayalam", system-ui, sans-serif;
   --font-serif-en: "Source Serif 4", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Malayalam", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --font-serif-ml: "Noto Serif Malayalam", "Noto Sans Malayalam", sans-serif;
-  --font-sans-ml: "Noto Sans Malayalam", system-ui, sans-serif;
-  --font-archive-sans: "Inter Tight", "Outfit", system-ui, sans-serif;
-  --font-archive-serif: "Newsreader", "Source Serif 4", Georgia, serif;
+  --font-serif-ml: "Plus Jakarta Sans", "Noto Sans Malayalam", system-ui, sans-serif;
+  --font-sans-ml: "Plus Jakarta Sans", "Noto Sans Malayalam", system-ui, sans-serif;
+  --font-archive-sans: "Inter Tight", "Outfit", "Noto Sans Malayalam", system-ui, sans-serif;
+  --font-archive-serif: "Newsreader", "Source Serif 4", "Noto Sans Malayalam", Georgia, serif;
 
   /* Warm Travertine & Espresso Architectural Tokens */
   --canvas-light: #f3efe8;
@@ -135,13 +135,13 @@ body {
 [lang="ml"] {
   font-family: var(--font-sans-ml);
   line-height: 1.88;
-  word-spacing: 0.03em;
+  word-spacing: 0.08em;
 }
 
 .scripture-serif-ml {
   font-family: var(--font-serif-ml);
   line-height: 1.92;
-  word-spacing: 0.04em;
+  word-spacing: 0.1em;
 }
 
 .tabular-nums {

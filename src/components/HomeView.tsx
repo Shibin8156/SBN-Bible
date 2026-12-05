@@ -378,7 +378,7 @@ export function HomeView({
           whileHover={{ y: -2 }}
           whileTap={{ scale: 0.995 }}
           onClick={() => onNavigateTab("songs")}
-          className="glass-card group relative w-full overflow-hidden rounded-[26px] border border-[#1b1815]/12 dark:border-white/12 text-left hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 transition-colors cursor-pointer"
+          className="group relative w-full overflow-hidden rounded-[26px] border border-[#c7a46b]/30 bg-[#1c1916] text-left text-[#f4efe6] shadow-[0_24px_54px_-22px_rgba(27,24,21,0.45)] hover:border-[#c7a46b]/65 transition-colors cursor-pointer"
         >
           {/* Transparent Background Worship Image */}
           <img
@@ -386,41 +386,48 @@ export function HomeView({
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-[0.22] dark:opacity-[0.24] transition-transform duration-700 ease-out group-hover:scale-105"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 transition-transform duration-700 ease-out group-hover:scale-105"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#faf7f2]/92 via-[#faf7f2]/76 to-[#eae3d7]/40 dark:from-[#1c1916]/94 dark:via-[#1c1916]/80 dark:to-[#1c1916]/45"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14110e]/95 via-[#181411]/82 to-[#181411]/48"
           />
 
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 sm:px-7 sm:py-5">
-            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/90 dark:bg-[#26221d]/90 text-[#9a743b] dark:text-[#d4b47b] shadow-sm">
-                <Music className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#c7a46b]">
+          <div className="relative z-10 grid gap-4 lg:grid-cols-12 items-center px-5 py-5 sm:px-8 sm:py-6">
+            <div className="lg:col-span-8 space-y-2 min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#c7a46b]">
+                <Music className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
                   {locale === "ml" ? "ആരാധനാ ഗാനശേഖരം" : "WORSHIP SONGBOOK & PROJECTOR"}
-                </p>
-                <h2 className="font-display text-lg sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
-                  {locale === "ml"
-                    ? "ക്രിസ്തീയ ഗാനങ്ങളും സഭാ പ്രൊജക്ടറും"
-                    : "Church Songbook & Live Projector"}
-                </h2>
-                <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-                  {locale === "ml"
-                    ? "4,936 മലയാളം, ഇംഗ്ലീഷ്, സൺഡേ സ്കൂൾ ഗാനങ്ങൾ · സഭാ പ്രൊജക്ഷൻ സജ്ജീകരണം"
-                    : "Browse 4,936 Malayalam, Sunday School, and English lyrics with dual-screen worship projection."}
-                </p>
+                </span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#f4efe6] leading-tight text-balance">
+                {locale === "ml"
+                  ? "ക്രിസ്തീയ ഗാനങ്ങളും സഭാ പ്രൊജക്ടറും"
+                  : "Church Songbook & Live Projector"}
+              </h2>
+              <p className="max-w-2xl text-xs sm:text-sm text-[#d6cec2] leading-relaxed">
+                {locale === "ml"
+                  ? "4,936 മലയാളം, സൺഡേ സ്കൂൾ, ഇംഗ്ലീഷ് ഗാനങ്ങളും തത്സമയ സഭാ പ്രൊജക്ടർ സംവിധാനവും ഒരൊറ്റ വേദിയിൽ."
+                  : "Browse 4,936 curated Malayalam, Sunday School, and English lyrics with live church worship projection."}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-mono-tabular text-[11px] text-[#c7bfb4]">
+                <span>{locale === "ml" ? "മലയാളം · 4,785" : "Malayalam · 4,785"}</span>
+                <span aria-hidden="true" className="text-[#8e8477]">·</span>
+                <span>{locale === "ml" ? "സൺഡേ സ്കൂൾ · 128" : "Sunday School · 128"}</span>
+                <span aria-hidden="true" className="text-[#8e8477]">·</span>
+                <span>{locale === "ml" ? "ഇംഗ്ലീഷ് · 23" : "English · 23"}</span>
               </div>
             </div>
 
-            <span className="inline-flex items-center gap-2.5 self-start sm:self-center shrink-0 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm group-hover:opacity-90 transition-opacity whitespace-nowrap">
-              <span>{locale === "ml" ? "ഗാനങ്ങൾ തുറക്കുക" : "Open Songs"}</span>
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8] group-hover:translate-x-0.5 transition-transform">
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <span className="inline-flex items-center gap-3 rounded-full bg-[#f3efe8] pl-5 pr-1.5 py-2 text-xs sm:text-sm font-semibold text-[#1b1815] shadow-md group-hover:bg-[#f2d98d] transition-colors whitespace-nowrap">
+                <span>{locale === "ml" ? "ഗാനങ്ങൾ തുറക്കുക" : "Open Songs"}</span>
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1b1815] text-[#f3efe8] group-hover:translate-x-0.5 transition-transform">
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
               </span>
-            </span>
+            </div>
           </div>
         </motion.button>
       </section>

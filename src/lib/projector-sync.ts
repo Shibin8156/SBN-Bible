@@ -36,7 +36,7 @@ export interface ProjectorState {
 }
 
 export const PROJECTOR_CHANNEL_NAME = "sbn_worship_projector_v1";
-export const PROJECTOR_STORAGE_KEY = "sbn_projector_live_state_v1";
+export const PROJECTOR_STORAGE_KEY = "sbn_projector_live_state_v2";
 export const WORSHIP_SETLIST_STORAGE_KEY = "sbn_worship_setlist_v1";
 
 export const CHURCH_NAME_DISPLAY = "MCC Athinilam";
@@ -54,7 +54,7 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   mode: "live",
   backdrop: "obsidian",
   textScale: "lg",
-  scriptMode: "both",
+  scriptMode: "primary",
   showSlideCounter: true,
   churchHeader: CHURCH_NAME_DISPLAY,
   updatedAt: 0,
@@ -67,6 +67,62 @@ export function clampSlideIndex(index: number, totalSlides: number): number {
 
 export function getSlideCountFromState(state: Pick<ProjectorState, "slides" | "slidesSecondary">): number {
   return Math.max(state.slides.length, state.slidesSecondary.length);
+}
+
+export function getProjectorFooterTitle(
+  state: Pick<ProjectorState, "songTitle" | "songNativeTitle" | "scriptMode">
+): string {
+  if (state.scriptMode === "secondary") {
+    return state.songTitle || state.songNativeTitle;
+  }
+  return state.songNativeTitle || state.songTitle;
+}
+
+const NUMERIC_LYRIC_WORDS =
+  /^(?:st|nd|rd|th|thousand|hundred|million|times|hours|days|years|months|weeks|minutes|seconds|reasons|commandments|disciples|apostles|tribes|books|percent|fold)\b/i;
+
+export function stripProjectorStanzaNumbers(text: string): string {
+  if (!text) return "";
+  const cleanedLines: string[] = [];
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      cleanedLines.push("");
+      continue;
+    }
+
+    if (/^(?:(?:verse|stanza|v)\s*)?\d{1,2}[.)\-:]?$/i.test(trimmed)) {
+      continue;
+    }
+
+    let line = rawLine;
+    line = line.replace(/^\s*(?:verse|stanza)\s+\d{1,2}\s*[:.\-\s]\s*/i, "");
+    line = line.replace(/^\s*v\d{1,2}\s*[:.\-]\s*/i, "");
+    line = line.replace(/^\s*[\[(]\d{1,2}[\])]\s*[:.\-]?\s*/, "");
+
+    const punctMatch = line.match(/^\s*(\d{1,2})[.):\-]\s*(.*)$/);
+    if (
+      punctMatch &&
+      punctMatch[2].trim().length > 0 &&
+      !NUMERIC_LYRIC_WORDS.test(punctMatch[2].trim())
+    ) {
+      line = punctMatch[2];
+    } else {
+      const spaceMatch = line.match(/^\s*(\d{1,2})\s+(.*)$/);
+      if (
+        spaceMatch &&
+        spaceMatch[2].trim().length > 0 &&
+        !NUMERIC_LYRIC_WORDS.test(spaceMatch[2].trim())
+      ) {
+        line = spaceMatch[2];
+      }
+    }
+
+    cleanedLines.push(line.trimStart());
+  }
+
+  return cleanedLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export function stepProjectorSlide(state: ProjectorState, delta: number): ProjectorState {

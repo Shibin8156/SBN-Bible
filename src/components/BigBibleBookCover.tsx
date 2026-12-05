@@ -1281,7 +1281,7 @@ export function IlluminatedBookPlateSvg({
         x="34"
         y="86"
         fontSize="30"
-        fontFamily="Newsreader, Georgia, serif"
+        fontFamily={locale === "ml" ? "var(--font-sans-ml)" : "Newsreader, Georgia, serif"}
         fontWeight="600"
         fill="#141414"
       >

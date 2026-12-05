@@ -13,8 +13,10 @@ import {
   CHURCH_NAME_DISPLAY,
   DEFAULT_PROJECTOR_STATE,
   clampSlideIndex,
+  getProjectorFooterTitle,
   getSlideCountFromState,
   readStoredProjectorState,
+  stripProjectorStanzaNumbers,
   subscribeProjectorState,
   type ProjectorBackdropId,
   type ProjectorState,
@@ -124,41 +126,41 @@ function getPrimaryTextClasses(
   if (embedded) {
     switch (scale) {
       case "sm":
-        return "text-[10px] sm:text-xs leading-snug";
+        return "text-[9px] sm:text-[11px] leading-[1.35]";
       case "md":
-        return "text-[11px] sm:text-[13px] leading-snug";
+        return "text-[10px] sm:text-xs leading-[1.35]";
       case "xl":
-        return "text-sm sm:text-base leading-tight";
+        return "text-xs sm:text-[15px] leading-[1.3]";
       case "lg":
       default:
-        return "text-xs sm:text-sm leading-snug";
+        return "text-[11px] sm:text-[13px] leading-[1.34]";
     }
   }
 
   if (dualActive) {
     switch (scale) {
       case "sm":
-        return "text-[clamp(1.15rem,2.3vw,1.9rem)] leading-snug";
+        return "text-[clamp(1.15rem,2.3vw,1.9rem)] leading-[1.54]";
       case "md":
-        return "text-[clamp(1.3rem,2.7vw,2.25rem)] leading-snug";
+        return "text-[clamp(1.3rem,2.7vw,2.25rem)] leading-[1.52]";
       case "xl":
-        return "text-[clamp(1.65rem,3.6vw,3rem)] leading-tight";
+        return "text-[clamp(1.65rem,3.6vw,3rem)] leading-[1.42]";
       case "lg":
       default:
-        return "text-[clamp(1.45rem,3.1vw,2.6rem)] leading-snug";
+        return "text-[clamp(1.45rem,3.1vw,2.6rem)] leading-[1.5]";
     }
   }
 
   switch (scale) {
     case "sm":
-      return "text-[clamp(1.45rem,2.9vw,2.35rem)] leading-snug";
+      return "text-[clamp(1.45rem,2.9vw,2.35rem)] leading-[1.6]";
     case "md":
-      return "text-[clamp(1.7rem,3.4vw,2.85rem)] leading-snug";
+      return "text-[clamp(1.7rem,3.4vw,2.85rem)] leading-[1.58]";
     case "xl":
-      return "text-[clamp(2.2rem,4.6vw,3.85rem)] leading-tight";
+      return "text-[clamp(2.2rem,4.6vw,3.85rem)] leading-[1.48]";
     case "lg":
     default:
-      return "text-[clamp(1.9rem,3.8vw,3.2rem)] leading-snug";
+      return "text-[clamp(1.9rem,3.8vw,3.2rem)] leading-[1.55]";
   }
 }
 
@@ -166,27 +168,27 @@ function getSecondaryTextClasses(scale: ProjectorTextScale, embedded: boolean): 
   if (embedded) {
     switch (scale) {
       case "sm":
-        return "text-[9px] sm:text-[10px] leading-snug";
+        return "text-[8px] sm:text-[9px] leading-[1.32]";
       case "md":
-        return "text-[10px] sm:text-[11px] leading-snug";
+        return "text-[9px] sm:text-[10px] leading-[1.32]";
       case "xl":
-        return "text-xs sm:text-[13px] leading-snug";
+        return "text-[10px] sm:text-xs leading-[1.3]";
       case "lg":
       default:
-        return "text-[10px] sm:text-xs leading-snug";
+        return "text-[9px] sm:text-[11px] leading-[1.32]";
     }
   }
 
   switch (scale) {
     case "sm":
-      return "text-[clamp(0.9rem,1.55vw,1.3rem)] leading-snug";
+      return "text-[clamp(0.9rem,1.55vw,1.3rem)] leading-[1.5]";
     case "md":
-      return "text-[clamp(1rem,1.85vw,1.5rem)] leading-snug";
+      return "text-[clamp(1rem,1.85vw,1.5rem)] leading-[1.48]";
     case "xl":
-      return "text-[clamp(1.2rem,2.5vw,2.05rem)] leading-snug";
+      return "text-[clamp(1.2rem,2.5vw,2.05rem)] leading-[1.42]";
     case "lg":
     default:
-      return "text-[clamp(1.1rem,2.1vw,1.72rem)] leading-snug";
+      return "text-[clamp(1.1rem,2.1vw,1.72rem)] leading-[1.46]";
   }
 }
 
@@ -234,8 +236,8 @@ export function ProjectorScreen({
   const active = standalone ? liveState : state ?? liveState;
   const totalSlides = getSlideCountFromState(active);
   const safeIndex = clampSlideIndex(active.slideIndex, totalSlides);
-  const primaryText = active.slides[safeIndex]?.trim() || "";
-  const secondaryText = active.slidesSecondary[safeIndex]?.trim() || "";
+  const primaryText = stripProjectorStanzaNumbers(active.slides[safeIndex]?.trim() || "");
+  const secondaryText = stripProjectorStanzaNumbers(active.slidesSecondary[safeIndex]?.trim() || "");
   const hasSecondary = active.slidesSecondary.some((line) => line.trim().length > 0);
 
   const showPrimary =
@@ -406,10 +408,14 @@ export function ProjectorScreen({
               </p>
             </div>
           ) : (
-            <div className="w-full max-w-5xl m-auto text-center space-y-2 sm:space-y-3.5 px-2">
+            <div
+              className={`w-full max-w-5xl m-auto text-center px-2 ${
+                embedded ? "space-y-1.5" : "space-y-3 sm:space-y-4"
+              }`}
+            >
               {showPrimary && primaryText && (
                 <p
-                  className={`whitespace-pre-line font-semibold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] scripture-serif-ml ${getPrimaryTextClasses(
+                  className={`whitespace-pre-line font-semibold tracking-[0.02em] [word-spacing:0.08em] drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] font-[family-name:var(--font-sans-ml)] ${getPrimaryTextClasses(
                     active.textScale,
                     embedded,
                     Boolean(showSecondary && secondaryText)
@@ -420,7 +426,7 @@ export function ProjectorScreen({
               )}
               {showSecondary && secondaryText && (
                 <p
-                  className={`whitespace-pre-line font-medium tracking-normal drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
+                  className={`whitespace-pre-line font-medium tracking-[0.03em] [word-spacing:0.06em] drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
                     active.textScale,
                     embedded
                   )}`}
@@ -443,9 +449,7 @@ export function ProjectorScreen({
           {active.mode === "live" && active.showSlideCounter && totalSlides > 0 && (
             <>
               <span className="truncate font-medium">
-                {active.songNativeTitle && active.songNativeTitle !== active.songTitle
-                  ? `${active.songNativeTitle} · ${active.songTitle}`
-                  : active.songTitle}
+                {getProjectorFooterTitle(active)}
               </span>
               <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
                 ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})

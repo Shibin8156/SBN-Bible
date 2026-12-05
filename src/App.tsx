@@ -20,8 +20,27 @@ import { SongsView } from "./components/SongsView";
 import { ProjectorScreen } from "./components/ProjectorScreen";
 import { LibraryView } from "./components/LibraryView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+import type { SongsNavCounts, SongsNavSection } from "./lib/songs-nav";
+import { loadWorshipSetlist } from "./lib/projector-sync";
+import { useMalayalamFont } from "./hooks/useMalayalamFont";
+
+function getInitialSongsCounts(): SongsNavCounts {
+  try {
+    const rawSaved = localStorage.getItem("sbn_song_favorites_v1");
+    const parsedSaved = rawSaved ? JSON.parse(rawSaved) : [];
+    const savedCount = Array.isArray(parsedSaved)
+      ? parsedSaved.filter((n) => typeof n === "number" && Number.isFinite(n)).length
+      : 0;
+    const allowed = new Set(["malayalam", "sunday-school", "english"]);
+    const setlistCount = loadWorshipSetlist().filter((s) => allowed.has(s.category)).length;
+    return { savedCount, setlistCount };
+  } catch {
+    return { savedCount: 0, setlistCount: 0 };
+  }
+}
 
 export default function App() {
+  useMalayalamFont();
   const isProjectorWindow =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("projector") === "1";
@@ -49,6 +68,11 @@ export default function App() {
   const [selectedMeasurementId, setSelectedMeasurementId] = useState<string>("common-cubit");
   const [measurementReturnPassage, setMeasurementReturnPassage] =
     useState<ReturnPassageContext | null>(null);
+
+  // Songs pillar navigation & projector trigger
+  const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("all");
+  const [songsProjectorNonce, setSongsProjectorNonce] = useState(0);
+  const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -170,7 +194,19 @@ export default function App() {
         locale={locale}
         theme={theme}
         activeTab={activeTab}
+        songsSection={songsNavSection}
+        songsCounts={songsCounts}
         onNavigate={(tab) => setActiveTab(tab)}
+        onSelectSongsSection={(section) => {
+          setSongsNavSection(section);
+          setActiveTab("songs");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onOpenSongsProjector={() => {
+          setActiveTab("songs");
+          setSongsProjectorNonce((n) => n + 1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
         onToggleLocale={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
         onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
       />
@@ -233,7 +269,15 @@ export default function App() {
               />
             )}
 
-            {activeTab === "songs" && <SongsView locale={locale} />}
+            {activeTab === "songs" && (
+              <SongsView
+                locale={locale}
+                activeSection={songsNavSection}
+                onChangeSection={setSongsNavSection}
+                projectorLaunchNonce={songsProjectorNonce}
+                onCountsChange={setSongsCounts}
+              />
+            )}
 
             {activeTab === "explore" && (
               <ExploreView
