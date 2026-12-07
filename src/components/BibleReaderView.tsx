@@ -51,9 +51,11 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
+  Monitor,
   Moon,
   Printer,
   Scale,
+  Search,
   SlidersHorizontal,
   StickyNote,
   Sun,
@@ -65,6 +67,13 @@ import {
 } from "lucide-react";
 import { buildChapterCompanion } from "../lib/chapter-companion";
 import { ChapterLeftMarginPanel, ChapterRightMarginPanel } from "./ChapterSidePanels";
+import {
+  buildBibleVerseSlides,
+  buildProjectorScripturePatch,
+  publishProjectorState,
+  readStoredProjectorState,
+} from "../lib/projector-sync";
+import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
 
 interface Props {
   locale: Locale;
@@ -134,6 +143,8 @@ export function BibleReaderView({
   const pickerScrollRef = useRef<HTMLDivElement | null>(null);
   const pickerVerseCacheRef = useRef<Map<string, number[]>>(new Map());
   const [showSettings, setShowSettings] = useState(false);
+  const [showVerseSearch, setShowVerseSearch] = useState(false);
+  const [verseSearchQuery, setVerseSearchQuery] = useState("");
   const [distractionFree, setDistractionFree] = useState(true);
   const [showSideNotes, setShowSideNotes] = useState(true);
   const [quickJump, setQuickJump] = useState("");
@@ -155,6 +166,7 @@ export function BibleReaderView({
   const [showNoteEditor, setShowNoteEditor] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [copied, setCopied] = useState(false);
+  const [projectedNotice, setProjectedNotice] = useState(false);
 
   // Audio Read-Aloud State (Web Speech API)
   const [speaking, setSpeaking] = useState(false);
@@ -761,6 +773,56 @@ export function BibleReaderView({
     setTimeout(() => setCopied(false), 1800);
   }
 
+  function handleProjectSelected() {
+    if (selectedVerses.length === 0) return;
+    const primaryMeta = TRANSLATIONS.find((t) => t.id === primaryId);
+    const secondaryId = compareId && compareId !== primaryId ? compareId : null;
+    const secondaryMeta = secondaryId ? TRANSLATIONS.find((t) => t.id === secondaryId) : null;
+
+    const sorted = [...selectedVerses].sort((a, b) => a - b);
+    const primaryVerses = sorted
+      .map((v) => {
+        const row = lookupMap.get(`${primaryId}:${v}`);
+        return row ? { verse: v, text: row.text } : null;
+      })
+      .filter((x): x is { verse: number; text: string } => Boolean(x));
+
+    if (primaryVerses.length === 0) return;
+
+    const secondaryVerses = secondaryId
+      ? sorted
+          .map((v) => {
+            const row = lookupMap.get(`${secondaryId}:${v}`);
+            return row ? { verse: v, text: row.text } : null;
+          })
+          .filter((x): x is { verse: number; text: string } => Boolean(x))
+      : [];
+
+    const { slides, slidesSecondary } = buildBibleVerseSlides({
+      primaryVerses,
+      secondaryVerses,
+      versesPerSlide: 1,
+    });
+
+    const versionLabel = secondaryMeta
+      ? `${primaryMeta?.code || primaryId} · ${secondaryMeta.code || secondaryId}`
+      : primaryMeta?.code || primaryId;
+
+    const current = readStoredProjectorState();
+    publishProjectorState({
+      ...current,
+      ...buildProjectorScripturePatch({
+        reference: selectedRefLabel,
+        versionLabel,
+        slides,
+        slidesSecondary,
+      }),
+      updatedAt: Date.now(),
+    });
+    setProjectedNotice(true);
+    setTimeout(() => setProjectedNotice(false), 2000);
+  }
+
   function handleToggleSpeech() {
     if (!("speechSynthesis" in window)) return;
     if (speaking) {
@@ -1088,6 +1150,28 @@ export function BibleReaderView({
             <div className="inline-flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
+                data-testid="bible-reader-search-btn"
+                onClick={() => {
+                  setShowVerseSearch((s) => !s);
+                  setShowSettings(false);
+                  setShowBookPicker(false);
+                }}
+                aria-expanded={showVerseSearch}
+                aria-label={locale === "ml" ? "വാക്യം തിരയുക" : "Search Bible verses"}
+                className={`inline-flex h-8 w-8 lg:w-auto items-center justify-center gap-1 rounded-lg px-0 lg:px-2.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  showVerseSearch
+                    ? "bg-[#9a743b] text-[#faf7f2] shadow-xs dark:bg-[#d4b47b] dark:text-[#12100e]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white"
+                }`}
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">
+                  {locale === "ml" ? "തിരയുക" : "Search"}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleToggleSpeech}
                 aria-label={speaking ? "Stop reading aloud" : copy.audioListen}
                 className={`inline-flex h-8 w-8 sm:w-auto items-center justify-center gap-1 rounded-lg px-0 sm:px-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
@@ -1104,6 +1188,7 @@ export function BibleReaderView({
                 type="button"
                 onClick={() => {
                   setShowSettings((s) => !s);
+                  setShowVerseSearch(false);
                   setShowBookPicker(false);
                 }}
                 aria-label={copy.settings}
@@ -1171,6 +1256,38 @@ export function BibleReaderView({
             </div>
           </div>
         </div>
+
+        {/* Inline Full-Bible + Manglish Verse Search Drawer */}
+        <AnimatePresence>
+          {showVerseSearch && (
+            <motion.div
+              data-testid="bible-reader-search-drawer"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden border-t border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/98 dark:bg-[#181512]/98 px-3 sm:px-5 lg:px-6"
+            >
+              <div className="mx-auto max-w-[1280px] py-3.5">
+                <BibleVerseSearchPanel
+                  locale={locale}
+                  query={verseSearchQuery}
+                  onQueryChange={setVerseSearchQuery}
+                  onOpenBibleRef={(slug, ch, v) => {
+                    onChangeLocation(slug, ch, v);
+                    setShowVerseSearch(false);
+                  }}
+                  onOpenStudyMentor={(vKey) => {
+                    onOpenStudyMentor([vKey], primaryId);
+                    setShowVerseSearch(false);
+                  }}
+                  compact
+                  autoFocus
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Reading Settings Drawer */}
         <AnimatePresence>
@@ -2277,6 +2394,28 @@ export function BibleReaderView({
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? copy.copied : copy.copy}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="bible-project-verse-btn"
+                  onClick={handleProjectSelected}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#1D4ED8]/30 dark:border-[#38BDF8]/35 bg-[#E3ECF7] dark:bg-[#13233B] px-2.5 py-1 text-xs font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:border-[#1D4ED8] cursor-pointer transition-colors"
+                >
+                  {projectedNotice ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <Monitor className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {projectedNotice
+                      ? locale === "ml"
+                        ? "പ്രൊജക്ട് ചെയ്തു"
+                        : "Projected"
+                      : locale === "ml"
+                        ? "പ്രൊജക്ട്"
+                        : "Project"}
+                  </span>
                 </button>
 
                 {hasWordStudy && firstSelectedKey && (

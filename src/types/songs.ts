@@ -42,6 +42,7 @@ export interface SongSummary {
   hasYoutube: boolean;
   slideCount: number;
   previewLine: string;
+  matchedLine?: string;
 }
 
 export interface SongDetail {

@@ -2,17 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_PROJECTOR_STATE,
+  addScheduleItem,
   addSongToSetlist,
+  buildBibleVerseSlides,
+  buildProjectorCustomPatch,
+  buildProjectorOutputPath,
+  buildProjectorScripturePatch,
   buildProjectorSongPatch,
   clampSlideIndex,
+  createSongScheduleItem,
+  customSongToDetail,
+  formatCountdownRemaining,
+  generateShortProjectorRoomCode,
+  getDisplayExtensionStatus,
+  getNextScheduleItem,
   getNextSetlistSong,
   getProjectorFooterTitle,
+  mergeSetlistIntoSchedule,
+  moveScheduleItem,
   moveSetlistSong,
+  parseWorshipScheduleImport,
+  removeScheduleItem,
   removeSongFromSetlist,
+  sanitizeProjectorRoomId,
+  splitLyricsToSlides,
   stepProjectorSlide,
   stripProjectorStanzaNumbers,
   toggleProjectorMode,
   type ProjectorState,
+  type WorshipScheduleItem,
 } from "./projector-sync.ts";
 import type { SongDetail, SongSummary } from "../types/songs.ts";
 
@@ -117,6 +135,7 @@ test("buildProjectorSongPatch resets slideIndex and populates song slides", () =
 
   const patch = buildProjectorSongPatch(detail);
   assert.equal(patch.songId, 42);
+  assert.equal(patch.contentKind, "song");
   assert.equal(patch.slideIndex, 0);
   assert.equal(patch.mode, "live");
   assert.equal(patch.slides?.length, 2);
@@ -184,3 +203,139 @@ test("projector defaults to primary script and omits Manglish footer title when 
     "Amazing Grace"
   );
 });
+
+test("buildBibleVerseSlides and buildProjectorScripturePatch group dual-language verses cleanly", () => {
+  const { slides, slidesSecondary } = buildBibleVerseSlides({
+    primaryVerses: [
+      { verse: 1, text: "The Lord is my shepherd;" },
+      { verse: 2, text: "He makes me lie down in green pastures." },
+      { verse: 3, text: "He restores my soul." },
+    ],
+    secondaryVerses: [
+      { verse: 1, text: "യഹോവ എന്റെ ഇടയനാകുന്നു;" },
+      { verse: 2, text: "പച്ചയായ പുൽപ്പുറങ്ങളിൽ അവൻ എന്നെ കിടത്തുന്നു." },
+      { verse: 3, text: "എന്റെ പ്രാണനെ അവൻ തണുപ്പിക്കുന്നു." },
+    ],
+    versesPerSlide: 2,
+  });
+
+  assert.equal(slides.length, 2);
+  assert.equal(slidesSecondary.length, 2);
+  assert.match(slides[0], /^1\s+The Lord/);
+  assert.match(slides[0], /\n2\s+He makes/);
+
+  const patch = buildProjectorScripturePatch({
+    reference: "Psalm 23:1–3",
+    versionLabel: "WEB · IRVMAL",
+    slides,
+    slidesSecondary,
+  });
+  assert.equal(patch.contentKind, "scripture");
+  assert.equal(patch.scriptMode, "both");
+  assert.equal(patch.songTitle, "Psalm 23:1–3");
+  assert.equal(patch.songAuthor, "WEB · IRVMAL");
+});
+
+test("buildProjectorCustomPatch splits announcement slides by blank lines", () => {
+  const patch = buildProjectorCustomPatch({
+    title: "Welcome & Notices",
+    bodyText: "Welcome to Sunday Worship\n\nFellowship Lunch after service\nMain Hall",
+  });
+  assert.equal(patch.contentKind, "custom");
+  assert.equal(patch.slides?.length, 2);
+  assert.equal(patch.slides?.[1], "Fellowship Lunch after service\nMain Hall");
+});
+
+test("formatCountdownRemaining formats minutes and seconds cleanly and clamps at zero", () => {
+  assert.equal(formatCountdownRemaining(null, 1000), null);
+  assert.equal(formatCountdownRemaining(125_000, 0), "02:05");
+  assert.equal(formatCountdownRemaining(500, 1000), "00:00");
+});
+
+test("sanitizeProjectorRoomId and buildProjectorOutputPath validate room tokens safely", () => {
+  assert.equal(sanitizeProjectorRoomId(" sbn-A1B2 "), "sbn-A1B2");
+  assert.equal(sanitizeProjectorRoomId("sanctuary_01"), "sanctuary_01");
+  assert.equal(sanitizeProjectorRoomId("ab"), null);
+  assert.equal(sanitizeProjectorRoomId("../secret"), null);
+  assert.equal(sanitizeProjectorRoomId("room with space"), null);
+  assert.equal(sanitizeProjectorRoomId("a".repeat(33)), null);
+
+  assert.equal(buildProjectorOutputPath("MCC-99"), "/?projector=1&room=MCC-99");
+  assert.equal(buildProjectorOutputPath("MCC-99", "stage"), "/?projector=1&room=MCC-99&view=stage");
+  assert.equal(buildProjectorOutputPath("bad/room"), "/?projector=1&room=sbn-live");
+
+  const code = generateShortProjectorRoomCode(4);
+  assert.match(code, /^[A-Z2-9]{4}$/);
+  assert.ok(sanitizeProjectorRoomId(code));
+});
+
+test("getDisplayExtensionStatus identifies extended, single-or-mirrored, and unsupported displays", () => {
+  assert.equal(getDisplayExtensionStatus({ isExtended: true }), "extended");
+  assert.equal(getDisplayExtensionStatus({ isExtended: false }), "single-or-mirrored");
+  assert.equal(getDisplayExtensionStatus({}), "unknown");
+  assert.equal(getDisplayExtensionStatus(null), "unknown");
+});
+
+test("unified VerseView WorshipScheduleItem supports mixed songs, scripture, custom slides, and JSON import/export", () => {
+  const songItem = createSongScheduleItem(SONG_A);
+  const scriptureItem: WorshipScheduleItem = {
+    id: "scripture-psalm-23",
+    kind: "scripture",
+    reference: "Psalm 23:1–3",
+    versionLabel: "WEB · IRVMAL",
+    slides: ["1 The Lord is my shepherd"],
+    slidesSecondary: ["1 യഹോവ എന്റെ ഇടയനാകുന്നു"],
+  };
+  const customItem: WorshipScheduleItem = {
+    id: "custom-welcome",
+    kind: "custom",
+    title: "Sunday Welcome",
+    slides: ["Welcome to MCC Athinilam"],
+  };
+
+  let schedule = addScheduleItem([], songItem);
+  schedule = addScheduleItem(schedule, scriptureItem);
+  schedule = addScheduleItem(schedule, scriptureItem); // dedupe scripture
+  schedule = addScheduleItem(schedule, customItem);
+  assert.equal(schedule.length, 3);
+
+  schedule = moveScheduleItem(schedule, customItem.id, "up");
+  assert.deepEqual(
+    schedule.map((i) => i.id),
+    ["song-1", "custom-welcome", "scripture-psalm-23"]
+  );
+
+  assert.equal(getNextScheduleItem(schedule, "song-1")?.id, "custom-welcome");
+  assert.equal(getNextScheduleItem(schedule, "scripture-psalm-23"), null);
+
+  schedule = mergeSetlistIntoSchedule(schedule, [SONG_A, SONG_B]);
+  assert.equal(schedule.length, 4);
+
+  const imported = parseWorshipScheduleImport(JSON.stringify(schedule));
+  assert.equal(imported?.length, 4);
+  assert.equal(parseWorshipScheduleImport("not-json"), null);
+
+  schedule = removeScheduleItem(schedule, "custom-welcome");
+  assert.equal(schedule.length, 3);
+});
+
+test("splitLyricsToSlides and customSongToDetail build clean custom worship songs", () => {
+  const slides = splitLyricsToSlides("Verse 1 line 1\nline 2\n\nChorus line 1\nline 2");
+  assert.equal(slides.length, 2);
+  const detail = customSongToDetail({
+    id: -101,
+    title: "New Song",
+    nativeTitle: "പുതിയ ഗാനം",
+    key: "G",
+    author: "Choir",
+    slides,
+    slidesSecondary: ["V1", "Chorus"],
+    updatedAt: 1000,
+  });
+  assert.equal(detail.id, -101);
+  assert.equal(detail.slides.length, 2);
+  assert.equal(detail.categoryLabelEn, "Custom Song");
+});
+
+
+

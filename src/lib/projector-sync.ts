@@ -1,6 +1,9 @@
 import type { SongDetail, SongSummary } from "../types/songs.ts";
 
 export type ProjectorDisplayMode = "live" | "black" | "clear" | "logo";
+export type ProjectorContentKind = "song" | "scripture" | "custom";
+export type ProjectorLayoutPosition = "center" | "upper" | "lower-third";
+export type ProjectorTransitionMode = "fade" | "instant";
 export type ProjectorBackdropId =
   | "obsidian"
   | "espresso"
@@ -19,6 +22,7 @@ export type ProjectorScriptMode = "both" | "primary" | "secondary";
 
 export interface ProjectorState {
   songId: number | null;
+  contentKind: ProjectorContentKind;
   songTitle: string;
   songNativeTitle: string;
   songAuthor: string;
@@ -30,20 +34,86 @@ export interface ProjectorState {
   backdrop: ProjectorBackdropId;
   textScale: ProjectorTextScale;
   scriptMode: ProjectorScriptMode;
+  layoutPosition: ProjectorLayoutPosition;
+  transitionMode: ProjectorTransitionMode;
   showSlideCounter: boolean;
   churchHeader: string;
+  alertBanner: string;
+  countdownEndsAt: number | null;
+  countdownLabel: string;
   updatedAt: number;
 }
 
 export const PROJECTOR_CHANNEL_NAME = "sbn_worship_projector_v1";
+export const PROJECTOR_PRESENCE_CHANNEL = "sbn_projector_presence_v1";
 export const PROJECTOR_STORAGE_KEY = "sbn_projector_live_state_v2";
+export const PROJECTOR_ROOM_STORAGE_KEY = "sbn_projector_room_v1";
 export const WORSHIP_SETLIST_STORAGE_KEY = "sbn_worship_setlist_v1";
+
+export function sanitizeProjectorRoomId(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return /^[A-Za-z0-9_-]{3,32}$/.test(trimmed) ? trimmed : null;
+}
+
+const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function generateShortProjectorRoomCode(length = 4): string {
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+  }
+  return out;
+}
+
+export function getOrCreateProjectorRoomId(): string {
+  if (typeof window === "undefined") return "default-room";
+  try {
+    const paramRoom = sanitizeProjectorRoomId(
+      new URLSearchParams(window.location.search).get("room")
+    );
+    if (paramRoom) return paramRoom;
+
+    const stored = sanitizeProjectorRoomId(
+      window.localStorage.getItem(PROJECTOR_ROOM_STORAGE_KEY)
+    );
+    if (stored) return stored;
+
+    const generated = generateShortProjectorRoomCode(4);
+    window.localStorage.setItem(PROJECTOR_ROOM_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return "SBN1";
+  }
+}
+
+export type ProjectorOutputViewMode = "projector" | "stage";
+
+export function buildProjectorOutputPath(
+  roomId: string,
+  viewMode: ProjectorOutputViewMode = "projector"
+): string {
+  const safe = sanitizeProjectorRoomId(roomId) || "sbn-live";
+  const base = `/?projector=1&room=${encodeURIComponent(safe)}`;
+  return viewMode === "stage" ? `${base}&view=stage` : base;
+}
+
+export type DisplayExtensionStatus = "extended" | "single-or-mirrored" | "unknown";
+
+export function getDisplayExtensionStatus(screenObj?: unknown): DisplayExtensionStatus {
+  if (!screenObj || typeof screenObj !== "object") return "unknown";
+  const ext = (screenObj as { isExtended?: unknown }).isExtended;
+  if (ext === true) return "extended";
+  if (ext === false) return "single-or-mirrored";
+  return "unknown";
+}
 
 export const CHURCH_NAME_DISPLAY = "MCC Athinilam";
 export const CHURCH_LOGO_URL = "/assets/aistudio/1795053353257_06b2919c.png";
 
 export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   songId: null,
+  contentKind: "song",
   songTitle: "",
   songNativeTitle: "",
   songAuthor: "",
@@ -55,8 +125,13 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   backdrop: "obsidian",
   textScale: "lg",
   scriptMode: "primary",
+  layoutPosition: "center",
+  transitionMode: "fade",
   showSlideCounter: true,
   churchHeader: CHURCH_NAME_DISPLAY,
+  alertBanner: "",
+  countdownEndsAt: null,
+  countdownLabel: "Worship Service Begins In",
   updatedAt: 0,
 };
 
@@ -65,7 +140,9 @@ export function clampSlideIndex(index: number, totalSlides: number): number {
   return Math.max(0, Math.min(totalSlides - 1, Math.floor(index)));
 }
 
-export function getSlideCountFromState(state: Pick<ProjectorState, "slides" | "slidesSecondary">): number {
+export function getSlideCountFromState(
+  state: Pick<ProjectorState, "slides" | "slidesSecondary">
+): number {
   return Math.max(state.slides.length, state.slidesSecondary.length);
 }
 
@@ -147,6 +224,7 @@ export function toggleProjectorMode(
 export function buildProjectorSongPatch(song: SongDetail): Partial<ProjectorState> {
   return {
     songId: song.id,
+    contentKind: "song",
     songTitle: song.title,
     songNativeTitle: song.nativeTitle,
     songAuthor: song.author,
@@ -157,6 +235,105 @@ export function buildProjectorSongPatch(song: SongDetail): Partial<ProjectorStat
     mode: "live",
     updatedAt: Date.now(),
   };
+}
+
+export function buildBibleVerseSlides(params: {
+  primaryVerses: Array<{ verse: number; text: string }>;
+  secondaryVerses?: Array<{ verse: number; text: string }>;
+  versesPerSlide?: number;
+}): { slides: string[]; slidesSecondary: string[] } {
+  const perSlide = Math.max(1, Math.min(4, Math.floor(params.versesPerSlide ?? 1)));
+  const primary = params.primaryVerses || [];
+  const secondaryMap = new Map<number, string>();
+  for (const v of params.secondaryVerses || []) {
+    secondaryMap.set(v.verse, v.text);
+  }
+
+  const slides: string[] = [];
+  const slidesSecondary: string[] = [];
+
+  for (let i = 0; i < primary.length; i += perSlide) {
+    const chunk = primary.slice(i, i + perSlide);
+    slides.push(chunk.map((v) => `${v.verse}  ${v.text.trim()}`).join("\n"));
+
+    if (secondaryMap.size > 0) {
+      const secLines = chunk
+        .map((v) => {
+          const t = secondaryMap.get(v.verse)?.trim();
+          return t ? `${v.verse}  ${t}` : "";
+        })
+        .filter(Boolean);
+      slidesSecondary.push(secLines.join("\n"));
+    }
+  }
+
+  return {
+    slides,
+    slidesSecondary: secondaryMap.size > 0 ? slidesSecondary : [],
+  };
+}
+
+export function buildProjectorScripturePatch(params: {
+  reference: string;
+  versionLabel: string;
+  slides: string[];
+  slidesSecondary?: string[];
+}): Partial<ProjectorState> {
+  const cleanRef = params.reference.trim();
+  const hasSec = Boolean(
+    params.slidesSecondary && params.slidesSecondary.some((line) => line.trim().length > 0)
+  );
+  return {
+    songId: null,
+    contentKind: "scripture",
+    songTitle: cleanRef,
+    songNativeTitle: cleanRef,
+    songAuthor: params.versionLabel.trim(),
+    songKey: "",
+    slides: params.slides,
+    slidesSecondary: hasSec ? params.slidesSecondary! : [],
+    slideIndex: 0,
+    mode: "live",
+    scriptMode: hasSec ? "both" : "primary",
+    updatedAt: Date.now(),
+  };
+}
+
+export function buildProjectorCustomPatch(params: {
+  title: string;
+  bodyText: string;
+}): Partial<ProjectorState> {
+  const blocks = params.bodyText
+    .split(/\r?\n\s*\r?\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const slides = blocks.length > 0 ? blocks : [params.title.trim() || "Welcome"];
+  const title = params.title.trim() || "Announcement";
+  return {
+    songId: null,
+    contentKind: "custom",
+    songTitle: title,
+    songNativeTitle: title,
+    songAuthor: "",
+    songKey: "",
+    slides,
+    slidesSecondary: [],
+    slideIndex: 0,
+    mode: "live",
+    scriptMode: "primary",
+    updatedAt: Date.now(),
+  };
+}
+
+export function formatCountdownRemaining(
+  endsAt: number | null,
+  nowMs: number = Date.now()
+): string | null {
+  if (!endsAt || !Number.isFinite(endsAt)) return null;
+  const remainingSec = Math.max(0, Math.ceil((endsAt - nowMs) / 1000));
+  const mins = Math.floor(remainingSec / 60);
+  const secs = remainingSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export function addSongToSetlist(setlist: SongSummary[], song: SongSummary): SongSummary[] {
@@ -216,6 +393,342 @@ export function saveWorshipSetlist(setlist: SongSummary[]): void {
   }
 }
 
+export const WORSHIP_SCHEDULE_STORAGE_KEY = "sbn_worship_schedule_v1";
+export const CUSTOM_SONGS_STORAGE_KEY = "sbn_custom_songs_v1";
+
+export type WorshipScheduleItem =
+  | {
+      id: string;
+      kind: "song";
+      song: SongSummary;
+    }
+  | {
+      id: string;
+      kind: "scripture";
+      reference: string;
+      versionLabel: string;
+      slides: string[];
+      slidesSecondary: string[];
+    }
+  | {
+      id: string;
+      kind: "custom";
+      title: string;
+      slides: string[];
+      slidesSecondary?: string[];
+    };
+
+export function createSongScheduleItem(song: SongSummary): WorshipScheduleItem {
+  return {
+    id: `song-${song.id}`,
+    kind: "song",
+    song,
+  };
+}
+
+export function addScheduleItem(
+  schedule: WorshipScheduleItem[],
+  item: WorshipScheduleItem
+): WorshipScheduleItem[] {
+  if (schedule.some((existing) => existing.id === item.id)) {
+    return schedule;
+  }
+  if (
+    item.kind === "scripture" &&
+    schedule.some(
+      (existing) =>
+        existing.kind === "scripture" &&
+        existing.reference === item.reference &&
+        existing.versionLabel === item.versionLabel
+    )
+  ) {
+    return schedule;
+  }
+  return [...schedule, item];
+}
+
+export function removeScheduleItem(
+  schedule: WorshipScheduleItem[],
+  itemId: string
+): WorshipScheduleItem[] {
+  return schedule.filter((item) => item.id !== itemId);
+}
+
+export function moveScheduleItem(
+  schedule: WorshipScheduleItem[],
+  itemId: string,
+  direction: "up" | "down"
+): WorshipScheduleItem[] {
+  const idx = schedule.findIndex((item) => item.id === itemId);
+  if (idx < 0) return schedule;
+  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= schedule.length) return schedule;
+  const copy = [...schedule];
+  const [moved] = copy.splice(idx, 1);
+  copy.splice(targetIdx, 0, moved);
+  return copy;
+}
+
+export function getNextScheduleItem(
+  schedule: WorshipScheduleItem[],
+  activeScheduleId: string | null
+): WorshipScheduleItem | null {
+  if (schedule.length === 0) return null;
+  if (!activeScheduleId) return schedule[0];
+  const idx = schedule.findIndex((item) => item.id === activeScheduleId);
+  if (idx < 0) return schedule[0];
+  return idx + 1 < schedule.length ? schedule[idx + 1] : null;
+}
+
+export function mergeSetlistIntoSchedule(
+  schedule: WorshipScheduleItem[],
+  setlist: SongSummary[]
+): WorshipScheduleItem[] {
+  let next = [...schedule];
+  for (const song of setlist) {
+    next = addScheduleItem(next, createSongScheduleItem(song));
+  }
+  return next;
+}
+
+export function loadWorshipSchedule(): WorshipScheduleItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(WORSHIP_SCHEDULE_STORAGE_KEY);
+    if (raw) {
+      const parsed = parseWorshipScheduleImport(raw);
+      if (parsed) return parsed;
+    }
+    return loadWorshipSetlist().map(createSongScheduleItem);
+  } catch {
+    return [];
+  }
+}
+
+export function saveWorshipSchedule(schedule: WorshipScheduleItem[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(WORSHIP_SCHEDULE_STORAGE_KEY, JSON.stringify(schedule));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function parseWorshipScheduleImport(rawText: string): WorshipScheduleItem[] | null {
+  try {
+    const parsed = JSON.parse(rawText) as unknown;
+    const candidateArray = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { items?: unknown }).items)
+        ? (parsed as { items: unknown[] }).items
+        : null;
+    if (!candidateArray) return null;
+
+    const valid: WorshipScheduleItem[] = [];
+    for (const entry of candidateArray) {
+      if (!entry || typeof entry !== "object") continue;
+      const item = entry as Partial<WorshipScheduleItem>;
+      if (
+        item.kind === "song" &&
+        typeof item.id === "string" &&
+        item.song &&
+        typeof item.song.id === "number" &&
+        typeof item.song.title === "string"
+      ) {
+        valid.push(item as WorshipScheduleItem);
+      } else if (
+        item.kind === "scripture" &&
+        typeof item.id === "string" &&
+        typeof item.reference === "string" &&
+        Array.isArray(item.slides)
+      ) {
+        valid.push({
+          id: item.id,
+          kind: "scripture",
+          reference: item.reference,
+          versionLabel: typeof item.versionLabel === "string" ? item.versionLabel : "WEB",
+          slides: item.slides.filter((s): s is string => typeof s === "string"),
+          slidesSecondary: Array.isArray(item.slidesSecondary)
+            ? item.slidesSecondary.filter((s): s is string => typeof s === "string")
+            : [],
+        });
+      } else if (
+        item.kind === "custom" &&
+        typeof item.id === "string" &&
+        typeof item.title === "string" &&
+        Array.isArray(item.slides)
+      ) {
+        valid.push({
+          id: item.id,
+          kind: "custom",
+          title: item.title,
+          slides: item.slides.filter((s): s is string => typeof s === "string"),
+          slidesSecondary: Array.isArray(item.slidesSecondary)
+            ? item.slidesSecondary.filter((s): s is string => typeof s === "string")
+            : [],
+        });
+      }
+    }
+    return valid;
+  } catch {
+    return null;
+  }
+}
+
+export interface CustomSongRecord {
+  id: number;
+  title: string;
+  nativeTitle: string;
+  key: string;
+  author: string;
+  slides: string[];
+  slidesSecondary: string[];
+  updatedAt: number;
+}
+
+export function splitLyricsToSlides(rawText: string): string[] {
+  return rawText
+    .split(/\r?\n\s*\r?\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+}
+
+export function customSongToSummary(song: CustomSongRecord): SongSummary {
+  const firstLine = song.slides[0]?.split(/\r?\n/)[0]?.trim() || song.title;
+  return {
+    id: song.id,
+    title: song.title,
+    nativeTitle: song.nativeTitle || song.title,
+    category: "english",
+    categoryLabelEn: "Custom Song",
+    categoryLabelMl: "സ്വന്തം ഗാനം",
+    key: song.key,
+    author: song.author || "Church Custom",
+    hasDualScript: song.slidesSecondary.some((s) => s.trim().length > 0),
+    hasYoutube: false,
+    slideCount: song.slides.length,
+    previewLine: firstLine,
+  };
+}
+
+export function customSongToDetail(song: CustomSongRecord): SongDetail {
+  return {
+    id: song.id,
+    title: song.title,
+    nativeTitle: song.nativeTitle || song.title,
+    category: "english",
+    categoryLabelEn: "Custom Song",
+    categoryLabelMl: "സ്വന്തം ഗാനം",
+    key: song.key,
+    author: song.author || "Church Custom",
+    notes: "",
+    tags: "custom",
+    youtubeUrl: "",
+    slides: song.slides,
+    slidesSecondary: song.slidesSecondary,
+  };
+}
+
+export function loadCustomWorshipSongs(): CustomSongRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_SONGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is CustomSongRecord =>
+        Boolean(item) &&
+        typeof item.id === "number" &&
+        typeof item.title === "string" &&
+        Array.isArray(item.slides)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomWorshipSongs(songs: CustomSongRecord[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CUSTOM_SONGS_STORAGE_KEY, JSON.stringify(songs));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export interface WorshipStageTemplate {
+  id: string;
+  labelEn: string;
+  labelMl: string;
+  title: string;
+  slides: string[];
+  slidesSecondary: string[];
+}
+
+export const WORSHIP_STAGE_TEMPLATES: WorshipStageTemplate[] = [
+  {
+    id: "welcome-silence",
+    labelEn: "Sunday Welcome",
+    labelMl: "ഞായറാഴ്ച സ്വാഗതം",
+    title: "Welcome to Worship",
+    slides: [
+      "Welcome to MCC Athinilam Worship Service\n“The Lord is in His holy temple; let all the earth keep silence before Him.”\n— Habakkuk 2:20",
+      "Please silence mobile phones and prepare your hearts for worship.",
+    ],
+    slidesSecondary: [
+      "MCC അതിനിലം ആരാധനയിലേക്ക് സ്വാഗതം\n“യഹോവ തന്റെ വിശുദ്ധ മന്ദിരത്തിൽ ഉണ്ട്; സർവ്വഭൂമിയും അവന്റെ സന്നിധിയിൽ മൗനമായിരിക്കട്ടെ.”",
+      "ദയവായി മൊബൈൽ ഫോണുകൾ സൈലന്റ് ആക്കി ആരാധനയ്ക്കായി ഒരുങ്ങുക.",
+    ],
+  },
+  {
+    id: "lords-prayer",
+    labelEn: "The Lord's Prayer",
+    labelMl: "കർത്തൃപ്രാർത്ഥന",
+    title: "The Lord's Prayer · Matthew 6:9–13",
+    slides: [
+      "Our Father in heaven,\nhallowed be Your name.\nYour kingdom come,\nYour will be done,\non earth as it is in heaven.",
+      "Give us this day our daily bread,\nand forgive us our debts,\nas we also have forgiven our debtors.",
+      "And lead us not into temptation,\nbut deliver us from evil.\nFor Yours is the kingdom and the power and the glory forever. Amen.",
+    ],
+    slidesSecondary: [
+      "സ്വർഗ്ഗസ്ഥനായ ഞങ്ങളുടെ പിതാവേ,\nനിന്റെ നാമം വിശുദ്ധീകരിക്കപ്പെടേണമേ.\nനിന്റെ രാജ്യം വരേണമേ;\nനിന്റെ ഇഷ്ടം സ്വർഗ്ഗത്തിലെപ്പോലെ ഭൂമിയിലും ആകേണമേ.",
+      "ഞങ്ങൾക്ക് ആവശ്യമുള്ള ആഹാരം ഇന്നു തരേണമേ.\nഞങ്ങളുടെ കടക്കാരോടു ഞങ്ങൾ ക്ഷമിച്ചിരിക്കുന്നതുപോലെ\nഞങ്ങളുടെ കടങ്ങളെ ഞങ്ങളോടും ക്ഷമിക്കേണമേ.",
+      "ഞങ്ങളെ പരീക്ഷയിൽ കടത്താതെ ദുഷ്ടനിൽ നിന്നു വിടുവിക്കേണമേ.\nരാജ്യവും ശക്തിയും മഹത്വവും എന്നേക്കും നിനക്കുള്ളതല്ലോ. ആമേൻ.",
+    ],
+  },
+  {
+    id: "apostles-creed",
+    labelEn: "Apostles' Creed",
+    labelMl: "വിശ്വാസപ്രമാണം",
+    title: "The Apostles' Creed",
+    slides: [
+      "I believe in God, the Father Almighty,\nCreator of heaven and earth,\nand in Jesus Christ, His only Son, our Lord.",
+      "Who was conceived by the Holy Spirit,\nborn of the Virgin Mary,\nsuffered under Pontius Pilate,\nwas crucified, died, and was buried.",
+      "The third day He rose again from the dead.\nHe ascended into heaven,\nand sits at the right hand of God the Father Almighty.",
+      "I believe in the Holy Spirit,\nthe holy universal Church,\nthe communion of saints, the forgiveness of sins,\nthe resurrection of the body, and the life everlasting. Amen.",
+    ],
+    slidesSecondary: [
+      "സർവ്വശക്തനായ പിതാവും ആകാശത്തിന്റെയും ഭൂമിയുടെയും സ്രഷ്ടാവുമായ ദൈവത്തിൽ ഞാൻ വിശ്വസിക്കുന്നു.",
+      "അവിടുത്തെ ഏകപുത്രനും നമ്മുടെ കർത്താവുമായ യേശുക്രിസ്തുവിലും ഞാൻ വിശ്വസിക്കുന്നു.",
+      "മൂന്നാം നാൾ മരിച്ചവരിൽ നിന്ന് ഉയിർത്തെഴുന്നേറ്റു;\nസ്വർഗ്ഗത്തിലേക്കു കരേറി സർവ്വശക്തനായ പിതാവിന്റെ വലതുഭാഗത്തിരിക്കുന്നു.",
+      "പരിശുദ്ധാത്മാവിലും, വിശുദ്ധ ക്രിസ്തീയ സഭയിലും,\nപാപമോചനത്തിലും, ശരീരത്തിന്റെ ഉയിർപ്പിലും, നിത്യജീവനിലും ഞാൻ വിശ്വസിക്കുന്നു. ആമേൻ.",
+    ],
+  },
+  {
+    id: "benediction",
+    labelEn: "Benediction (2 Cor 13:14)",
+    labelMl: "ആശീർവാദം",
+    title: "Benediction · 2 Corinthians 13:14",
+    slides: [
+      "May the grace of the Lord Jesus Christ,\nand the love of God,\nand the fellowship of the Holy Spirit\nbe with you all. Amen.",
+    ],
+    slidesSecondary: [
+      "കർത്താവായ യേശുക്രിസ്തുവിന്റെ കൃപയും\nദൈവത്തിന്റെ സ്നേഹവും\nപരിശുദ്ധാത്മാവിന്റെ കൂട്ടായ്മയും\nനിങ്ങളോട് എല്ലാവരോടും കൂടെ ഇരിക്കുമാറാകട്ടെ. ആമേൻ.",
+    ],
+  },
+];
+
 export function readStoredProjectorState(): ProjectorState {
   if (typeof window === "undefined") return DEFAULT_PROJECTOR_STATE;
   try {
@@ -238,7 +751,7 @@ export function readStoredProjectorState(): ProjectorState {
   }
 }
 
-export function publishProjectorState(state: ProjectorState): void {
+export function publishProjectorState(state: ProjectorState, roomId?: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(PROJECTOR_STORAGE_KEY, JSON.stringify(state));
@@ -251,27 +764,54 @@ export function publishProjectorState(state: ProjectorState): void {
       ch.postMessage(state);
       ch.close();
     } catch {
-      // Fallback to storage events
+      // Fallback to storage & server SSE
     }
+  }
+  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
+  try {
+    void fetch("/api/projector/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room: activeRoom, state }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Offline fallback remains active via localStorage + BroadcastChannel
   }
 }
 
 export function subscribeProjectorState(
-  onState: (state: ProjectorState) => void
+  onState: (state: ProjectorState) => void,
+  roomId?: string,
+  onConnectionChange?: (connected: boolean) => void
 ): () => void {
   if (typeof window === "undefined") return () => {};
+
+  let latestUpdatedAt = 0;
+  const emit = (raw: Partial<ProjectorState> | null | undefined) => {
+    if (!raw || typeof raw !== "object") return;
+    const incomingUpdatedAt = typeof raw.updatedAt === "number" ? raw.updatedAt : 0;
+    if (incomingUpdatedAt > 0 && incomingUpdatedAt < latestUpdatedAt) {
+      return;
+    }
+    if (incomingUpdatedAt > latestUpdatedAt) {
+      latestUpdatedAt = incomingUpdatedAt;
+    }
+    onConnectionChange?.(true);
+    onState({
+      ...DEFAULT_PROJECTOR_STATE,
+      ...raw,
+      slides: Array.isArray(raw.slides) ? raw.slides : [],
+      slidesSecondary: Array.isArray(raw.slidesSecondary) ? raw.slidesSecondary : [],
+    });
+  };
 
   let bc: BroadcastChannel | null = null;
   if (typeof BroadcastChannel !== "undefined") {
     try {
       bc = new BroadcastChannel(PROJECTOR_CHANNEL_NAME);
       bc.onmessage = (event) => {
-        if (event.data && typeof event.data === "object") {
-          onState({
-            ...DEFAULT_PROJECTOR_STATE,
-            ...(event.data as Partial<ProjectorState>),
-          });
-        }
+        emit(event.data as Partial<ProjectorState>);
       };
     } catch {
       bc = null;
@@ -281,22 +821,47 @@ export function subscribeProjectorState(
   const onStorage = (e: StorageEvent) => {
     if (e.key === PROJECTOR_STORAGE_KEY && e.newValue) {
       try {
-        const parsed = JSON.parse(e.newValue) as Partial<ProjectorState>;
-        onState({
-          ...DEFAULT_PROJECTOR_STATE,
-          ...parsed,
-        });
+        emit(JSON.parse(e.newValue) as Partial<ProjectorState>);
       } catch {
         // Ignore malformed payload
       }
     }
   };
-
   window.addEventListener("storage", onStorage);
+
+  let es: EventSource | null = null;
+  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
+  if (typeof EventSource !== "undefined") {
+    try {
+      es = new EventSource(`/api/projector/stream?room=${encodeURIComponent(activeRoom)}`);
+      es.onopen = () => {
+        onConnectionChange?.(true);
+      };
+      es.onerror = () => {
+        onConnectionChange?.(false);
+      };
+      es.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(event.data) as { state?: Partial<ProjectorState> };
+          if (parsed?.state) {
+            emit(parsed.state);
+          }
+        } catch {
+          // Ignore keepalive or malformed frame
+        }
+      };
+    } catch {
+      es = null;
+    }
+  }
+
   return () => {
     window.removeEventListener("storage", onStorage);
     if (bc) {
       bc.close();
+    }
+    if (es) {
+      es.close();
     }
   };
 }

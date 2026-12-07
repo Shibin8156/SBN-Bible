@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Bell, Maximize2, Minimize2, X } from "lucide-react";
 import crossSanctuaryImg from "../assets/images/projector_cross_light_1796440009727.jpg";
 import starryGalileeImg from "../assets/images/projector_night_sky_1796440009311.jpg";
 import oliveSanctuaryImg from "../assets/images/verse_wallpaper_olive_sanctuary_1794923876521.jpg";
@@ -12,10 +13,16 @@ import {
   CHURCH_LOGO_URL,
   CHURCH_NAME_DISPLAY,
   DEFAULT_PROJECTOR_STATE,
+  PROJECTOR_PRESENCE_CHANNEL,
+  PROJECTOR_ROOM_STORAGE_KEY,
+  buildProjectorOutputPath,
   clampSlideIndex,
+  formatCountdownRemaining,
+  getOrCreateProjectorRoomId,
   getProjectorFooterTitle,
   getSlideCountFromState,
   readStoredProjectorState,
+  sanitizeProjectorRoomId,
   stripProjectorStanzaNumbers,
   subscribeProjectorState,
   type ProjectorBackdropId,
@@ -121,9 +128,26 @@ export const PROJECTOR_BACKDROPS: {
 function getPrimaryTextClasses(
   scale: ProjectorTextScale,
   embedded: boolean,
-  dualActive: boolean
+  dualActive: boolean,
+  isLowerThird: boolean
 ): string {
   if (embedded) {
+    if (isLowerThird) {
+      return "text-[7px] sm:text-[8.5px] leading-[1.24]";
+    }
+    if (dualActive) {
+      switch (scale) {
+        case "sm":
+          return "text-[8px] sm:text-[9.5px] leading-[1.28]";
+        case "md":
+          return "text-[9px] sm:text-[10.5px] leading-[1.28]";
+        case "xl":
+          return "text-[10.5px] sm:text-[12.5px] leading-[1.24]";
+        case "lg":
+        default:
+          return "text-[9.5px] sm:text-[11px] leading-[1.26]";
+      }
+    }
     switch (scale) {
       case "sm":
         return "text-[9px] sm:text-[11px] leading-[1.35]";
@@ -134,6 +158,20 @@ function getPrimaryTextClasses(
       case "lg":
       default:
         return "text-[11px] sm:text-[13px] leading-[1.34]";
+    }
+  }
+
+  if (isLowerThird) {
+    switch (scale) {
+      case "sm":
+        return "text-[clamp(1rem,1.9vw,1.5rem)] leading-[1.48]";
+      case "md":
+        return "text-[clamp(1.15rem,2.2vw,1.75rem)] leading-[1.45]";
+      case "xl":
+        return "text-[clamp(1.45rem,2.9vw,2.35rem)] leading-[1.38]";
+      case "lg":
+      default:
+        return "text-[clamp(1.25rem,2.5vw,2rem)] leading-[1.42]";
     }
   }
 
@@ -164,19 +202,25 @@ function getPrimaryTextClasses(
   }
 }
 
-function getSecondaryTextClasses(scale: ProjectorTextScale, embedded: boolean): string {
+function getSecondaryTextClasses(
+  scale: ProjectorTextScale,
+  embedded: boolean,
+  isLowerThird: boolean
+): string {
   if (embedded) {
-    switch (scale) {
-      case "sm":
-        return "text-[8px] sm:text-[9px] leading-[1.32]";
-      case "md":
-        return "text-[9px] sm:text-[10px] leading-[1.32]";
-      case "xl":
-        return "text-[10px] sm:text-xs leading-[1.3]";
-      case "lg":
-      default:
-        return "text-[9px] sm:text-[11px] leading-[1.32]";
-    }
+    return isLowerThird
+      ? "text-[7px] sm:text-[8px] leading-[1.24]"
+      : scale === "sm"
+        ? "text-[7.5px] sm:text-[8.5px] leading-[1.26]"
+        : scale === "md"
+          ? "text-[8px] sm:text-[9.5px] leading-[1.26]"
+          : scale === "xl"
+            ? "text-[9.5px] sm:text-[11px] leading-[1.24]"
+            : "text-[8.5px] sm:text-[10px] leading-[1.26]";
+  }
+
+  if (isLowerThird) {
+    return "text-[clamp(0.9rem,1.6vw,1.28rem)] leading-[1.42]";
   }
 
   switch (scale) {
@@ -197,17 +241,66 @@ export function ProjectorScreen({
   standalone = false,
   embedded = false,
 }: ProjectorScreenProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const isStageView =
+    standalone &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("view") === "stage";
+  const [activeRoomId, setActiveRoomId] = useState<string>(() =>
+    standalone ? getOrCreateProjectorRoomId() : "default-room"
+  );
   const [liveState, setLiveState] = useState<ProjectorState>(() =>
     standalone ? readStoredProjectorState() : state ?? DEFAULT_PROJECTOR_STATE
   );
+  const [sseConnected, setSseConnected] = useState(false);
+  const [roomDraft, setRoomDraft] = useState("");
+  const [roomError, setRoomError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const [hintDimmed, setHintDimmed] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     if (!standalone) return;
     setLiveState(readStoredProjectorState());
-    return subscribeProjectorState((next) => {
-      setLiveState(next);
-    });
+    return subscribeProjectorState(
+      (next) => {
+        setLiveState(next);
+      },
+      activeRoomId,
+      setSseConnected
+    );
+  }, [standalone, activeRoomId]);
+
+  useEffect(() => {
+    if (!standalone || isFullscreen || hintDismissed) return;
+    const timer = window.setTimeout(() => setHintDimmed(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [standalone, isFullscreen, hintDismissed]);
+
+  // Real BroadcastChannel presence responder when external output tab (/?projector=1) is open
+  useEffect(() => {
+    if (!standalone || typeof BroadcastChannel === "undefined") return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel(PROJECTOR_PRESENCE_CHANNEL);
+      const sendPong = () => {
+        bc?.postMessage({ type: "pong", timestamp: Date.now() });
+      };
+      bc.onmessage = (event) => {
+        if (event.data?.type === "ping") {
+          sendPong();
+        }
+      };
+      sendPong();
+      const hb = window.setInterval(sendPong, 3500);
+      return () => {
+        window.clearInterval(hb);
+        bc?.close();
+      };
+    } catch {
+      return;
+    }
   }, [standalone]);
 
   useEffect(() => {
@@ -234,10 +327,25 @@ export function ProjectorScreen({
   }, [standalone]);
 
   const active = standalone ? liveState : state ?? liveState;
+
+  // Tick smoothly whenever a pre-service countdown timer is active or Stage Monitor clock is shown
+  useEffect(() => {
+    if (!active.countdownEndsAt && !isStageView) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, active.countdownEndsAt ? 500 : 1000);
+    return () => window.clearInterval(id);
+  }, [active.countdownEndsAt, isStageView]);
+
   const totalSlides = getSlideCountFromState(active);
   const safeIndex = clampSlideIndex(active.slideIndex, totalSlides);
-  const primaryText = stripProjectorStanzaNumbers(active.slides[safeIndex]?.trim() || "");
-  const secondaryText = stripProjectorStanzaNumbers(active.slidesSecondary[safeIndex]?.trim() || "");
+  const rawPrimary = active.slides[safeIndex]?.trim() || "";
+  const rawSecondary = active.slidesSecondary[safeIndex]?.trim() || "";
+
+  const isScripture = active.contentKind === "scripture";
+  const primaryText = isScripture ? rawPrimary : stripProjectorStanzaNumbers(rawPrimary);
+  const secondaryText = isScripture ? rawSecondary : stripProjectorStanzaNumbers(rawSecondary);
   const hasSecondary = active.slidesSecondary.some((line) => line.trim().length > 0);
 
   const showPrimary =
@@ -247,6 +355,12 @@ export function ProjectorScreen({
 
   const isLightPaper = active.backdrop === "light-paper";
   const matchedBackdrop = PROJECTOR_BACKDROPS.find((b) => b.id === active.backdrop);
+  const layoutPosition = active.layoutPosition || "center";
+  const isLowerThird = layoutPosition === "lower-third";
+  const isUpper = layoutPosition === "upper";
+  const countdownText = formatCountdownRemaining(active.countdownEndsAt, nowMs);
+  const transitionDuration =
+    prefersReducedMotion || active.transitionMode === "instant" ? 0 : 0.22;
 
   let backgroundClass = "bg-[#080808] text-[#faf7f2]";
   let accentTextClass = "text-[#e5c384]";
@@ -287,12 +401,174 @@ export function ProjectorScreen({
     }
   }
 
+  function handleCanvasDoubleClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!standalone) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, input, a, form")) return;
+    handleToggleFullscreen();
+  }
+
+  function handleJoinRoomSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = sanitizeProjectorRoomId(roomDraft.toUpperCase());
+    if (!clean) {
+      setRoomError("Enter the 4-character Room Code from your Console (e.g. K7M4).");
+      return;
+    }
+    setRoomError(null);
+    setRoomDraft("");
+    try {
+      window.localStorage.setItem(PROJECTOR_ROOM_STORAGE_KEY, clean);
+      window.history.replaceState(
+        null,
+        "",
+        buildProjectorOutputPath(clean, isStageView ? "stage" : "projector")
+      );
+    } catch {
+      // Continue switching room in-memory
+    }
+    setActiveRoomId(clean);
+  }
+
+  // Stage / Confidence Monitor Mode (for Worship Leader, Choir, or Pastor on Stage)
+  if (isStageView) {
+    const nextIdx = safeIndex + 1;
+    const rawNextPrimary = nextIdx < totalSlides ? active.slides[nextIdx]?.trim() || "" : "";
+    const nextPrimaryText = isScripture
+      ? rawNextPrimary
+      : stripProjectorStanzaNumbers(rawNextPrimary);
+    const liveClockStr = new Date(nowMs).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+
+    return (
+      <div
+        data-testid="projector-stage-monitor"
+        onDoubleClick={handleCanvasDoubleClick}
+        className="h-dvh w-full bg-[#070b11] text-slate-100 flex flex-col justify-between p-4 sm:p-7 gap-4 overflow-hidden select-none"
+      >
+        {/* Top Confidence Bar */}
+        <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3">
+          <div className="min-w-0 flex items-center gap-3">
+            <span className="text-xs font-bold uppercase tracking-[0.16em] text-sky-400">
+              {CHURCH_NAME_DISPLAY} · Stage Monitor
+            </span>
+            <span
+              className={`rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                active.mode === "live"
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                  : active.mode === "black"
+                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                    : active.mode === "clear"
+                      ? "bg-amber-400/20 text-amber-300 border border-amber-400/40"
+                      : "bg-sky-500/20 text-sky-300 border border-sky-500/40"
+              }`}
+            >
+              Audience: {active.mode}
+            </span>
+            {totalSlides > 0 && (
+              <span className="truncate text-sm font-semibold text-white">
+                {getProjectorFooterTitle(active)}
+                <span className="ml-2 font-mono-tabular text-amber-300">
+                  ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {countdownText && (
+              <span className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 py-1 font-mono-tabular text-base font-bold text-amber-300">
+                ⏱ {countdownText}
+              </span>
+            )}
+            <span
+              data-testid="stage-live-clock"
+              className="font-mono-tabular text-lg sm:text-2xl font-bold text-white tabular-nums"
+            >
+              {liveClockStr}
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
+            >
+              {isFullscreen ? "Exit" : "Fullscreen (F)"}
+            </button>
+          </div>
+        </header>
+
+        {/* Center Current Slide (Huge, High-Contrast for Stage Readability) */}
+        <section className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/90 bg-[#0b111b] px-6 py-4 text-center overflow-y-auto">
+          <div className="m-auto w-full max-w-5xl space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+              Current Slide
+            </p>
+            {totalSlides === 0 ? (
+              <p className="text-xl sm:text-2xl text-slate-400">
+                Waiting for Console ({sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {primaryText && (
+                  <p
+                    className={`whitespace-pre-line font-semibold text-white font-[family-name:var(--font-sans-ml)] ${
+                      secondaryText
+                        ? "text-[clamp(1.3rem,2.6vw,2.4rem)] leading-[1.35]"
+                        : "text-[clamp(1.6rem,3.6vw,3.3rem)] leading-[1.4]"
+                    }`}
+                  >
+                    {primaryText}
+                  </p>
+                )}
+                {secondaryText && (
+                  <p className="whitespace-pre-line font-medium text-amber-300/90 text-[clamp(0.95rem,1.8vw,1.5rem)] leading-[1.38] font-[family-name:var(--font-sans-ml)]">
+                    {secondaryText}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Bottom Split: Next Slide Preview + Alert / Room */}
+        <footer className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="md:col-span-2 rounded-2xl border border-slate-800 bg-[#0d1420] px-5 py-3.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+              Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
+            </p>
+            <p className="whitespace-pre-line text-sm sm:text-lg font-medium text-slate-200 line-clamp-3 font-[family-name:var(--font-sans-ml)]">
+              {nextPrimaryText || "End of current item — prepare next schedule item."}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3.5 flex flex-col justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-400 mb-1">
+                Stage Notice
+              </p>
+              <p className="text-xs sm:text-sm font-medium text-slate-200">
+                {active.alertBanner?.trim() || "No active sanctuary alert."}
+              </p>
+            </div>
+            <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
+              Room: {activeRoomId} · {sseConnected ? "Live Synced" : "Syncing..."}
+            </p>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
   // Blackout Mode: completely blank black canvas
   if (active.mode === "black") {
     return (
       <div
         data-testid={standalone ? "projector-standalone-screen" : "projector-monitor-screen"}
         data-projector-mode="black"
+        onDoubleClick={handleCanvasDoubleClick}
         className={`relative w-full overflow-hidden bg-black ${
           standalone ? "h-dvh" : "h-full"
         }`}
@@ -313,11 +589,13 @@ export function ProjectorScreen({
   }
 
   const backdropImage = matchedBackdrop?.image || null;
+  const slideKey = `${active.mode}-${active.contentKind}-${active.songId ?? "x"}-${safeIndex}`;
 
   return (
     <div
       data-testid={standalone ? "projector-standalone-screen" : "projector-monitor-screen"}
       data-projector-mode={active.mode}
+      onDoubleClick={handleCanvasDoubleClick}
       className={`group relative w-full flex flex-col justify-between overflow-hidden select-none ${
         standalone
           ? "h-dvh px-8 py-5 sm:px-14 sm:py-7"
@@ -369,33 +647,86 @@ export function ProjectorScreen({
         </div>
       </div>
 
-      {/* Main Content Area by Mode */}
-      {active.mode === "clear" ? (
-        <div className="relative z-10 flex-1" />
-      ) : active.mode === "logo" ? (
-        /* Mode: Church Welcome / Logo Screen */
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center gap-2.5 px-4">
-          <div className="h-px w-16 bg-current opacity-25" aria-hidden="true" />
-          <p
-            className={`font-display font-bold tracking-wide text-balance ${
-              embedded ? "text-base sm:text-xl" : "text-3xl sm:text-5xl lg:text-6xl"
-            }`}
-          >
-            {active.churchHeader?.trim() || CHURCH_NAME_DISPLAY}
-          </p>
-          <p
-            className={`uppercase tracking-[0.22em] font-semibold ${accentTextClass} ${
-              embedded ? "text-[9px]" : "text-xs sm:text-sm"
-            }`}
-          >
-            &ldquo;We proclaim Christ crucified&rdquo;
-          </p>
-        </div>
-      ) : (
-        /* Mode: Live Lyrics Output */
-        <div className="relative z-10 flex-1 min-h-0 flex overflow-y-auto py-1.5 sm:py-2">
-          {totalSlides === 0 ? (
-            <div className="m-auto text-center space-y-2 max-w-2xl px-4">
+      {/* Main Content Area by Mode with Smooth Crossfade */}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={slideKey}
+          initial={transitionDuration === 0 ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={transitionDuration === 0 ? undefined : { opacity: 0, y: -3 }}
+          transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 flex-1 min-h-0 flex flex-col overflow-y-auto py-1.5 sm:py-2"
+        >
+          {active.mode === "clear" ? (
+            countdownText ? (
+              <div className="m-auto text-center space-y-1.5 px-4">
+                {active.countdownLabel.trim() && (
+                  <p
+                    className={`uppercase tracking-[0.2em] font-semibold ${accentTextClass} ${
+                      embedded ? "text-[8px]" : "text-xs sm:text-sm"
+                    }`}
+                  >
+                    {active.countdownLabel}
+                  </p>
+                )}
+                <p
+                  data-testid="projector-countdown-display"
+                  className={`font-mono-tabular tabular-nums font-bold ${
+                    embedded ? "text-lg sm:text-xl" : "text-5xl sm:text-7xl"
+                  }`}
+                >
+                  {countdownText}
+                </p>
+              </div>
+            ) : (
+              <div className="flex-1" />
+            )
+          ) : active.mode === "logo" ? (
+            /* Mode: Church Welcome / Logo Screen */
+            <div
+              className={`m-auto flex flex-col items-center justify-center text-center ${
+                embedded ? "gap-0.5 px-2" : "gap-2.5 px-4"
+              }`}
+            >
+              {!embedded && <div className="h-px w-16 bg-current opacity-25" aria-hidden="true" />}
+              <p
+                className={`font-display font-bold tracking-wide text-balance leading-tight ${
+                  embedded ? "text-xs sm:text-sm" : "text-3xl sm:text-5xl lg:text-6xl"
+                }`}
+              >
+                {active.churchHeader?.trim() || CHURCH_NAME_DISPLAY}
+              </p>
+              <p
+                className={`uppercase tracking-[0.22em] font-semibold ${accentTextClass} ${
+                  embedded ? "text-[7px] sm:text-[8px]" : "text-xs sm:text-sm"
+                }`}
+              >
+                &ldquo;We proclaim Christ crucified&rdquo;
+              </p>
+              {countdownText && (
+                <div className={embedded ? "mt-0.5 pt-1 border-t border-current/15" : "mt-3 pt-3 border-t border-current/15"}>
+                  {active.countdownLabel.trim() && (
+                    <p
+                      className={`uppercase tracking-[0.18em] ${subtleTextClass} ${
+                        embedded ? "text-[6px] sm:text-[7px]" : "text-xs"
+                      }`}
+                    >
+                      {active.countdownLabel}
+                    </p>
+                  )}
+                  <p
+                    data-testid="projector-countdown-display"
+                    className={`font-mono-tabular tabular-nums font-bold leading-none ${accentTextClass} ${
+                      embedded ? "text-xs sm:text-sm mt-0.5" : "text-3xl sm:text-5xl mt-1"
+                    }`}
+                  >
+                    {countdownText}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : totalSlides === 0 ? (
+            <div className="m-auto text-center space-y-3 max-w-xl px-4">
               <p
                 className={`font-display font-bold ${
                   embedded ? "text-sm sm:text-base" : "text-2xl sm:text-4xl"
@@ -406,19 +737,77 @@ export function ProjectorScreen({
               <p className={`${subtleTextClass} ${embedded ? "text-[10px]" : "text-sm sm:text-base"}`}>
                 Select any song in the Songs &amp; Projector Console to display lyrics live here.
               </p>
+              {standalone && !isFullscreen && (
+                <div className="pt-2 space-y-2">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-xs">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono-tabular text-slate-200">
+                      Room: {activeRoomId}
+                    </span>
+                    <span className="text-slate-400">
+                      · {sseConnected ? "Ready for Slides" : "Connecting..."}
+                    </span>
+                  </div>
+                  <form
+                    onSubmit={handleJoinRoomSubmit}
+                    className="flex items-center justify-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={roomDraft}
+                      onChange={(e) => setRoomDraft(e.target.value.toUpperCase())}
+                      placeholder="Enter Room Code"
+                      aria-label="Join projector room code"
+                      maxLength={32}
+                      className="w-44 rounded-lg border border-white/20 bg-black/50 px-3 py-1.5 text-center font-mono-tabular text-xs uppercase text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-white/15 border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
+                    >
+                      Join
+                    </button>
+                  </form>
+                  {roomError && <p className="text-xs text-rose-400">{roomError}</p>}
+                </div>
+              )}
             </div>
           ) : (
             <div
-              className={`w-full max-w-5xl m-auto text-center px-2 ${
-                embedded ? "space-y-1.5" : "space-y-3 sm:space-y-4"
-              }`}
+              className={`w-full max-w-5xl mx-auto text-center px-2 ${
+                isLowerThird
+                  ? `mt-auto ${embedded ? "mb-0.5 rounded-lg" : "mb-1 sm:mb-2 rounded-2xl"} border backdrop-blur-md shadow-xl ${
+                      isLightPaper
+                        ? "border-[#1b1815]/15 bg-[#faf6ee]/92"
+                        : "border-white/15 bg-black/62"
+                    } ${embedded ? "px-2 py-1" : "px-6 py-4 sm:px-8 sm:py-5"}`
+                  : isUpper
+                    ? "mb-auto mt-1 sm:mt-4"
+                    : "m-auto"
+              } ${embedded ? "space-y-0.5" : "space-y-3 sm:space-y-4"}`}
             >
+              {isScripture && (
+                <p
+                  className={`font-semibold uppercase tracking-[0.18em] ${accentTextClass} ${
+                    embedded ? "text-[7px]" : "text-xs sm:text-sm"
+                  }`}
+                >
+                  {active.songTitle}
+                  {active.songAuthor ? ` · ${active.songAuthor}` : ""}
+                </p>
+              )}
               {showPrimary && primaryText && (
                 <p
                   className={`whitespace-pre-line font-semibold tracking-[0.02em] [word-spacing:0.08em] drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] font-[family-name:var(--font-sans-ml)] ${getPrimaryTextClasses(
                     active.textScale,
                     embedded,
-                    Boolean(showSecondary && secondaryText)
+                    Boolean(showSecondary && secondaryText),
+                    isLowerThird
                   )}`}
                 >
                   {primaryText}
@@ -428,7 +817,8 @@ export function ProjectorScreen({
                 <p
                   className={`whitespace-pre-line font-medium tracking-[0.03em] [word-spacing:0.06em] drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
                     active.textScale,
-                    embedded
+                    embedded,
+                    isLowerThird
                   )}`}
                 >
                   {secondaryText}
@@ -436,6 +826,21 @@ export function ProjectorScreen({
               )}
             </div>
           )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Optional Non-Intrusive Sanctuary Notice / Nursery Alert Strip */}
+      {active.alertBanner?.trim() && (
+        <div
+          data-testid="projector-alert-banner"
+          className={`relative z-20 shrink-0 mb-1.5 mx-auto flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-center shadow-lg ${
+            isLightPaper
+              ? "border-[#1D4ED8]/35 bg-[#1D4ED8] text-white"
+              : "border-amber-300/45 bg-amber-400 text-slate-950"
+          } ${embedded ? "text-[8px] px-2 py-0.5" : "text-xs sm:text-sm font-bold"}`}
+        >
+          <Bell className={embedded ? "h-2.5 w-2.5 shrink-0" : "h-4 w-4 shrink-0"} aria-hidden="true" />
+          <span>{active.alertBanner.trim()}</span>
         </div>
       )}
 
@@ -450,6 +855,9 @@ export function ProjectorScreen({
             <>
               <span className="truncate font-medium">
                 {getProjectorFooterTitle(active)}
+                {active.contentKind === "scripture" && active.songAuthor
+                  ? ` · ${active.songAuthor}`
+                  : ""}
               </span>
               <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
                 ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
@@ -468,8 +876,45 @@ export function ProjectorScreen({
         </span>
       </div>
 
-      {/* Standalone Fullscreen Control (only visible on hover/focus so projector remains clean) */}
-      {standalone && (
+      {/* Standalone Pre-Fullscreen Helper & Hover Fullscreen Control */}
+      {standalone && !isFullscreen && !hintDismissed ? (
+        <div
+          data-testid="projector-standalone-hint"
+          className={`absolute top-4 right-4 z-30 flex items-center gap-2 rounded-xl border border-white/20 bg-slate-950/88 px-3 py-2 text-xs text-slate-100 shadow-2xl backdrop-blur-md transition-opacity duration-300 ${
+            hintDimmed ? "opacity-35 group-hover:opacity-100 focus-within:opacity-100" : "opacity-95"
+          }`}
+        >
+          {sseConnected && (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 pr-1 border-r border-white/15"
+              title={`Connected to Room ${activeRoomId}`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+              <span className="hidden md:inline">Synced</span>
+            </span>
+          )}
+          <span className="hidden sm:inline text-slate-300">
+            Drag to Screen 2 · Double-click or press
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            aria-label="Enter fullscreen"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-2.5 py-1 font-bold text-slate-950 hover:bg-amber-300 cursor-pointer transition-colors"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Fullscreen (F)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setHintDismissed(true)}
+            aria-label="Hide fullscreen tip"
+            className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : standalone ? (
         <button
           type="button"
           onClick={handleToggleFullscreen}
@@ -483,7 +928,7 @@ export function ProjectorScreen({
           )}
           <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen (F)"}</span>
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

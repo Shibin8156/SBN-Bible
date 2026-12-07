@@ -146,7 +146,13 @@ export function AppHeader({
 
   return (
     <>
-      <header className="no-print sticky top-0 z-40 border-b border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/88 dark:bg-[#12100e]/88 backdrop-blur-2xl backdrop-saturate-150">
+      <header
+        className={`no-print sticky top-0 z-40 border-b backdrop-blur-2xl backdrop-saturate-150 transition-colors ${
+          isSongsMode
+            ? "border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#F2F6FC]/86 dark:bg-[#09111E]/88"
+            : "border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/88 dark:bg-[#12100e]/88"
+        }`}
+      >
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1.5 sm:gap-2 lg:gap-4 px-2.5 sm:px-5 lg:px-6">
           {/* Zone 1 (Top Left): SBN BIBLE Primary Brand Tab */}
           <button
@@ -175,10 +181,14 @@ export function AppHeader({
             </span>
           </button>
 
-          {/* Zone 2 (Top Center): Context-Aware Floating Smoked-Glass Navigation Island */}
+          {/* Zone 2 (Top Center): Elevated Floating Glass Pill Navigation Island */}
           <nav
             aria-label={isSongsMode ? "Songs navigation" : "Primary navigation"}
-            className="hidden md:flex items-center gap-0.5 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#1c1916]/92 dark:bg-[#24201b]/94 p-1 shadow-[0_10px_24px_-14px_rgba(27,24,21,0.45)] backdrop-blur-xl"
+            className={`hidden md:flex items-center gap-0.5 rounded-full border p-1.5 ring-1 backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:-translate-y-[1px] hover:-translate-y-[2px] ${
+              isSongsMode
+                ? "border-[#60A5FA]/30 bg-[#0D2140]/92 dark:bg-[#102546]/92 ring-white/15 shadow-[0_16px_34px_-10px_rgba(29,78,216,0.38),0_4px_12px_-4px_rgba(13,33,64,0.28),inset_0_1px_0_rgba(191,219,254,0.22)] hover:shadow-[0_20px_40px_-10px_rgba(29,78,216,0.46),0_6px_16px_-4px_rgba(13,33,64,0.32),inset_0_1px_0_rgba(191,219,254,0.28)]"
+                : "border-white/15 bg-[#1c1916]/90 dark:bg-[#24201b]/90 ring-white/10 shadow-[0_16px_34px_-10px_rgba(27,24,21,0.48),0_4px_12px_-4px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] hover:shadow-[0_20px_40px_-10px_rgba(27,24,21,0.56),0_6px_16px_-4px_rgba(0,0,0,0.26),inset_0_1px_0_rgba(255,255,255,0.24)]"
+            }`}
           >
             {isBibleMode
               ? desktopBibleLinks.map((item) => {
@@ -212,7 +222,7 @@ export function AppHeader({
                         key="songs-projector"
                         type="button"
                         onClick={onOpenSongsProjector}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1E4068]/85 border border-[#7AAAE0]/45 px-2.5 py-1 text-xs font-semibold text-[#EAF2FB] hover:bg-[#7AAAE0] hover:text-[#0D131B] whitespace-nowrap shrink-0 cursor-pointer transition-colors ml-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7AAAE0]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] border border-[#60A5FA]/45 px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#38BDF8] hover:text-[#071120] whitespace-nowrap shrink-0 cursor-pointer transition-colors ml-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
                       >
                         <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{item.label}</span>
@@ -227,17 +237,17 @@ export function AppHeader({
                       key={`songs-${sectionId}`}
                       type="button"
                       onClick={() => onSelectSongsSection(sectionId)}
-                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
                         isActive
-                          ? "text-[#1b1815]"
-                          : "text-[#e7dfd3]/85 hover:text-white"
+                          ? "text-[#0F213A] font-semibold"
+                          : "text-[#CFE0F5]/88 hover:text-white"
                       }`}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="songsNavPill"
                           transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                          className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-sm"
+                          className="absolute inset-0 rounded-full bg-[#F2F6FC] shadow-sm"
                         />
                       )}
                       <span className="relative z-10">{item.label}</span>
@@ -253,17 +263,17 @@ export function AppHeader({
               data-testid="sbn-songs-brand-tab"
               onClick={handleSongsBrandClick}
               aria-current={isSongsMode ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4068] dark:focus-visible:outline-[#7AAAE0] ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8] ${
                 isSongsMode
-                  ? "border-[#1E4068] bg-[#1E4068] text-white dark:border-[#7AAAE0] dark:bg-[#7AAAE0] dark:text-[#0D131B] shadow-sm"
-                  : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#1E4068] dark:hover:border-[#7AAAE0]"
+                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120] shadow-sm"
+                  : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
               }`}
             >
               <span
                 className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border shadow-xs ${
                   isSongsMode
-                    ? "border-white/25 bg-white/15 text-white dark:border-[#0D131B]/20 dark:bg-[#0D131B]/12 dark:text-[#0D131B]"
-                    : "border-[#1b1815]/12 dark:border-white/15 bg-[#eae3d7] dark:bg-[#24201b] text-[#1E4068] dark:text-[#7AAAE0]"
+                    ? "border-white/25 bg-white/15 text-white dark:border-[#071120]/20 dark:bg-[#071120]/12 dark:text-[#071120]"
+                    : "border-[#1b1815]/12 dark:border-white/15 bg-[#E3ECF7] dark:bg-[#13233B] text-[#1D4ED8] dark:text-[#38BDF8]"
                 }`}
               >
                 <Music className="h-3.5 w-3.5" aria-hidden="true" />
@@ -381,7 +391,11 @@ export function AppHeader({
       {/* Compact 5-Slot Mobile Bottom Navigation — Context-Aware for Bible or Songs */}
       <nav
         aria-label={isSongsMode ? "Mobile songs navigation" : "Mobile navigation"}
-        className="no-print fixed bottom-0 inset-x-0 z-40 flex md:hidden h-[60px] pb-[env(safe-area-inset-bottom)] border-t border-[#1b1815]/10 dark:border-white/10 bg-[#f3efe8]/92 dark:bg-[#161310]/92 backdrop-blur-2xl backdrop-saturate-150"
+        className={`no-print fixed bottom-0 inset-x-0 z-40 flex md:hidden h-[60px] pb-[env(safe-area-inset-bottom)] border-t backdrop-blur-2xl backdrop-saturate-150 ${
+          isSongsMode
+            ? "border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#F2F6FC]/94 dark:bg-[#0A1322]/94"
+            : "border-[#1b1815]/10 dark:border-white/10 bg-[#f3efe8]/92 dark:bg-[#161310]/92"
+        }`}
       >
         {isBibleMode ? (
           <>
@@ -444,15 +458,15 @@ export function AppHeader({
                 onClick={() => onSelectSongsSection(id)}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
                   isActive
-                    ? "text-[#1E4068] dark:text-[#7AAAE0] font-semibold"
-                    : "text-[#57554F] dark:text-[#A1A6B0]"
+                    ? "text-[#1D4ED8] dark:text-[#38BDF8] font-semibold"
+                    : "text-[#445D7E] dark:text-[#9DB6D8]"
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId="mobileSongsNavIndicator"
                     transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                    className="absolute top-0 inset-x-3 h-[2px] bg-[#1E4068] dark:bg-[#7AAAE0]"
+                    className="absolute top-0 inset-x-3 h-[2px] bg-[#1D4ED8] dark:bg-[#38BDF8]"
                   />
                 )}
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />

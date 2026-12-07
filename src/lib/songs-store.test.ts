@@ -106,4 +106,62 @@ test("real exported VerseView songs catalog loads cleanly with Malayalam, Englis
   assert.ok(song);
   assert.ok(song.slides.length >= 1);
   assert.ok(song.slidesSecondary.length >= 1);
+
+  // Remembered middle-verse Manglish line with spelling variation -> finds song 226016 #1 + matchedLine
+  const middleVerseMg = searchSongsIndex(realIndex, {
+    query: "kahala nadam kettidunna nalil",
+  });
+  assert.equal(middleVerseMg.items[0]?.id, 226016);
+  assert.ok(middleVerseMg.items[0]?.matchedLine?.includes("കാഹള"));
+
+  // Remembered Malayalam script line from middle stanza
+  const middleVerseMl = searchSongsIndex(realIndex, {
+    query: "മേഘത്തിൽ ഞാനൊരു വധുവായ് വാഴും",
+  });
+  assert.equal(middleVerseMl.items[0]?.id, 226016);
+  assert.ok(middleVerseMl.items[0]?.matchedLine?.includes("മേഘത്തിൽ"));
+
+  // Compound vs split Manglish word ("rajadhi rajan" vs "രാജാധിരാജൻ")
+  const compoundSplit = searchSongsIndex(realIndex, {
+    query: "parannu pokan rajadhi rajan varunnu",
+  });
+  assert.equal(compoundSplit.items[0]?.id, 226016);
+
+  // Partial remembered English hymn words from different lines + punctuation stripped
+  const partialEnglish = searchSongsIndex(realIndex, {
+    query: "amazing pity love beyond degree",
+  });
+  assert.equal(partialEnglish.items[0]?.id, 203206);
+  assert.ok(partialEnglish.items[0]?.matchedLine);
 });
+
+test("Manglish search works even for Malayalam songs that lack s2 secondary slides", () => {
+  const catalogNoS2: RawSongsCatalog = {
+    source: "test-no-s2",
+    categories: [{ id: "malayalam", labelEn: "Malayalam", labelMl: "മലയാളം" }],
+    songs: [
+      {
+        id: 901,
+        t: "Daiva Snehame",
+        t2: "ദൈവ സ്നേഹമേ",
+        c: "malayalam",
+        k: "D",
+        a: "",
+        n: "",
+        g: "",
+        y: "",
+        s: [
+          "ദൈവ സ്നേഹമേ എന്നിൽ നിറയണമേ",
+          "നിത്യ ജീവന്റെ വഴിയിൽ നടത്തണമേ",
+        ],
+      },
+    ],
+  };
+
+  const idx = buildSongsIndex(catalogNoS2);
+  const res = searchSongsIndex(idx, { query: "nithya jeevante vazhiyil nadathaname" });
+  assert.equal(res.total, 1);
+  assert.equal(res.items[0].id, 901);
+  assert.equal(res.items[0].matchedLine, "നിത്യ ജീവന്റെ വഴിയിൽ നടത്തണമേ");
+});
+

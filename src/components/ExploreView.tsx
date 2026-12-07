@@ -4,7 +4,6 @@ import type { ExploreSection, Locale } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
 import { getSubtleEntrancePreset } from "../lib/entrance-motion";
 import { CANON_66 } from "../data/canon";
-import { CURATED_CHAPTERS } from "../data/scripture-corpus";
 import { ORIGINAL_WORDS_DATA } from "../data/original-words";
 import { CROSS_REFERENCES_DATA } from "../data/cross-references";
 import {
@@ -20,6 +19,7 @@ import {
 import { BookOpen, ChevronDown, Clock, Compass, Film, Landmark, MapPin, Quote, ScrollText, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
 import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
+import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
 import {
   EXPLORE_FEATURE_PLATES,
   getBookVisualPlate,
@@ -102,6 +102,12 @@ export function ExploreView({
   const [topicSearch, setTopicSearch] = useState("");
   const reducedMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+
+  useEffect(() => {
+    if (initialSearchQuery) {
+      setSearchQuery(initialSearchQuery);
+    }
+  }, [initialSearchQuery]);
 
   // Quiz & Visual Lightbox State
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
@@ -220,29 +226,10 @@ export function ExploreView({
     });
   }, [placeSearch, placeRegionFilter]);
 
-  // Global Bilingual Search
+  // Encyclopedia & Archive Search (Full 66-book Bible verses are searched live in BibleVerseSearchPanel)
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (q.length < 2) return null;
-
-    const verseMatches: Array<{ bookSlug: string; chapter: number; verse: number; verseKey: string; text: string; lang: string }> = [];
-    for (const [key, list] of Object.entries(CURATED_CHAPTERS)) {
-      const [tId, bId, chStr] = key.split(":");
-      const book = CANON_66.find((b) => b.id === bId);
-      if (!book) continue;
-      for (const v of list) {
-        if (v.text.toLowerCase().includes(q) || v.text.includes(searchQuery.trim())) {
-          verseMatches.push({
-            bookSlug: book.slug,
-            chapter: parseInt(chStr, 10),
-            verse: v.verse,
-            verseKey: v.verseKey,
-            text: v.text,
-            lang: tId,
-          });
-        }
-      }
-    }
 
     const bookMatches = CANON_66.filter(
       (b) => b.nameEn.toLowerCase().includes(q) || b.nameMl.includes(searchQuery.trim())
@@ -258,7 +245,6 @@ export function ExploreView({
     );
 
     return {
-      verses: verseMatches.slice(0, 20),
       books: bookMatches,
       characters: charMatches,
       places: placeMatches,
@@ -2391,55 +2377,38 @@ export function ExploreView({
             </div>
           )}
 
-          {/* 9. BILINGUAL GLOBAL SEARCH */}
+          {/* 9. BILINGUAL + MANGLISH GLOBAL SEARCH */}
           {activeSection === "search" && (
-            <div className="space-y-6">
-              <div className="relative max-w-xl group">
-                <Search className="pointer-events-none absolute left-4 top-3.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92] group-focus-within:text-[#9a743b] dark:group-focus-within:text-[#d4b47b] transition-colors" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Scripture (living water, ജീവനുള്ള വെള്ളം, shepherd), books, people, places..."
-                  className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] pl-11 pr-5 py-3 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none focus:ring-2 focus:ring-[#9a743b]/15"
+            <div className="grid gap-8 lg:grid-cols-12 items-start">
+              <section className="lg:col-span-7 space-y-3">
+                <BibleVerseSearchPanel
+                  locale={locale}
+                  query={searchQuery}
+                  onQueryChange={setSearchQuery}
+                  onOpenBibleRef={onOpenBibleRef}
+                  onOpenStudyMentor={onOpenStudyMentor}
                 />
-              </div>
+              </section>
 
-              {!searchResults ? (
-                <p className="text-sm text-[#6b6257] dark:text-[#a99f92]">
-                  Type at least 2 characters in English or Malayalam.
-                </p>
-              ) : (
-                <div className="grid gap-8 lg:grid-cols-12">
-                  <section className="lg:col-span-7 space-y-3">
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
-                      Exact Scripture Matches ({searchResults.verses.length})
-                    </h2>
-                    {searchResults.verses.length === 0 ? (
-                      <p className="text-sm text-[#6b6257] dark:text-[#a99f92]">
-                        No curated verses matched that exact phrase.
-                      </p>
-                    ) : (
-                      searchResults.verses.map((v, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => onOpenBibleRef(v.bookSlug, v.chapter, v.verse)}
-                          className="surface-panel w-full rounded-[22px] p-4 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer space-y-1 transition-colors"
-                        >
-                          <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                            {v.verseKey} · {v.lang.toUpperCase()}
-                          </p>
-                          <p className="text-sm text-[#1b1815] dark:text-[#e5ded3]">{v.text}</p>
-                        </button>
-                      ))
-                    )}
-                  </section>
-
-                  <section className="lg:col-span-5 space-y-3.5">
-                    <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
-                      Encyclopedia &amp; Archive Matches
-                    </h2>
+              <section className="lg:col-span-5 space-y-3.5">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                  {locale === "ml" ? "പുസ്തകങ്ങളും പ്രൊഫൈലുകളും" : "Encyclopedia & Archive Matches"}
+                </h2>
+                {!searchResults ||
+                (searchResults.books.length === 0 &&
+                  searchResults.characters.length === 0 &&
+                  searchResults.places.length === 0) ? (
+                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                    {searchQuery.trim().length < 2
+                      ? locale === "ml"
+                        ? "പുസ്തകങ്ങൾ, വ്യക്തികൾ, സ്ഥലങ്ങൾ എന്നിവയും ഇവിടെ കാണാം."
+                        : "Books, biblical figures, and historic places matching your query will appear here."
+                      : locale === "ml"
+                        ? "സമാനമായ പുസ്തകങ്ങളോ വ്യക്തികളോ കണ്ടെത്തിയില്ല."
+                        : "No matching book, character, or place profiles."}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
                     {searchResults.books.map((b) => (
                       <button
                         key={b.id}
@@ -2448,7 +2417,9 @@ export function ExploreView({
                         className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
                       >
                         <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">Book · </span>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">{locale === "ml" ? b.nameMl : b.nameEn}</strong>
+                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                          {locale === "ml" ? b.nameMl : b.nameEn}
+                        </strong>
                       </button>
                     ))}
                     {searchResults.characters.map((c) => (
@@ -2462,7 +2433,9 @@ export function ExploreView({
                         className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
                       >
                         <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">Character · </span>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">{locale === "ml" ? c.nameMl : c.nameEn}</strong>
+                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                          {locale === "ml" ? c.nameMl : c.nameEn}
+                        </strong>
                       </button>
                     ))}
                     {searchResults.places.map((p) => (
@@ -2482,9 +2455,9 @@ export function ExploreView({
                         <span className="text-[#6b6257] dark:text-[#a99f92]">({p.modernName})</span>
                       </button>
                     ))}
-                  </section>
-                </div>
-              )}
+                  </div>
+                )}
+              </section>
             </div>
           )}
         </motion.div>

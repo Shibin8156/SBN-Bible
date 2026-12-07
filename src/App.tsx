@@ -161,16 +161,33 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25">
-      {/* Warm Travertine Limestone & Bronze Architectural Ambient Washes */}
+    <div
+      className={`min-h-screen flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
+        activeTab === "songs"
+          ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
+          : "bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25"
+      }`}
+    >
+      {/* Ambient Architectural Washes — Cool Blue Mist for Songs, Warm Travertine for Bible */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
-        <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#dfd5c5]/45 dark:bg-[#2e261d]/30 blur-[110px]" />
-        <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#c7a46b]/18 dark:bg-[#9a743b]/12 blur-[120px]" />
-        <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#e6dccb]/45 dark:bg-[#28221b]/25 blur-[115px]" />
-        <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#c7a46b]/16 dark:bg-[#9a743b]/10 blur-[120px]" />
+        {activeTab === "songs" ? (
+          <>
+            <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#D8E7F8]/55 dark:bg-[#14294A]/35 blur-[110px]" />
+            <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#BFDBFE]/35 dark:bg-[#1D4ED8]/14 blur-[120px]" />
+            <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#DCE9F9]/50 dark:bg-[#0F2342]/35 blur-[115px]" />
+            <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#93C5FD]/25 dark:bg-[#2563EB]/12 blur-[120px]" />
+          </>
+        ) : (
+          <>
+            <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#dfd5c5]/45 dark:bg-[#2e261d]/30 blur-[110px]" />
+            <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#c7a46b]/18 dark:bg-[#9a743b]/12 blur-[120px]" />
+            <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#e6dccb]/45 dark:bg-[#28221b]/25 blur-[115px]" />
+            <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#c7a46b]/16 dark:bg-[#9a743b]/10 blur-[120px]" />
+          </>
+        )}
       </div>
 
       {mapsQuotaExceeded && (

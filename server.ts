@@ -35,6 +35,18 @@ import {
   getSongsCatalogIndex,
   searchSongsIndex,
 } from "./src/lib/songs-store.ts";
+import {
+  sanitizeProjectorRoomId,
+  type ProjectorState,
+} from "./src/lib/projector-sync.ts";
+import {
+  searchBibleVerses,
+  type BibleSearchScope,
+} from "./src/lib/bible-search.ts";
+import {
+  getLocalCorpusChapter,
+  loadBibleSearchIndex,
+} from "./src/lib/bible-search-store.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -379,6 +391,18 @@ async function getChapterVerses(
     return { verses: chapterFetchCache.get(key)!, sourceNote: "Cached Chapter" };
   }
 
+  const localCorpusVerses = getLocalCorpusChapter(__dirname, translationId, book.id, chapter);
+  if (localCorpusVerses && localCorpusVerses.length > 0) {
+    chapterFetchCache.set(key, localCorpusVerses);
+    return {
+      verses: localCorpusVerses,
+      sourceNote:
+        translationId === "ml-irvmal"
+          ? "Local Corpus (IRVMAL CC BY-SA 4.0)"
+          : "Local Corpus (WEB)",
+    };
+  }
+
   // 1. Open-licensed full-chapter fetch via HelloAO across all supported EN & ML editions
   const helloCfg = HELLOAO_MAP[translationId];
   if (helloCfg) {
@@ -462,6 +486,33 @@ app.get("/api/bible/chapter", async (req, res) => {
     chapter: safeChapter,
     translations: results,
   });
+});
+
+// Endpoint: Full 66-book bilingual + Manglish Bible verse search (31,106 parallel verses)
+app.get("/api/bible/search", (req, res) => {
+  const index = loadBibleSearchIndex(__dirname);
+  if (!index) {
+    res.status(503).json({ error: "Bible search index is unavailable." });
+    return;
+  }
+
+  const query = String(req.query.q || "");
+  const scopeRaw = String(req.query.scope || "all");
+  const scope = (
+    ["all", "ot", "nt", "gospels", "wisdom"].includes(scopeRaw) ? scopeRaw : "all"
+  ) as BibleSearchScope;
+  const bookSlug = req.query.book ? String(req.query.book) : undefined;
+  const limit = Math.min(80, Math.max(1, parseInt(String(req.query.limit || "40"), 10) || 40));
+
+  const result = searchBibleVerses(index, {
+    query,
+    scope,
+    bookSlug,
+    limit,
+  });
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json(result);
 });
 
 // Endpoint: Grounded AI Bible Study Mentor via Gemini API (3-way parallel + optional NDJSON stream)
@@ -1314,6 +1365,135 @@ app.get("/api/songs/:id", (req, res) => {
   res.json({ song });
 });
 
+// Endpoints: Room-scoped Worship Projector SSE Sync Relay (bridges partitioned iframes, separate windows, or secondary devices)
+const MAX_PROJECTOR_ROOMS = 200;
+interface ProjectorRoomChannel {
+  state: ProjectorState | null;
+  updatedAt: number;
+  clients: Set<express.Response>;
+}
+const projectorRooms = new Map<string, ProjectorRoomChannel>();
+
+function getOrCreateProjectorRoom(roomId: string): ProjectorRoomChannel {
+  const key = roomId.toLowerCase();
+  const existing = projectorRooms.get(key);
+  if (existing) {
+    return existing;
+  }
+  if (projectorRooms.size >= MAX_PROJECTOR_ROOMS) {
+    let evictKey: string | null = null;
+    let oldestTs = Infinity;
+    for (const [k, entry] of projectorRooms.entries()) {
+      if (entry.clients.size === 0 && entry.updatedAt < oldestTs) {
+        oldestTs = entry.updatedAt;
+        evictKey = k;
+      }
+    }
+    if (!evictKey) {
+      evictKey = projectorRooms.keys().next().value ?? null;
+    }
+    if (evictKey) {
+      projectorRooms.delete(evictKey);
+    }
+  }
+  const created: ProjectorRoomChannel = {
+    state: null,
+    updatedAt: Date.now(),
+    clients: new Set(),
+  };
+  projectorRooms.set(key, created);
+  return created;
+}
+
+app.post("/api/projector/state", (req, res) => {
+  const body = req.body as { room?: unknown; state?: unknown } | undefined;
+  const roomId = sanitizeProjectorRoomId(
+    typeof body?.room === "string" ? body.room : null
+  );
+  if (!roomId) {
+    res.status(400).json({ error: "Invalid projector room ID." });
+    return;
+  }
+  const incoming = body?.state;
+  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
+    res.status(400).json({ error: "Invalid projector state payload." });
+    return;
+  }
+
+  const nextState = incoming as ProjectorState;
+  const room = getOrCreateProjectorRoom(roomId);
+  const prevTs = typeof room.state?.updatedAt === "number" ? room.state.updatedAt : 0;
+  const nextTs = typeof nextState.updatedAt === "number" ? nextState.updatedAt : 0;
+
+  if (!room.state || nextTs === 0 || nextTs >= prevTs) {
+    room.state = nextState;
+    room.updatedAt = Date.now();
+    const frame = `data: ${JSON.stringify({ state: room.state })}\n\n`;
+    for (const client of room.clients) {
+      if (!client.writableEnded) {
+        client.write(frame);
+      }
+    }
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ ok: true, room: roomId, connectedOutputs: room.clients.size });
+});
+
+app.get("/api/projector/stream", (req, res) => {
+  const roomId = sanitizeProjectorRoomId(
+    typeof req.query.room === "string" ? req.query.room : null
+  );
+  if (!roomId) {
+    res.status(400).json({ error: "Invalid projector room ID." });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  const room = getOrCreateProjectorRoom(roomId);
+  room.clients.add(res);
+  room.updatedAt = Date.now();
+
+  if (room.state) {
+    res.write(`data: ${JSON.stringify({ state: room.state })}\n\n`);
+  } else {
+    res.write(": connected\n\n");
+  }
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) {
+      res.write(": ping\n\n");
+    }
+  }, 20000);
+
+  req.on("close", () => {
+    clearInterval(heartbeat);
+    room.clients.delete(res);
+  });
+});
+
+app.get("/api/projector/status", (req, res) => {
+  const roomId = sanitizeProjectorRoomId(
+    typeof req.query.room === "string" ? req.query.room : null
+  );
+  if (!roomId) {
+    res.status(400).json({ error: "Invalid projector room ID." });
+    return;
+  }
+  const room = projectorRooms.get(roomId.toLowerCase());
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    room: roomId,
+    connectedOutputs: room?.clients.size ?? 0,
+    hasState: Boolean(room?.state),
+  });
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
@@ -1343,6 +1523,13 @@ async function startServer() {
 
   httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`SBN BIBLE server running at http://localhost:${PORT}`);
+    setTimeout(() => {
+      try {
+        loadBibleSearchIndex(__dirname);
+      } catch {
+        // Ignore warm-up failure
+      }
+    }, 350);
   });
 }
 
