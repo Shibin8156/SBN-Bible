@@ -41,6 +41,16 @@ import {
   type AudioVoiceId,
 } from "../lib/audio-bible";
 import { ContinuousAudioPlayer } from "../lib/continuous-audio-player";
+import {
+  AUDIO_PLAYBACK_MODE_STORAGE_KEY,
+  AudioMediaSessionController,
+  formatLockScreenMetadata,
+  loadAudioResumeBookmark,
+  parseAudioPlaybackMode,
+  saveAudioResumeBookmark,
+  type AudioPlaybackMode,
+  type AudioResumeBookmark,
+} from "../lib/audio-media-session";
 import { VoiceMicButton } from "./VoiceMicButton";
 import {
   VERSE_HIGHLIGHT_CLASS_MAP,
@@ -361,6 +371,19 @@ export function BibleReaderView({
     }
   });
   const [speechRate, setSpeechRate] = useState<number>(() => clampAudioSpeed(audioPrefs.speed));
+  const [playbackMode, setPlaybackMode] = useState<AudioPlaybackMode>(() => {
+    try {
+      return parseAudioPlaybackMode(
+        localStorage.getItem(AUDIO_PLAYBACK_MODE_STORAGE_KEY),
+        audioPrefs.autoNextChapter
+      );
+    } catch {
+      return audioPrefs.autoNextChapter ? "auto-next" : "stop-after";
+    }
+  });
+  const [resumeBookmark, setResumeBookmark] = useState<AudioResumeBookmark | null>(() =>
+    loadAudioResumeBookmark()
+  );
   const [sleepTimerMinutes, setSleepTimerMinutes] = useState(0);
   const [sleepRemainingSeconds, setSleepRemainingSeconds] = useState<number | null>(null);
   const sleepEndsAtRef = useRef<number | null>(null);
@@ -368,9 +391,13 @@ export function BibleReaderView({
   const speechRateRef = useRef(speechRate);
   const audioPrefsRef = useRef(audioPrefs);
   audioPrefsRef.current = audioPrefs;
+  const playbackModeRef = useRef(playbackMode);
+  playbackModeRef.current = playbackMode;
   const pendingAutoPlayRef = useRef(false);
+  const pendingStartVerseRef = useRef<number | null>(null);
   const statusNoticeTimerRef = useRef<number | null>(null);
   const continuousPlayerRef = useRef<ContinuousAudioPlayer | null>(null);
+  const mediaSessionRef = useRef<AudioMediaSessionController | null>(null);
   const audioPauseTimerRef = useRef<number | null>(null);
 
 
@@ -411,6 +438,14 @@ export function BibleReaderView({
   }, [audioPrefs]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(AUDIO_PLAYBACK_MODE_STORAGE_KEY, playbackMode);
+    } catch {
+      // Ignore storage quota/access restrictions
+    }
+  }, [playbackMode]);
+
+  useEffect(() => {
     speechRateRef.current = speechRate;
     continuousPlayerRef.current?.setPlaybackRate(speechRate);
   }, [speechRate]);
@@ -424,6 +459,8 @@ export function BibleReaderView({
       if (statusNoticeTimerRef.current !== null) {
         window.clearTimeout(statusNoticeTimerRef.current);
       }
+      mediaSessionRef.current?.clear();
+      mediaSessionRef.current = null;
       continuousPlayerRef.current?.dispose();
       continuousPlayerRef.current = null;
       window.speechSynthesis?.cancel();
@@ -831,20 +868,31 @@ export function BibleReaderView({
 
   // Stop audio playback only when the primary chapter or translation changes
   // (toggling Compare mode or importing unrelated data must not interrupt listening).
+  // Preserve the lock-screen audio session when auto-advancing to the next chapter.
   useEffect(() => {
     return () => {
-      stopAudioPlayback(true);
+      if (pendingAutoPlayRef.current) {
+        stopAudioPlayback(false, true);
+      } else {
+        stopAudioPlayback(true);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentBook.id, chapter, primaryId]);
 
-  // Seamlessly resume audio on chapter 1 after Auto-Next Chapter advances
+  // Seamlessly resume audio after Auto-Next Chapter or Resume Bookmark navigation
   useEffect(() => {
     if (!pendingAutoPlayRef.current || loading) return;
     const verseList = versesByTrans[primaryId] || [];
     if (verseList.length === 0) return;
     pendingAutoPlayRef.current = false;
-    startSpeechFromIndex(0, speechRateRef.current, audioPrefsRef.current);
+    const targetVerse = pendingStartVerseRef.current;
+    pendingStartVerseRef.current = null;
+    const startIdx =
+      targetVerse !== null
+        ? Math.max(0, verseList.findIndex((v) => v.verse === targetVerse))
+        : 0;
+    startSpeechFromIndex(startIdx, speechRateRef.current, audioPrefsRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, currentBook.id, chapter, primaryId, versesByTrans]);
 
@@ -1452,14 +1500,33 @@ export function BibleReaderView({
     }
   }
 
-  function stopAudioPlayback(clearVerse = false) {
+  function persistListeningBookmark(verseNum: number) {
+    const safeVerse = Math.max(1, Math.floor(verseNum));
+    const bookmark: AudioResumeBookmark = {
+      bookId: currentBook.id,
+      bookSlug: currentBook.slug,
+      bookName: useNativeMl ? currentBook.nameMl : currentBook.nameEn,
+      chapter,
+      verse: safeVerse,
+      translationId: primaryId,
+      translationCode: primaryMeta.code,
+      updatedAt: Date.now(),
+    };
+    saveAudioResumeBookmark(bookmark);
+    setResumeBookmark(bookmark);
+  }
+
+  function stopAudioPlayback(clearVerse = false, preserveSession = false) {
     speechCancelledRef.current = true;
     if (audioPauseTimerRef.current !== null) {
       window.clearTimeout(audioPauseTimerRef.current);
       audioPauseTimerRef.current = null;
     }
-    continuousPlayerRef.current?.stop();
+    continuousPlayerRef.current?.stop({ preserveSession });
     window.speechSynthesis?.cancel();
+    if (!preserveSession) {
+      mediaSessionRef.current?.updatePlaybackState("none");
+    }
     setPreviewingVoiceId(null);
     setAudioLoading(false);
     setSpeaking(false);
@@ -1550,7 +1617,7 @@ export function BibleReaderView({
     const effectivePrefs = prefsOverride ?? audioPrefsRef.current;
     const lang: "en" | "ml" = primaryId.startsWith("ml") ? "ml" : "en";
 
-    stopAudioPlayback(false);
+    stopAudioPlayback(false, true);
     speechCancelledRef.current = false;
     setAudioDockDismissed(false);
     setAudioFallbackNotice(null);
@@ -1563,6 +1630,8 @@ export function BibleReaderView({
     if (!continuousPlayerRef.current) {
       continuousPlayerRef.current = new ContinuousAudioPlayer();
     }
+
+    persistListeningBookmark(startVerseNum);
 
     void continuousPlayerRef.current.playChapter({
       verses: verseList,
@@ -1585,22 +1654,42 @@ export function BibleReaderView({
         onVerseChange: (verseNum) => {
           if (speechCancelledRef.current) return;
           setSpeakingVerse(verseNum);
-          document.getElementById(`v${verseNum}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          persistListeningBookmark(verseNum);
+          if (typeof document === "undefined" || document.visibilityState === "visible") {
+            document.getElementById(`v${verseNum}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
         },
         onMoodChange: (label) => {
           if (!speechCancelledRef.current) setActiveMoodLabel(label);
         },
+        onExternalPause: () => {
+          if (speechCancelledRef.current) return;
+          setAudioLoading(false);
+          setSpeaking(false);
+          const liveVerse = continuousPlayerRef.current?.getCurrentVerse();
+          if (liveVerse) persistListeningBookmark(liveVerse);
+          mediaSessionRef.current?.updatePlaybackState("paused");
+        },
+        onExternalPlay: () => {
+          if (speechCancelledRef.current) return;
+          setSpeaking(true);
+          mediaSessionRef.current?.updatePlaybackState("playing");
+        },
         onComplete: () => {
           if (speechCancelledRef.current) return;
-          setSpeaking(false);
-          setAudioLoading(false);
-          setSpeakingVerse(null);
-          setActiveMoodLabel(null);
           flashAudioStatus(null);
-          if (audioPrefsRef.current.autoNextChapter && nextChapterTarget) {
-            pendingAutoPlayRef.current = true;
-            handleNavigateAdjacent(1);
+          const mode = playbackModeRef.current;
+          if (mode === "repeat-chapter") {
+            startSpeechFromIndex(0, speechRateRef.current, audioPrefsRef.current);
+            return;
           }
+          if (mode === "auto-next" && nextChapterTarget) {
+            pendingAutoPlayRef.current = true;
+            pendingStartVerseRef.current = 1;
+            handleNavigateAdjacent(1);
+            return;
+          }
+          stopAudioPlayback(true, false);
         },
         onError: (_err, failedVerse) => {
           if (speechCancelledRef.current) return;
@@ -1736,8 +1825,42 @@ export function BibleReaderView({
     }
   }
 
+  function handleChangePlaybackMode(nextMode: AudioPlaybackMode) {
+    setPlaybackMode(nextMode);
+    playbackModeRef.current = nextMode;
+    setAudioPrefs((prev) => ({
+      ...prev,
+      autoNextChapter: nextMode === "auto-next",
+    }));
+  }
+
   function handleToggleAutoNext() {
-    setAudioPrefs((prev) => ({ ...prev, autoNextChapter: !prev.autoNextChapter }));
+    const nextMode: AudioPlaybackMode =
+      playbackModeRef.current === "auto-next" ? "stop-after" : "auto-next";
+    handleChangePlaybackMode(nextMode);
+  }
+
+  function handleResumeFromBookmark(bookmark: AudioResumeBookmark) {
+    setAudioDockDismissed(false);
+    if (
+      bookmark.bookId === currentBook.id &&
+      bookmark.chapter === chapter &&
+      bookmark.translationId === primaryId
+    ) {
+      const verseList = versesByTrans[primaryId] || [];
+      const idx = Math.max(0, verseList.findIndex((v) => v.verse === bookmark.verse));
+      startSpeechFromIndex(idx, speechRateRef.current, audioPrefsRef.current);
+      return;
+    }
+    pendingAutoPlayRef.current = true;
+    pendingStartVerseRef.current = bookmark.verse;
+    if (
+      bookmark.translationId !== primaryId &&
+      TRANSLATIONS.some((t) => t.id === bookmark.translationId)
+    ) {
+      setPrimaryId(bookmark.translationId);
+    }
+    onChangeLocation(bookmark.bookSlug, bookmark.chapter, bookmark.verse);
   }
 
   function handleChangeAudioVoice(nextVoice: AudioVoiceId) {
@@ -1874,6 +1997,133 @@ export function BibleReaderView({
       setSleepRemainingSeconds(minutes * 60);
     }
   }
+
+  // Keep MediaSession lock-screen metadata, progress bar, and hardware buttons synced
+  const mediaHandlersRef = useRef<{
+    onPlay: () => void;
+    onPause: () => void;
+    onStop: () => void;
+    onPrevChapter: () => void;
+    onNextChapter: () => void;
+    onSkipBackward: () => void;
+    onSkipForward: () => void;
+    onSeekTo: (seconds: number) => void;
+  }>({
+    onPlay: () => {},
+    onPause: () => {},
+    onStop: () => {},
+    onPrevChapter: () => {},
+    onNextChapter: () => {},
+    onSkipBackward: () => {},
+    onSkipForward: () => {},
+    onSeekTo: () => {},
+  });
+
+  mediaHandlersRef.current = {
+    onPlay: () => {
+      if (!speaking && !audioLoading) handleToggleSpeech();
+    },
+    onPause: () => {
+      if (speaking || audioLoading) handleToggleSpeech();
+    },
+    onStop: () => {
+      stopAudioPlayback(true, false);
+    },
+    onPrevChapter: () => {
+      if (!prevChapterTarget) return;
+      pendingAutoPlayRef.current = speaking || Boolean(continuousPlayerRef.current?.isPaused());
+      pendingStartVerseRef.current = 1;
+      handleNavigateAdjacent(-1);
+    },
+    onNextChapter: () => {
+      if (!nextChapterTarget) return;
+      pendingAutoPlayRef.current = speaking || Boolean(continuousPlayerRef.current?.isPaused());
+      pendingStartVerseRef.current = 1;
+      handleNavigateAdjacent(1);
+    },
+    onSkipBackward: () => handleSkipVerse(-1),
+    onSkipForward: () => handleSkipVerse(1),
+    onSeekTo: (seconds: number) => {
+      const total = speechTimeline.totalSeconds;
+      if (total > 0) handleSeekAudio(Math.max(0, Math.min(1, seconds / total)));
+    },
+  };
+
+  useEffect(() => {
+    const isSessionActive =
+      speaking || audioLoading || Boolean(continuousPlayerRef.current?.isPaused());
+    if (!isSessionActive) {
+      mediaSessionRef.current?.updatePlaybackState("none");
+      return;
+    }
+
+    if (!mediaSessionRef.current) {
+      mediaSessionRef.current = new AudioMediaSessionController();
+    }
+    const controller = mediaSessionRef.current;
+    controller.setHandlers({
+      onPlay: () => mediaHandlersRef.current.onPlay(),
+      onPause: () => mediaHandlersRef.current.onPause(),
+      onStop: () => mediaHandlersRef.current.onStop(),
+      onPrevChapter: prevChapterTarget ? () => mediaHandlersRef.current.onPrevChapter() : undefined,
+      onNextChapter: nextChapterTarget ? () => mediaHandlersRef.current.onNextChapter() : undefined,
+      onSkipBackward: () => mediaHandlersRef.current.onSkipBackward(),
+      onSkipForward: () => mediaHandlersRef.current.onSkipForward(),
+      onSeekTo: (s) => mediaHandlersRef.current.onSeekTo(s),
+    });
+
+    const activeVoice = getAudioVoicePreset(audioPrefs.voice);
+    const meta = formatLockScreenMetadata({
+      bookName: useNativeMl ? currentBook.nameMl : currentBook.nameEn,
+      chapter,
+      verse: speakingVerse,
+      narratorName: locale === "ml" ? activeVoice.nameMl : activeVoice.nameEn,
+      translationCode: primaryMeta.code,
+      locale,
+    });
+    controller.updateMetadata(meta);
+    controller.updatePlaybackState(speaking || audioLoading ? "playing" : "paused");
+    controller.updatePositionState({
+      durationSeconds: speechTimeline.totalSeconds,
+      positionSeconds: speechTimeline.elapsedSeconds,
+      playbackRate: speechRate,
+    });
+  }, [
+    speaking,
+    audioLoading,
+    speakingVerse,
+    useNativeMl,
+    currentBook.nameMl,
+    currentBook.nameEn,
+    chapter,
+    audioPrefs.voice,
+    primaryMeta.code,
+    locale,
+    speechRate,
+    speechTimeline.totalSeconds,
+    speechTimeline.elapsedSeconds,
+    prevChapterTarget,
+    nextChapterTarget,
+  ]);
+
+  // Save current listening verse when app moves to background or closes
+  useEffect(() => {
+    const saveLiveVerse = () => {
+      const liveVerse = continuousPlayerRef.current?.getCurrentVerse() ?? speakingVerse;
+      if (liveVerse && liveVerse > 0 && (speaking || continuousPlayerRef.current?.isPaused())) {
+        persistListeningBookmark(liveVerse);
+      }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === "hidden") saveLiveVerse();
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+    window.addEventListener("pagehide", saveLiveVerse);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisChange);
+      window.removeEventListener("pagehide", saveLiveVerse);
+    };
+  });
 
   function handleToggleCompareEdition(targetId: string) {
     if (targetId === primaryId) return;
@@ -3899,6 +4149,19 @@ export function BibleReaderView({
         onChangeSpeed={handleChangeSpeechRate}
         onChangeSleepTimer={handleChangeSleepTimer}
         onToggleAutoNext={handleToggleAutoNext}
+        playbackMode={playbackMode}
+        onChangePlaybackMode={handleChangePlaybackMode}
+        resumeBookmark={
+          !speaking &&
+          !audioLoading &&
+          resumeBookmark &&
+          (resumeBookmark.bookId !== currentBook.id ||
+            resumeBookmark.chapter !== chapter ||
+            resumeBookmark.verse > 1)
+            ? resumeBookmark
+            : null
+        }
+        onResumeBookmark={handleResumeFromBookmark}
       />
     </div>
   );

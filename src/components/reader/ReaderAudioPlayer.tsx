@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Clock,
   Gauge,
+  Headphones,
   Heart,
   Loader2,
   Mic2,
@@ -18,6 +19,8 @@ import {
   Play,
   Plus,
   Repeat,
+  Repeat1,
+  RotateCcw,
   ScrollText,
   SkipBack,
   SkipForward,
@@ -41,6 +44,7 @@ import {
   type AudioReadingTone,
   type AudioVoiceId,
 } from "../../lib/audio-bible";
+import type { AudioPlaybackMode, AudioResumeBookmark } from "../../lib/audio-media-session";
 
 interface CapsuleProps {
   visible: boolean;
@@ -435,6 +439,10 @@ interface SheetProps {
   onChangeSpeed: (rate: number) => void;
   onChangeSleepTimer: (minutes: number) => void;
   onToggleAutoNext?: () => void;
+  playbackMode?: AudioPlaybackMode;
+  onChangePlaybackMode?: (mode: AudioPlaybackMode) => void;
+  resumeBookmark?: AudioResumeBookmark | null;
+  onResumeBookmark?: (bookmark: AudioResumeBookmark) => void;
 }
 
 export function ReaderAudioPlayerSheet({
@@ -474,6 +482,10 @@ export function ReaderAudioPlayerSheet({
   onChangeSpeed,
   onChangeSleepTimer,
   onToggleAutoNext,
+  playbackMode,
+  onChangePlaybackMode,
+  resumeBookmark = null,
+  onResumeBookmark,
 }: SheetProps) {
   const [activeMenu, setActiveMenu] = useState<"none" | "voice" | "tone" | "speed" | "timer">("none");
   const onCloseRef = useRef(onClose);
@@ -618,6 +630,32 @@ export function ReaderAudioPlayerSheet({
                   <X className="h-[18px] w-[18px]" />
                 </button>
               </div>
+
+              {/* One-Tap Resume Listening Strip (When Saved Position Exists) */}
+              {resumeBookmark && onResumeBookmark && (
+                <button
+                  type="button"
+                  data-testid="reader-audio-resume-bookmark-btn"
+                  onClick={() => onResumeBookmark(resumeBookmark)}
+                  className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-[#9a743b]/22 dark:border-[#d4b47b]/25 bg-[#f7f1e6] dark:bg-[#221c15] px-3.5 py-2.5 text-left cursor-pointer hover:bg-[#f0e7d6] dark:hover:bg-[#2a2219] transition-colors"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <RotateCcw className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate tabular-nums">
+                        {locale === "ml" ? "തുടർന്ന് കേൾക്കുക: " : "Resume "}
+                        {resumeBookmark.bookName} {resumeBookmark.chapter}:{resumeBookmark.verse}
+                      </span>
+                      {resumeBookmark.translationCode ? (
+                        <span className="block text-[10px] text-[#6f665b] dark:text-[#a89f93]">
+                          {resumeBookmark.translationCode}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                </button>
+              )}
 
               {/* Subtle Live Notice (Only When Switching or Falling Back) */}
               <AnimatePresence initial={false}>
@@ -1109,40 +1147,116 @@ export function ReaderAudioPlayerSheet({
                   </motion.div>
                 )}
 
-              {/* Quiet Auto-Play Footer Row */}
-              {onToggleAutoNext && (
-                <div className="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Repeat className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold leading-tight">
-                        {locale === "ml" ? "അടുത്ത അധ്യായം സ്വയം തുടരുക" : "Auto-play next chapter"}
-                      </p>
-                      <p className="text-[11px] text-[#766c61] dark:text-[#9c9285] mt-0.5 truncate">
-                        {locale === "ml"
-                          ? "തടസ്സമില്ലാതെ തുടർന്നു വായിക്കുന്നു"
-                          : "Continues seamlessly when the chapter ends"}
-                      </p>
+              {/* After Chapter Behavior (Next / Repeat / Stop) */}
+              {(onChangePlaybackMode || onToggleAutoNext) && (
+                <div className="mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {playbackMode === "repeat-chapter" ? (
+                        <Repeat1 className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                      ) : (
+                        <Repeat className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold leading-tight">
+                          {locale === "ml" ? "അധ്യായത്തിന് ശേഷം" : "After chapter"}
+                        </p>
+                        <p className="text-[11px] text-[#766c61] dark:text-[#9c9285] mt-0.5 truncate">
+                          {(() => {
+                            const effectiveMode: AudioPlaybackMode =
+                              playbackMode ?? (autoNextChapter ? "auto-next" : "stop-after");
+                            if (effectiveMode === "repeat-chapter") {
+                              return locale === "ml"
+                                ? "ഈ അധ്യായം വീണ്ടും കേൾക്കുക"
+                                : "Loops this chapter continuously";
+                            }
+                            if (effectiveMode === "stop-after") {
+                              return locale === "ml"
+                                ? "അധ്യായം കഴിയുമ്പോൾ നിർത്തുക"
+                                : "Stops gently when chapter ends";
+                            }
+                            return locale === "ml"
+                              ? "അടുത്ത അധ്യായം തുടർന്ന് വായിക്കുന്നു"
+                              : "Continues to the next chapter";
+                          })()}
+                        </p>
+                      </div>
                     </div>
+
+                    {onChangePlaybackMode ? (
+                      <div
+                        role="group"
+                        aria-label={locale === "ml" ? "അധ്യായത്തിന് ശേഷം" : "After chapter playback mode"}
+                        className="inline-flex shrink-0 items-center rounded-xl bg-[#f3efe8] dark:bg-[#1e1c19] p-0.5"
+                      >
+                        {(
+                          [
+                            {
+                              id: "auto-next" as const,
+                              label: locale === "ml" ? "അടുത്തത്" : "Next",
+                            },
+                            {
+                              id: "repeat-chapter" as const,
+                              label: locale === "ml" ? "ആവർത്തനം" : "Repeat",
+                            },
+                            {
+                              id: "stop-after" as const,
+                              label: locale === "ml" ? "നിർത്തുക" : "Stop",
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const effectiveMode: AudioPlaybackMode =
+                            playbackMode ?? (autoNextChapter ? "auto-next" : "stop-after");
+                          const active = effectiveMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`reader-audio-mode-${opt.id}`}
+                              aria-pressed={active}
+                              onClick={() => onChangePlaybackMode(opt.id)}
+                              className={`h-8 rounded-[10px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                                active
+                                  ? "bg-white dark:bg-[#312c25] text-[#1b1815] dark:text-[#f7f2ea] shadow-[0_1px_4px_rgba(18,16,14,0.14)]"
+                                  : "text-[#6d6459] dark:text-[#aba296] hover:text-[#1b1815] dark:hover:text-[#ece5da]"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoNextChapter}
+                        data-testid="reader-audio-autonext-toggle"
+                        onClick={onToggleAutoNext}
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                          autoNextChapter
+                            ? "bg-[#9a743b] dark:bg-[#d4b47b]"
+                            : "bg-black/16 dark:bg-white/20"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white dark:bg-[#141210] shadow-sm transition-transform duration-200 ${
+                            autoNextChapter ? "translate-x-[24px]" : "translate-x-[4px]"
+                          }`}
+                        />
+                      </button>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoNextChapter}
-                    data-testid="reader-audio-autonext-toggle"
-                    onClick={onToggleAutoNext}
-                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
-                      autoNextChapter
-                        ? "bg-[#9a743b] dark:bg-[#d4b47b]"
-                        : "bg-black/16 dark:bg-white/20"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-5 w-5 rounded-full bg-white dark:bg-[#141210] shadow-sm transition-transform duration-200 ${
-                        autoNextChapter ? "translate-x-[24px]" : "translate-x-[4px]"
-                      }`}
-                    />
-                  </button>
+
+                  {/* Quiet Background & Lock-Screen Assurance */}
+                  <div className="mt-3.5 flex items-center gap-2 text-[11px] text-[#766c61] dark:text-[#9c9285]">
+                    <Headphones className="h-3.5 w-3.5 shrink-0 opacity-80 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                    <span>
+                      {locale === "ml"
+                        ? "സ്ക്രീൻ ലോക്ക് ചെയ്താലും തുടർന്നു കേൾക്കാം · ലോക്ക് സ്ക്രീനിൽ നിന്നും നിയന്ത്രിക്കാം"
+                        : "Plays with screen locked · Control from lock screen or earbuds"}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>

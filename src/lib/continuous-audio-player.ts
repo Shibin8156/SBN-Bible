@@ -16,6 +16,11 @@ import {
   type ChapterAudioChunk,
   type VerseMood,
 } from "./audio-bible";
+import {
+  createPcmWavObjectUrl,
+  getSilentKeepAliveWavUrl,
+  setBrowserAudioSessionPlayback,
+} from "./audio-media-session";
 
 export interface ContinuousAudioCallbacks {
   onLoadingChange: (loading: boolean) => void;
@@ -24,6 +29,8 @@ export interface ContinuousAudioCallbacks {
   onMoodChange: (moodLabel: string | null) => void;
   onComplete: () => void;
   onError: (err: Error, currentVerse: number) => void;
+  onExternalPause?: () => void;
+  onExternalPlay?: () => void;
 }
 
 interface ScheduledChunkSpan {
@@ -96,6 +103,16 @@ export class ContinuousAudioPlayer {
   private locale: "en" | "ml" = "en";
   private pcmCache = new Map<string, CachedPcmChunk>();
   private previewCache = new Map<string, Uint8Array>();
+
+  // Lock-screen & background playback elements
+  private keepAliveEl: HTMLAudioElement | null = null;
+  private mediaEl: HTMLAudioElement | null = null;
+  private currentMediaObjectUrl: string | null = null;
+  private usingMediaElement = false;
+  private internalMediaAction = false;
+  private activeMediaCallbacks: ContinuousAudioCallbacks | null = null;
+  private activeMediaSpan: ScheduledChunkSpan | null = null;
+  private mediaEndedResolve: (() => void) | null = null;
 
   private createSafeAudioContext(): AudioContext {
     const AudioCtx =
@@ -245,6 +262,254 @@ export class ContinuousAudioPlayer {
     return this.activeTone;
   }
 
+  private ensureKeepAliveElement(): HTMLAudioElement | null {
+    if (typeof Audio === "undefined") return null;
+    if (!this.keepAliveEl) {
+      const url = getSilentKeepAliveWavUrl();
+      if (!url) return null;
+      const el = new Audio(url);
+      el.loop = true;
+      el.preload = "auto";
+      el.volume = 1;
+      el.setAttribute("playsinline", "");
+      el.setAttribute("webkit-playsinline", "");
+      this.keepAliveEl = el;
+    }
+    return this.keepAliveEl;
+  }
+
+  private startKeepAlive(): void {
+    setBrowserAudioSessionPlayback(true);
+    const el = this.ensureKeepAliveElement();
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => {
+        // Browser may block autoplay outside gesture; retry on next gesture
+      });
+    }
+  }
+
+  private pauseKeepAlive(): void {
+    if (!this.keepAliveEl) return;
+    if (!this.keepAliveEl.paused) {
+      try {
+        this.keepAliveEl.pause();
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  private ensureMediaElement(): HTMLAudioElement | null {
+    if (typeof Audio === "undefined") return null;
+    if (!this.mediaEl) {
+      const el = new Audio();
+      el.preload = "auto";
+      el.setAttribute("playsinline", "");
+      el.setAttribute("webkit-playsinline", "");
+      const pitchEl = el as HTMLAudioElement & {
+        preservesPitch?: boolean;
+        webkitPreservesPitch?: boolean;
+        mozPreservesPitch?: boolean;
+      };
+      pitchEl.preservesPitch = true;
+      pitchEl.webkitPreservesPitch = true;
+      pitchEl.mozPreservesPitch = true;
+
+      el.addEventListener("timeupdate", () => {
+        if (!this.usingMediaElement || this.stopped || this.paused) return;
+        const span = this.activeMediaSpan;
+        const cb = this.activeMediaCallbacks;
+        if (!span || !cb || !Number.isFinite(el.duration) || el.duration <= 0) return;
+        const progress = Math.max(0, Math.min(0.9999, el.currentTime / el.duration));
+        const verseNow = resolveVerseInChunk(span.chunk, progress);
+        if (verseNow !== this.lastReportedVerse) {
+          this.lastReportedVerse = verseNow;
+          cb.onVerseChange(verseNow);
+        }
+      });
+
+      el.addEventListener("pause", () => {
+        if (this.internalMediaAction || this.stopped || !this.usingMediaElement) return;
+        if (el.ended) return;
+        if (!this.paused) {
+          this.paused = true;
+          this.pauseKeepAlive();
+          this.activeMediaCallbacks?.onExternalPause?.();
+        }
+      });
+
+      el.addEventListener("play", () => {
+        if (this.internalMediaAction || this.stopped || !this.usingMediaElement) return;
+        if (this.paused) {
+          this.paused = false;
+          this.activeMediaCallbacks?.onExternalPlay?.();
+        }
+      });
+
+      el.addEventListener("ended", () => {
+        const resolve = this.mediaEndedResolve;
+        this.mediaEndedResolve = null;
+        resolve?.();
+      });
+
+      el.addEventListener("error", () => {
+        const resolve = this.mediaEndedResolve;
+        this.mediaEndedResolve = null;
+        resolve?.();
+      });
+
+      this.mediaEl = el;
+    }
+    return this.mediaEl;
+  }
+
+  private applyRateAndVolumeToMediaElement(): void {
+    if (!this.mediaEl) return;
+    const profile = getToneAcousticProfile(this.activeTone);
+    try {
+      this.mediaEl.playbackRate = this.effectiveRate;
+      this.mediaEl.volume = Math.max(0, Math.min(1, profile.gainLevel));
+    } catch {
+      // Ignore unsupported range
+    }
+  }
+
+  private revokeCurrentMediaUrl(): void {
+    if (this.currentMediaObjectUrl) {
+      try {
+        URL.revokeObjectURL(this.currentMediaObjectUrl);
+      } catch {
+        // Ignore
+      }
+      this.currentMediaObjectUrl = null;
+    }
+  }
+
+  private async fetchChunkPcmBytes(params: {
+    chunk: ChapterAudioChunk;
+    bookId: string;
+    chapter: number;
+    language: AudioBibleLanguage;
+    prefs: AudioBiblePreferences;
+    signal: AbortSignal;
+    myToken: number;
+  }): Promise<{ pcmBytes: Uint8Array; mood: VerseMood | null } | null> {
+    const { chunk, bookId, chapter, language, prefs, signal, myToken } = params;
+    const cacheKey = this.getCacheKey(bookId, chapter, language, prefs.voice, prefs.tone, chunk);
+    const cached = this.pcmCache.get(cacheKey);
+    if (cached) return cached;
+
+    const resp = await fetch("/api/audio/tts/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        text: chunk.combinedText,
+        language,
+        voice: prefs.voice,
+        tone: prefs.tone,
+        bookId,
+        chapter,
+        verse: chunk.startVerse,
+      }),
+    });
+
+    if (!resp.ok || !resp.body) {
+      const errText = await resp.text().catch(() => "");
+      throw new Error(errText || `Audio stream failed (${resp.status})`);
+    }
+
+    const headerMood = resp.headers.get("X-Audio-Mood") as VerseMood | null;
+    const mood = headerMood && headerMood in VERSE_MOOD_LABELS ? headerMood : null;
+
+    const reader = resp.body.getReader();
+    let carry: Uint8Array | null = null;
+    let checkedHeader = false;
+    const parts: Uint8Array[] = [];
+    let total = 0;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (this.runToken !== myToken || signal.aborted) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      if (!value || value.byteLength === 0) continue;
+      const payloadBytes = checkedHeader ? value : stripWavHeaderIfPresent(value);
+      checkedHeader = true;
+      const { evenBytes, remainder } = splitInt16PcmBytes(payloadBytes, carry);
+      carry = remainder;
+      if (evenBytes.byteLength === 0) continue;
+      const copy = new Uint8Array(evenBytes.byteLength);
+      copy.set(evenBytes);
+      parts.push(copy);
+      total += copy.byteLength;
+    }
+
+    if (total === 0) return null;
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+      merged.set(part, offset);
+      offset += part.byteLength;
+    }
+    const entry: CachedPcmChunk = { pcmBytes: merged, mood };
+    this.storeCache(cacheKey, entry);
+    return entry;
+  }
+
+  private async playPcmViaMediaElement(params: {
+    pcmBytes: Uint8Array;
+    span: ScheduledChunkSpan;
+    callbacks: ContinuousAudioCallbacks;
+    myToken: number;
+    onStarted?: () => void;
+  }): Promise<boolean> {
+    const { pcmBytes, span, callbacks, myToken, onStarted } = params;
+    const el = this.ensureMediaElement();
+    if (!el) return false;
+
+    const wavUrl = createPcmWavObjectUrl(pcmBytes, SAMPLE_RATE);
+    if (!wavUrl) return false;
+
+    this.usingMediaElement = true;
+    this.activeMediaSpan = span;
+    this.activeMediaCallbacks = callbacks;
+    this.revokeCurrentMediaUrl();
+    this.currentMediaObjectUrl = wavUrl;
+
+    this.internalMediaAction = true;
+    try {
+      el.src = wavUrl;
+      this.applyRateAndVolumeToMediaElement();
+      await el.play();
+      // Pause silent keep-alive once real audio is actively driving the lock-screen session
+      this.pauseKeepAlive();
+    } catch {
+      this.internalMediaAction = false;
+      this.usingMediaElement = false;
+      return false;
+    }
+    this.internalMediaAction = false;
+
+    if (this.runToken !== myToken || this.stopped) return false;
+    onStarted?.();
+
+    await new Promise<void>((resolve) => {
+      this.mediaEndedResolve = resolve;
+    });
+
+    // Restore silent keep-alive right after chunk finishes so the lock-screen session never drops
+    if (this.runToken === myToken && !this.stopped && !this.paused) {
+      this.startKeepAlive();
+    }
+    this.usingMediaElement = false;
+    this.activeMediaSpan = null;
+    return true;
+  }
+
   private applyRateToActiveAndQueued(newRate: number): void {
     const safeRate = Math.max(0.5, Math.min(2, Number.isFinite(newRate) ? newRate : 1));
     if (Math.abs(safeRate - this.effectiveRate) < 0.001) return;
@@ -333,18 +598,40 @@ export class ContinuousAudioPlayer {
 
   public setPlaybackRate(rate: number): void {
     this.userSpeed = Math.max(0.5, Math.min(2, Number.isFinite(rate) ? rate : 1));
-    this.applyRateToActiveAndQueued(this.computeEffectiveRate());
+    this.effectiveRate = this.computeEffectiveRate();
+    if (this.mediaEl) {
+      try {
+        this.mediaEl.playbackRate = this.effectiveRate;
+      } catch {
+        // Ignore
+      }
+    }
+    this.applyRateToActiveAndQueued(this.effectiveRate);
   }
 
   public setTone(tone: AudioReadingTone): void {
     this.activeTone = tone;
     this.applyToneFilters(tone, false);
-    this.applyRateToActiveAndQueued(this.computeEffectiveRate());
+    this.effectiveRate = this.computeEffectiveRate();
+    this.applyRateAndVolumeToMediaElement();
+    this.applyRateToActiveAndQueued(this.effectiveRate);
   }
 
   public async pause(): Promise<void> {
     if (this.stopped || this.paused) return;
     this.paused = true;
+    this.pauseKeepAlive();
+
+    if (this.usingMediaElement && this.mediaEl) {
+      this.internalMediaAction = true;
+      try {
+        this.mediaEl.pause();
+      } catch {
+        // Ignore
+      }
+      this.internalMediaAction = false;
+    }
+
     this.fadeOutMaster(0.03);
     if (this.ctx && this.ctx.state === "running") {
       try {
@@ -361,6 +648,22 @@ export class ContinuousAudioPlayer {
   public async resume(): Promise<boolean> {
     if (this.stopped || !this.paused) return false;
     this.paused = false;
+    setBrowserAudioSessionPlayback(true);
+
+    if (this.usingMediaElement && this.mediaEl) {
+      this.internalMediaAction = true;
+      try {
+        this.applyRateAndVolumeToMediaElement();
+        await this.mediaEl.play();
+        this.internalMediaAction = false;
+        return true;
+      } catch {
+        this.internalMediaAction = false;
+        return false;
+      }
+    }
+
+    this.startKeepAlive();
     if (this.ctx && this.ctx.state === "suspended") {
       try {
         await this.ctx.resume();
@@ -390,7 +693,8 @@ export class ContinuousAudioPlayer {
     }
   }
 
-  public stop(): void {
+  public stop(options?: { preserveSession?: boolean }): void {
+    const preserveSession = Boolean(options?.preserveSession);
     this.runToken += 1;
     this.stopped = true;
     this.paused = false;
@@ -402,6 +706,34 @@ export class ContinuousAudioPlayer {
     }
     this.abortController?.abort();
     this.abortController = null;
+
+    if (preserveSession) {
+      this.startKeepAlive();
+    } else {
+      this.pauseKeepAlive();
+      setBrowserAudioSessionPlayback(false);
+    }
+
+    if (this.mediaEndedResolve) {
+      const resolve = this.mediaEndedResolve;
+      this.mediaEndedResolve = null;
+      resolve();
+    }
+    if (this.mediaEl) {
+      this.internalMediaAction = true;
+      try {
+        this.mediaEl.pause();
+        this.mediaEl.removeAttribute("src");
+        this.mediaEl.load();
+      } catch {
+        // Ignore
+      }
+      this.internalMediaAction = false;
+    }
+    this.usingMediaElement = false;
+    this.activeMediaSpan = null;
+    this.activeMediaCallbacks = null;
+    this.revokeCurrentMediaUrl();
 
     this.fadeOutMaster(0.025);
     const nodesToStop = this.activeNodes;
@@ -423,7 +755,27 @@ export class ContinuousAudioPlayer {
   }
 
   public dispose(): void {
-    this.stop();
+    this.stop({ preserveSession: false });
+    if (this.keepAliveEl) {
+      try {
+        this.keepAliveEl.pause();
+        this.keepAliveEl.removeAttribute("src");
+        this.keepAliveEl.load();
+      } catch {
+        // Ignore
+      }
+      this.keepAliveEl = null;
+    }
+    if (this.mediaEl) {
+      try {
+        this.mediaEl.pause();
+        this.mediaEl.removeAttribute("src");
+        this.mediaEl.load();
+      } catch {
+        // Ignore
+      }
+      this.mediaEl = null;
+    }
     if (this.ctx && this.ctx.state !== "closed") {
       void this.ctx.close().catch(() => {});
     }
@@ -625,7 +977,7 @@ export class ContinuousAudioPlayer {
     callbacks: ContinuousAudioCallbacks;
   }): Promise<void> {
     const { verses, bookId, chapter, language, locale, prefs, rate, startFromVerse, callbacks } = params;
-    this.stop();
+    this.stop({ preserveSession: true });
 
     const chunks = buildChapterAudioChunks(verses, {
       language,
@@ -635,6 +987,8 @@ export class ContinuousAudioPlayer {
       maxVersesPerChunk: 8,
     });
     if (chunks.length === 0) {
+      this.pauseKeepAlive();
+      setBrowserAudioSessionPlayback(false);
       callbacks.onComplete();
       return;
     }
@@ -646,12 +1000,17 @@ export class ContinuousAudioPlayer {
     this.activeTone = prefs.tone;
     this.effectiveRate = this.computeEffectiveRate();
 
+    // Immediately claim playback audioSession & start looping silent keep-alive
+    // inside the user gesture so iOS/Android preserve background playback on lock.
+    this.startKeepAlive();
+    this.ensureMediaElement();
+
     const myToken = this.runToken;
     const abortCtrl = new AbortController();
     this.abortController = abortCtrl;
 
-    let ctx: AudioContext;
-    let inputNode: AudioNode;
+    let ctx: AudioContext | null = null;
+    let inputNode: AudioNode | null = null;
     try {
       const graph = this.ensureAudioGraph();
       ctx = graph.ctx;
@@ -661,15 +1020,12 @@ export class ContinuousAudioPlayer {
       }
       this.applyToneFilters(prefs.tone, true);
       this.fadeInMaster();
-    } catch (err) {
-      callbacks.onError(
-        err instanceof Error ? err : new Error("AudioContext unavailable"),
-        chunks[0].startVerse
-      );
-      return;
+    } catch {
+      ctx = null;
+      inputNode = null;
     }
 
-    this.nextStartTime = ctx.currentTime + 0.05;
+    this.nextStartTime = ctx ? ctx.currentTime + 0.05 : 0;
     this.lastReportedVerse = chunks[0].startVerse;
     callbacks.onSpeakingChange(true);
     callbacks.onVerseChange(chunks[0].startVerse);
@@ -677,12 +1033,17 @@ export class ContinuousAudioPlayer {
 
     let allStreamsDone = false;
     let firstAudioStarted = false;
+    let prefetchedNext: Promise<{ pcmBytes: Uint8Array; mood: VerseMood | null } | null> | null =
+      null;
 
     const startProgressLoop = () => {
-      if (this.progressTimer !== null) return;
+      if (!ctx || this.progressTimer !== null) return;
+      const activeCtx = ctx;
       this.progressTimer = window.setInterval(() => {
-        if (this.runToken !== myToken || this.stopped || this.paused) return;
-        const now = ctx.currentTime;
+        if (this.runToken !== myToken || this.stopped || this.paused || this.usingMediaElement) {
+          return;
+        }
+        const now = activeCtx.currentTime;
 
         let activeSpan: ScheduledChunkSpan | undefined;
         for (const span of this.scheduledSpans) {
@@ -722,7 +1083,7 @@ export class ContinuousAudioPlayer {
         }
 
         if (allStreamsDone && this.activeNodes.length === 0 && now >= this.nextStartTime - 0.05) {
-          this.stop();
+          this.stop({ preserveSession: true });
           callbacks.onSpeakingChange(false);
           callbacks.onLoadingChange(false);
           callbacks.onComplete();
@@ -730,7 +1091,21 @@ export class ContinuousAudioPlayer {
       }, 180);
     };
 
+    const waitForWebAudioDrain = async () => {
+      if (!ctx) return;
+      while (
+        this.runToken === myToken &&
+        !this.stopped &&
+        !abortCtrl.signal.aborted &&
+        (this.paused || this.activeNodes.length > 0)
+      ) {
+        await new Promise((r) => window.setTimeout(r, 120));
+      }
+    };
+
     try {
+      let playedAnyViaMediaElement = false;
+
       for (let i = 0; i < chunks.length; i++) {
         if (this.runToken !== myToken || abortCtrl.signal.aborted) return;
 
@@ -741,42 +1116,142 @@ export class ContinuousAudioPlayer {
 
         const span: ScheduledChunkSpan = {
           chunk,
-          startCtxTime: Math.max(ctx.currentTime + 0.04, this.nextStartTime),
-          estimatedEndCtxTime: Math.max(ctx.currentTime + 0.04, this.nextStartTime) + estimatedSec,
+          startCtxTime: ctx ? Math.max(ctx.currentTime + 0.04, this.nextStartTime) : 0,
+          estimatedEndCtxTime:
+            (ctx ? Math.max(ctx.currentTime + 0.04, this.nextStartTime) : 0) + estimatedSec,
           actualEndCtxTime: null,
           streamFinished: false,
           mood: null,
         };
         this.scheduledSpans.push(span);
 
+        const isHidden =
+          typeof document !== "undefined" && document.visibilityState === "hidden";
         const cached = this.pcmCache.get(cacheKey);
-        if (cached) {
-          span.mood = cached.mood;
-          const scheduled = this.schedulePcmBuffer(ctx, inputNode, cached.pcmBytes, span, () => {
-            if (!firstAudioStarted) {
-              firstAudioStarted = true;
-              callbacks.onLoadingChange(false);
-              startProgressLoop();
-            }
-          });
-          if (scheduled) {
-            span.actualEndCtxTime = scheduled.endTime;
-            span.startCtxTime = scheduled.endTime - scheduled.duration;
+        const shouldUseMediaElement =
+          Boolean(cached) || isHidden || i > 0 || !ctx || !inputNode || playedAnyViaMediaElement;
+
+        if (shouldUseMediaElement) {
+          // Ensure any prior Web Audio streaming chunk finishes cleanly before switching to <audio>
+          if (!playedAnyViaMediaElement && this.activeNodes.length > 0) {
+            await waitForWebAudioDrain();
+            if (this.runToken !== myToken || abortCtrl.signal.aborted) return;
           }
+
+          let chunkData: { pcmBytes: Uint8Array; mood: VerseMood | null } | null = null;
+          if (cached) {
+            chunkData = cached;
+            prefetchedNext = null;
+          } else if (prefetchedNext) {
+            chunkData = await prefetchedNext;
+            prefetchedNext = null;
+          } else {
+            chunkData = await this.fetchChunkPcmBytes({
+              chunk,
+              bookId,
+              chapter,
+              language,
+              prefs,
+              signal: abortCtrl.signal,
+              myToken,
+            });
+          }
+
+          if (this.runToken !== myToken || abortCtrl.signal.aborted) return;
+          if (!chunkData || chunkData.pcmBytes.byteLength < 2) {
+            throw new Error("Audio stream returned no playable audio.");
+          }
+
+          span.mood = chunkData.mood;
           span.streamFinished = true;
-          if (i === 0 && cached.mood) {
-            const label = VERSE_MOOD_LABELS[cached.mood]?.[this.locale] ?? null;
-            this.lastReportedMood = label;
-            callbacks.onMoodChange(label);
+          if (chunkData.mood) {
+            const label = VERSE_MOOD_LABELS[chunkData.mood]?.[this.locale] ?? null;
+            if (label !== this.lastReportedMood) {
+              this.lastReportedMood = label;
+              callbacks.onMoodChange(label);
+            }
+          }
+
+          // Prefetch the very next chunk immediately while the current chunk plays on <audio>,
+          // guaranteeing zero-gap transitions even when the phone screen is locked!
+          if (i + 1 < chunks.length) {
+            const nextChunk = chunks[i + 1];
+            const nextKey = this.getCacheKey(
+              bookId,
+              chapter,
+              language,
+              prefs.voice,
+              prefs.tone,
+              nextChunk
+            );
+            if (!this.pcmCache.has(nextKey)) {
+              prefetchedNext = this.fetchChunkPcmBytes({
+                chunk: nextChunk,
+                bookId,
+                chapter,
+                language,
+                prefs,
+                signal: abortCtrl.signal,
+                myToken,
+              }).catch(() => null);
+            }
+          }
+
+          if (chunk.startVerse !== this.lastReportedVerse) {
+            this.lastReportedVerse = chunk.startVerse;
+            callbacks.onVerseChange(chunk.startVerse);
+          }
+
+          const played = await this.playPcmViaMediaElement({
+            pcmBytes: chunkData.pcmBytes,
+            span,
+            callbacks,
+            myToken,
+            onStarted: () => {
+              if (!firstAudioStarted) {
+                firstAudioStarted = true;
+                callbacks.onLoadingChange(false);
+              }
+            },
+          });
+
+          if (this.runToken !== myToken || abortCtrl.signal.aborted) return;
+          if (played) {
+            playedAnyViaMediaElement = true;
+            continue;
+          }
+          // If native <audio> playback was blocked, fall back gracefully to Web Audio below
+          if (!ctx || !inputNode) {
+            throw new Error("Audio playback element unavailable.");
+          }
+          const scheduledFallback = this.schedulePcmBuffer(
+            ctx,
+            inputNode,
+            chunkData.pcmBytes,
+            span,
+            () => {
+              if (!firstAudioStarted) {
+                firstAudioStarted = true;
+                callbacks.onLoadingChange(false);
+                startProgressLoop();
+              }
+            }
+          );
+          if (scheduledFallback) {
+            span.actualEndCtxTime = scheduledFallback.endTime;
+            span.startCtxTime = scheduledFallback.endTime - scheduledFallback.duration;
           }
           continue;
         }
 
-        // Only prefetch the next chunk when ~25s remain or playback is active (never flood quota on Play or while paused)
+        // Foreground uncached first chunk: stream directly into Web Audio for instant first-word latency
+        if (!ctx || !inputNode) continue;
+        const streamCtx = ctx;
+        const streamInput = inputNode;
         while (
           this.runToken === myToken &&
           !abortCtrl.signal.aborted &&
-          (this.paused || this.nextStartTime - ctx.currentTime > PREFETCH_LOOKAHEAD_SEC)
+          (this.paused || this.nextStartTime - streamCtx.currentTime > PREFETCH_LOOKAHEAD_SEC)
         ) {
           await new Promise((r) => window.setTimeout(r, 250));
         }
@@ -805,11 +1280,9 @@ export class ContinuousAudioPlayer {
         const headerMood = resp.headers.get("X-Audio-Mood") as VerseMood | null;
         if (headerMood && headerMood in VERSE_MOOD_LABELS) {
           span.mood = headerMood;
-          if (i === 0) {
-            const label = VERSE_MOOD_LABELS[headerMood][this.locale];
-            this.lastReportedMood = label;
-            callbacks.onMoodChange(label);
-          }
+          const label = VERSE_MOOD_LABELS[headerMood][this.locale];
+          this.lastReportedMood = label;
+          callbacks.onMoodChange(label);
         }
 
         const reader = resp.body.getReader();
@@ -839,11 +1312,11 @@ export class ContinuousAudioPlayer {
           collectedParts.push(copyForCache);
           totalCollectedBytes += copyForCache.byteLength;
 
-          const scheduled = this.schedulePcmBuffer(ctx, inputNode, evenBytes, span, () => {
+          const scheduled = this.schedulePcmBuffer(streamCtx, streamInput, evenBytes, span, () => {
             if (!chunkFirstScheduled) {
               chunkFirstScheduled = true;
               span.startCtxTime = Math.max(
-                ctx.currentTime,
+                streamCtx.currentTime,
                 this.nextStartTime - evenBytes.byteLength / 2 / SAMPLE_RATE / this.effectiveRate
               );
               span.estimatedEndCtxTime = span.startCtxTime + estimatedSec;
@@ -869,6 +1342,30 @@ export class ContinuousAudioPlayer {
           }
           this.storeCache(cacheKey, { pcmBytes: merged, mood: span.mood });
         }
+
+        // Kick off prefetch for chunk 1 immediately while chunk 0 finishes playing
+        if (i + 1 < chunks.length) {
+          const nextChunk = chunks[i + 1];
+          const nextKey = this.getCacheKey(
+            bookId,
+            chapter,
+            language,
+            prefs.voice,
+            prefs.tone,
+            nextChunk
+          );
+          if (!this.pcmCache.has(nextKey)) {
+            prefetchedNext = this.fetchChunkPcmBytes({
+              chunk: nextChunk,
+              bookId,
+              chapter,
+              language,
+              prefs,
+              signal: abortCtrl.signal,
+              myToken,
+            }).catch(() => null);
+          }
+        }
       }
 
       allStreamsDone = true;
@@ -876,10 +1373,18 @@ export class ContinuousAudioPlayer {
       if (!firstAudioStarted && this.runToken === myToken) {
         throw new Error("Audio stream returned no playable audio.");
       }
+
+      // If every chunk played via native <audio>, complete immediately without waiting on setInterval!
+      if (playedAnyViaMediaElement && this.activeNodes.length === 0 && this.runToken === myToken) {
+        this.stop({ preserveSession: true });
+        callbacks.onSpeakingChange(false);
+        callbacks.onLoadingChange(false);
+        callbacks.onComplete();
+      }
     } catch (err) {
       if (this.runToken !== myToken || abortCtrl.signal.aborted) return;
       const resumeVerse = this.lastReportedVerse ?? chunks[0].startVerse;
-      this.stop();
+      this.stop({ preserveSession: false });
       callbacks.onLoadingChange(false);
       callbacks.onError(
         err instanceof Error ? err : new Error("Continuous audio stream failed"),
