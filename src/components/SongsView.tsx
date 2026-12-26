@@ -424,6 +424,15 @@ export function SongsView({
       : selectedSong.title
     : "";
 
+  const activeSongNumber = selectedSong
+    ? activeCategory === "all"
+      ? (selectedSong.catalogNumber ??
+          selectedSong.songNumber ??
+          (currentSongIndex >= 0 ? (page - 1) * 40 + currentSongIndex + 1 : null))
+      : (selectedSong.songNumber ??
+          (currentSongIndex >= 0 ? (page - 1) * 40 + currentSongIndex + 1 : null))
+    : null;
+
   const visibleStanzas = useMemo(() => {
     if (!selectedSong) return [];
     const list: Array<{ idx: number; primaryText: string; secondaryText: string }> = [];
@@ -545,7 +554,15 @@ export function SongsView({
                       : "font-display"
                   }`}
                 >
-                  {displayTitle}
+                  {activeSongNumber !== null && (
+                    <span
+                      data-testid="song-active-number"
+                      className="font-mono-tabular tabular-nums text-[#93C5FD] mr-2.5 sm:mr-3"
+                    >
+                      {activeSongNumber}.
+                    </span>
+                  )}
+                  <span>{displayTitle}</span>
                 </h1>
               ) : (
                 <div />
@@ -666,7 +683,7 @@ export function SongsView({
                     {/* Rhythmic Stanza Layout — Pure Lyrics Only */}
                     <div
                       data-testid="song-lyrics-body"
-                      className="space-y-7 sm:space-y-9"
+                      className="space-y-4 sm:space-y-5"
                     >
                       {visibleStanzas.map((stanza, pos) => {
                         const parsedPrimary = stanza.primaryText
@@ -675,26 +692,42 @@ export function SongsView({
                         const parsedSecondary = stanza.secondaryText
                           ? parseSongStanza(stanza.secondaryText)
                           : null;
+                        const isAltStanza = pos % 2 === 1;
                         return (
-                        <div key={`${selectedSong.id}-stanza-${stanza.idx}`} className="space-y-7 sm:space-y-9">
+                        <div key={`${selectedSong.id}-stanza-${stanza.idx}`} className="space-y-4 sm:space-y-5">
                           <div
-                            className={`grid gap-4 sm:gap-8 ${
+                            data-stanza-parity={isAltStanza ? "alt" : "base"}
+                            className={`grid gap-4 sm:gap-8 rounded-2xl px-4 py-3.5 sm:px-6 sm:py-4 transition-colors ${
                               stanza.primaryText && stanza.secondaryText
                                 ? "grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#1E3A5F]/10 dark:md:divide-[#93C5FD]/12"
                                 : "grid-cols-1 max-w-2xl mx-auto"
+                            } ${
+                              isAltStanza
+                                ? "bg-[#EEF4FC]/85 dark:bg-[#14253F]/80 border border-[#1D4ED8]/[0.09] dark:border-[#38BDF8]/[0.14]"
+                                : "bg-[#FAFBFD]/70 dark:bg-[#101D32]/50 border border-[#1E3A5F]/[0.05] dark:border-[#93C5FD]/[0.06]"
                             }`}
                           >
                             {parsedPrimary && (
                               <p
                                 style={{ fontSize: `${fontSize}px` }}
-                                className={`whitespace-pre-line leading-[1.9] text-[#0F213A] dark:text-[#F0F6FF] ${
+                                className={`whitespace-pre-line leading-[1.9] ${
+                                  isAltStanza
+                                    ? "text-[#163B70] dark:text-[#CBE3FF]"
+                                    : "text-[#0F213A] dark:text-[#F0F6FF]"
+                                } ${
                                   selectedSong.category === "malayalam"
                                     ? "scripture-serif-ml"
                                     : "font-serif-en"
                                 }`}
                               >
                                 {parsedPrimary.stanzaNumber && (
-                                  <span className="font-sans font-semibold tabular-nums text-[#1D4ED8] dark:text-[#38BDF8]">
+                                  <span
+                                    className={`font-sans font-semibold tabular-nums ${
+                                      isAltStanza
+                                        ? "text-[#0284C7] dark:text-[#7DD3FC]"
+                                        : "text-[#1D4ED8] dark:text-[#38BDF8]"
+                                    }`}
+                                  >
                                     {parsedPrimary.stanzaNumber}.
                                   </span>
                                 )}
@@ -705,12 +738,22 @@ export function SongsView({
                             {parsedSecondary && (
                               <p
                                 style={{ fontSize: `${Math.max(16, fontSize - 2)}px` }}
-                                className={`whitespace-pre-line leading-[1.9] font-sans text-[#3E5878] dark:text-[#BDD0E8] ${
+                                className={`whitespace-pre-line leading-[1.9] font-sans ${
+                                  isAltStanza
+                                    ? "text-[#355A88] dark:text-[#A5C8ED]"
+                                    : "text-[#3E5878] dark:text-[#BDD0E8]"
+                                } ${
                                   stanza.primaryText ? "md:pl-8" : ""
                                 }`}
                               >
                                 {parsedSecondary.stanzaNumber && (
-                                  <span className="font-semibold tabular-nums text-[#1D4ED8] dark:text-[#38BDF8]">
+                                  <span
+                                    className={`font-semibold tabular-nums ${
+                                      isAltStanza
+                                        ? "text-[#0284C7] dark:text-[#7DD3FC]"
+                                        : "text-[#1D4ED8] dark:text-[#38BDF8]"
+                                    }`}
+                                  >
                                     {parsedSecondary.stanzaNumber}.
                                   </span>
                                 )}
@@ -722,7 +765,7 @@ export function SongsView({
 
                           {/* Minimalist Bespoke Geometric Lyre/Diamond Flourish Divider */}
                           {pos < visibleStanzas.length - 1 && (
-                            <div className="flex items-center gap-3 pt-1 max-w-2xl mx-auto" aria-hidden="true">
+                            <div className="flex items-center gap-3 max-w-2xl mx-auto" aria-hidden="true">
                               <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#1E3A5F]/12 to-[#1E3A5F]/12 dark:via-[#93C5FD]/14 dark:to-[#93C5FD]/14" />
                               <svg
                                 viewBox="0 0 24 12"

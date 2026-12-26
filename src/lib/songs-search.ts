@@ -92,8 +92,10 @@ export function buildSongsIndex(rawCatalog: RawSongsCatalog): SongsCatalogIndex 
 
   const songs: IndexedSong[] = [];
   const byId = new Map<number, IndexedSong>();
+  const categoryNumberMap = new Map<string, number>();
 
-  for (const raw of rawCatalog.songs) {
+  for (let rawIdx = 0; rawIdx < rawCatalog.songs.length; rawIdx++) {
+    const raw = rawCatalog.songs[rawIdx];
     const existingMeta = catMetaMap.get(raw.c);
     if (existingMeta) {
       existingMeta.count += 1;
@@ -101,10 +103,15 @@ export function buildSongsIndex(rawCatalog: RawSongsCatalog): SongsCatalogIndex 
       catMetaMap.set(raw.c, { labelEn: raw.c, labelMl: raw.c, count: 1 });
     }
     const meta = catMetaMap.get(raw.c)!;
+    const categorySeq = (categoryNumberMap.get(raw.c) ?? 0) + 1;
+    categoryNumberMap.set(raw.c, categorySeq);
+    const catalogNumber = rawIdx + 1;
     const hasDualScript = Boolean(raw.s2 && raw.s2.some((line) => line.trim().length > 0));
 
     const summary: SongSummary = {
       id: raw.id,
+      songNumber: categorySeq,
+      catalogNumber,
       title: raw.t || raw.t2 || `Song #${raw.id}`,
       nativeTitle: raw.t2 || "",
       category: raw.c,
@@ -408,6 +415,10 @@ export function searchSongsIndex(
   let enContentTokens: string[] = [];
   let phoneticContentStems: Array<{ token: string; stems: string[] }> = [];
 
+  const numericMatch = rawQuery.match(/^#?(\d+)(?:\.)?$/);
+  const queryNumberStr = numericMatch ? numericMatch[1] : "";
+  const queryNumberVal = queryNumberStr ? Number(queryNumberStr) : null;
+
   if (options.ids && options.ids.length === 0) {
     // Empty filter
   } else if (!rawQuery) {
@@ -417,6 +428,41 @@ export function searchSongsIndex(
       if (letter && letter !== "ALL" && song.firstLetter !== letter) continue;
       ranked.push({ song, score: 1 });
     }
+  } else if (queryNumberVal !== null && Number.isFinite(queryNumberVal)) {
+    for (const song of index.songs) {
+      if (idSet && !idSet.has(song.raw.id)) continue;
+      if (category && category !== "all" && song.raw.c !== category) continue;
+      if (letter && letter !== "ALL" && song.firstLetter !== letter) continue;
+
+      const primaryNum =
+        category === "all"
+          ? song.summary.catalogNumber ?? song.summary.songNumber
+          : song.summary.songNumber ?? song.summary.catalogNumber;
+      const secondaryNum =
+        category === "all" ? song.summary.songNumber : song.summary.catalogNumber;
+
+      if (primaryNum === queryNumberVal) {
+        ranked.push({ song, score: 900 });
+      } else if (secondaryNum === queryNumberVal) {
+        ranked.push({ song, score: 800 });
+      } else if (
+        primaryNum !== undefined &&
+        String(primaryNum).startsWith(queryNumberStr)
+      ) {
+        ranked.push({ song, score: 500 });
+      } else if (
+        song.titleClean.includes(queryNumberStr) ||
+        song.fullClean.includes(queryNumberStr)
+      ) {
+        ranked.push({ song, score: 200 });
+      }
+    }
+    ranked.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const an = a.song.summary.songNumber ?? a.song.summary.catalogNumber ?? 0;
+      const bn = b.song.summary.songNumber ?? b.song.summary.catalogNumber ?? 0;
+      return an - bn;
+    });
   } else if (rawQuery.length === 1) {
     const q1 = rawQuery.toLowerCase();
     for (const song of index.songs) {
@@ -738,9 +784,11 @@ export function searchSongsIndex(
 export function getSongDetailById(index: SongsCatalogIndex, id: number): SongDetail | null {
   const found = index.byId.get(id);
   if (!found) return null;
-  const { raw, catLabelEn, catLabelMl } = found;
+  const { raw, catLabelEn, catLabelMl, summary } = found;
   return {
     id: raw.id,
+    songNumber: summary.songNumber,
+    catalogNumber: summary.catalogNumber,
     title: raw.t || raw.t2 || `Song #${raw.id}`,
     nativeTitle: raw.t2 || "",
     category: raw.c,

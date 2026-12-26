@@ -31,6 +31,8 @@ export interface RawSongsCatalog {
 
 export interface SongSummary {
   id: number;
+  songNumber?: number;
+  catalogNumber?: number;
   title: string;
   nativeTitle: string;
   category: string;
@@ -47,6 +49,8 @@ export interface SongSummary {
 
 export interface SongDetail {
   id: number;
+  songNumber?: number;
+  catalogNumber?: number;
   title: string;
   nativeTitle: string;
   category: string;

@@ -296,9 +296,13 @@ export function SongsSearchModal({
                   )}
                 </div>
               ) : (
-                items.map((item) => {
+                items.map((item, idx) => {
                   const isSelected = selectedSongId === item.id;
                   const isSaved = savedIds.includes(item.id);
+                  const displayNum =
+                    activeCategory === "all"
+                      ? (item.catalogNumber ?? item.songNumber ?? (page - 1) * 40 + idx + 1)
+                      : (item.songNumber ?? (page - 1) * 40 + idx + 1);
                   return (
                     <div
                       key={item.id}
@@ -320,6 +324,9 @@ export function SongsSearchModal({
                               : "text-[#0F213A] dark:text-[#F0F6FF]"
                           }`}
                         >
+                          <span className="font-mono-tabular tabular-nums text-[#1D4ED8] dark:text-[#38BDF8] mr-1.5">
+                            {displayNum}.
+                          </span>
                           {item.nativeTitle || item.title}
                         </p>
                         {item.nativeTitle && item.nativeTitle !== item.title && (

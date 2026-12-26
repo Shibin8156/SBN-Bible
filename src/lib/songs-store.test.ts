@@ -165,3 +165,19 @@ test("Manglish search works even for Malayalam songs that lack s2 secondary slid
   assert.equal(res.items[0].matchedLine, "നിത്യ ജീവന്റെ വഴിയിൽ നടത്തണമേ");
 });
 
+test("song index numbers (1, 13, 354) are assigned sequentially and searchable by number", () => {
+  const realIndex = getSongsCatalogIndex(process.cwd());
+  const mlSongs = searchSongsIndex(realIndex, { category: "malayalam", limit: 40 });
+  assert.equal(mlSongs.items[0]?.songNumber, 1);
+  assert.equal(mlSongs.items[12]?.songNumber, 13);
+
+  const byNum13 = searchSongsIndex(realIndex, { category: "malayalam", query: "13" });
+  assert.equal(byNum13.items[0]?.songNumber, 13);
+
+  const byNum354 = searchSongsIndex(realIndex, { category: "malayalam", query: "354" });
+  assert.equal(byNum354.items[0]?.songNumber, 354);
+
+  const detail354 = getSongDetailById(realIndex, byNum354.items[0].id);
+  assert.equal(detail354?.songNumber, 354);
+});
+
