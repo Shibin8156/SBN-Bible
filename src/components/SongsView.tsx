@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Loader2, Music, Search } from "lucide-react"
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { WorshipProjectorStudio } from "./WorshipProjectorStudio";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
+import { SongProjectPopover } from "./songs/SongProjectPopover";
 import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
 import {
   fetchSongDetailOfflineAware,
@@ -106,6 +107,7 @@ export function SongsView({
 
   // Clean overlays — lyrics stay completely uncluttered
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState<boolean>(false);
 
   // Full Church Worship Projector Console
@@ -124,6 +126,7 @@ export function SongsView({
   useEffect(() => {
     if (searchOpenNonce > 0) {
       setSettingsDrawerOpen(false);
+      setProjectMenuOpen(false);
       setSearchModalOpen(true);
     }
   }, [searchOpenNonce]);
@@ -131,6 +134,7 @@ export function SongsView({
   useEffect(() => {
     if (browseOpenNonce > 0) {
       setSettingsDrawerOpen(false);
+      setProjectMenuOpen(false);
       setSearchModalOpen(true);
     }
   }, [browseOpenNonce]);
@@ -150,10 +154,12 @@ export function SongsView({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSettingsDrawerOpen(false);
+        setProjectMenuOpen(false);
         setSearchModalOpen(true);
       } else if (e.key === "/" && !inInput && !searchModalOpen) {
         e.preventDefault();
         setSettingsDrawerOpen(false);
+        setProjectMenuOpen(false);
         setSearchModalOpen(true);
       }
     };
@@ -295,6 +301,17 @@ export function SongsView({
     });
   }, []);
 
+  const handleToggleSongSummaryInSetlist = useCallback((summary: SongSummary) => {
+    setWorshipSetlist((prev) => {
+      const exists = prev.some((s) => s.id === summary.id);
+      const next = exists
+        ? removeSongFromSetlist(prev, summary.id)
+        : addSongToSetlist(prev, summary);
+      saveWorshipSetlist(next);
+      return next;
+    });
+  }, []);
+
   const handleRemoveFromSetlist = useCallback((songId: number) => {
     setWorshipSetlist((prev) => {
       const next = removeSongFromSetlist(prev, songId);
@@ -309,6 +326,11 @@ export function SongsView({
       saveWorshipSetlist(next);
       return next;
     });
+  }, []);
+
+  const handleOpenProjectorAtSlide = useCallback((slideIdx = 0) => {
+    setProjectorStartSlide(slideIdx);
+    setProjectorConsoleOpen(true);
   }, []);
 
   const hasDualScript = Boolean(
@@ -375,6 +397,9 @@ export function SongsView({
   }
 
   const isSelectedSaved = selectedSong ? savedIds.includes(selectedSong.id) : false;
+  const isSelectedInSetlist = selectedSong
+    ? worshipSetlist.some((s) => s.id === selectedSong.id)
+    : false;
 
   const selectedSongSummary: SongSummary | null = selectedSong
     ? {
@@ -526,7 +551,7 @@ export function SongsView({
               />
             </div>
 
-            {/* Song Title inside the Sanctuary Image */}
+            {/* Song Title & Project Button inside the Sanctuary Image */}
             <div className="relative z-20 flex min-h-[84px] sm:min-h-[104px] items-end justify-between gap-4 px-5 py-3.5 sm:px-10 sm:py-4">
               {selectedSong ? (
                 <h1
@@ -549,6 +574,37 @@ export function SongsView({
                 </h1>
               ) : (
                 <div />
+              )}
+
+              {selectedSong && (
+                <SongProjectPopover
+                  open={projectMenuOpen}
+                  onToggle={() => {
+                    setSettingsDrawerOpen(false);
+                    setProjectMenuOpen((v) => !v);
+                  }}
+                  onClose={() => setProjectMenuOpen(false)}
+                  locale={locale}
+                  slideCount={slideCount}
+                  onLaunchConsoleAtSlide={handleOpenProjectorAtSlide}
+                  selectedSongSummary={selectedSongSummary}
+                  isSelectedInSetlist={isSelectedInSetlist}
+                  onToggleCurrentInSetlist={() => {
+                    if (selectedSongSummary) {
+                      handleToggleSongSummaryInSetlist(selectedSongSummary);
+                    }
+                  }}
+                  worshipSetlist={worshipSetlist}
+                  onSelectSetlistSong={(summary) => setSelectedSongId(summary.id)}
+                  onMoveSetlist={handleMoveSetlist}
+                  onRemoveFromSetlist={handleRemoveFromSetlist}
+                  onProjectSetlist={() => {
+                    if (worshipSetlist.length > 0) {
+                      setSelectedSongId(worshipSetlist[0].id);
+                      handleOpenProjectorAtSlide(0);
+                    }
+                  }}
+                />
               )}
             </div>
           </div>
@@ -727,7 +783,10 @@ export function SongsView({
       {/* Single Settings Button on the Right Side of the Screen */}
       <SongsSettingsDrawer
         open={settingsDrawerOpen}
-        onOpen={() => setSettingsDrawerOpen(true)}
+        onOpen={() => {
+          setProjectMenuOpen(false);
+          setSettingsDrawerOpen(true);
+        }}
         onClose={() => setSettingsDrawerOpen(false)}
         locale={locale}
         selectedSong={selectedSong}
