@@ -168,11 +168,12 @@ export function PWAInstallGuideModal({ open, locale, mode, onClose }: GuideModal
 
 interface Props {
   locale: Locale;
+  variant?: "header" | "footer";
 }
 
 const BANNER_DISMISSED_KEY = "sbn_install_banner_dismissed_v1";
 
-export function PWAInstallButton({ locale }: Props) {
+export function PWAInstallButton({ locale, variant = "header" }: Props) {
   const { isInstallable, isInstalled, guideMode, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(() => {
@@ -209,6 +210,7 @@ export function PWAInstallButton({ locale }: Props) {
 
   const label = locale === "ml" ? "ഇൻസ്റ്റാൾ" : "Install";
   const ariaLabel = locale === "ml" ? "ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക" : "Install SBN BIBLE app";
+  const isFooter = variant === "footer";
 
   return (
     <>
@@ -218,19 +220,25 @@ export function PWAInstallButton({ locale }: Props) {
         title={ariaLabel}
         aria-label={ariaLabel}
         data-testid="pwa-install-btn"
-        className={`inline-flex h-7 w-7 sm:h-8 sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+        className={`inline-flex items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+          isFooter ? "h-8 px-3 text-[11px]" : "h-7 w-7 sm:h-8 sm:w-auto sm:px-3 text-xs"
+        } ${
           isInstallable
-            ? "bg-[#9a743b] dark:bg-[#c7a46b] text-white dark:text-[#1b1815] shadow-sm hover:brightness-110"
-            : "border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b]"
+            ? isFooter
+              ? "bg-[#c7a46b] text-[#1b1815] shadow-sm hover:brightness-110"
+              : "bg-[#9a743b] dark:bg-[#c7a46b] text-white dark:text-[#1b1815] shadow-sm hover:brightness-110"
+            : isFooter
+              ? "border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b]"
+              : "border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b]"
         }`}
       >
         <Download
           className={`h-3.5 w-3.5 shrink-0 ${
-            isInstallable ? "" : "text-[#9a743b] dark:text-[#d4b47b]"
+            isInstallable ? "" : isFooter ? "text-[#d4b47b]" : "text-[#9a743b] dark:text-[#d4b47b]"
           }`}
           aria-hidden="true"
         />
-        <span className="hidden sm:inline">{label}</span>
+        <span className={isFooter ? "inline" : "hidden sm:inline"}>{label}</span>
       </button>
 
       {isInstallable && !bannerDismissed && typeof document !== "undefined" &&

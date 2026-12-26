@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { CANON_66 } from "../data/canon";
-import type { VerseEntry } from "../types/bible";
+import { CANON_66 } from "../data/canon.ts";
+import type { VerseEntry } from "../types/bible.ts";
 
 /**
  * Compact representation of godlytalias/Bible-Database Malayalam/bible.json:

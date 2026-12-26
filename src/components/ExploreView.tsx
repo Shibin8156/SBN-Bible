@@ -16,10 +16,38 @@ import {
   VISUAL_GALLERY,
   type VisualGalleryPlate,
 } from "../data/encyclopedia";
-import { BookOpen, ChevronDown, Clock, Compass, Film, Landmark, MapPin, Quote, ScrollText, Search, Sparkles, Users, X, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Compass,
+  Film,
+  Landmark,
+  Layers,
+  MapPin,
+  Quote,
+  ScrollText,
+  Search,
+  Shuffle,
+  Sparkles,
+  Users,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
+import { ExploreHeroShowcase } from "./explore/ExploreHeroShowcase";
 import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
 import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
+import { ALL_PATTERN_STUDIES } from "../data/patterns-data";
+import {
+  pickRandomExploreBookId,
+  stepExploreBookId,
+  type ExploreArchiveCounts,
+} from "../lib/explore-hub";
 import {
   EXPLORE_FEATURE_PLATES,
   getBookVisualPlate,
@@ -140,9 +168,39 @@ export function ExploreView({
     window.scrollTo({ top: 0 });
   }, [activeSection]);
 
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
   const bookProfileRef = useRef<HTMLElement | null>(null);
   const charProfileRef = useRef<HTMLElement | null>(null);
   const placeProfileRef = useRef<HTMLElement | null>(null);
+
+  const jumpToWorkspace = () => {
+    workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleSurpriseBook = () => {
+    const nextId = pickRandomExploreBookId(BOOK_ENCYCLOPEDIA, selectedBookId);
+    setSelectedBookId(nextId);
+    onChangeSection("books");
+    window.setTimeout(() => {
+      workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 90);
+  };
+
+  const archiveCounts: ExploreArchiveCounts = useMemo(
+    () => ({
+      books: BOOK_ENCYCLOPEDIA.length,
+      patterns: ALL_PATTERN_STUDIES.length,
+      characters: CHARACTERS_DATA.length,
+      places: PLACES_DATA.length,
+      languages: ORIGINAL_WORDS_DATA.length,
+      crossrefs: CROSS_REFERENCES_DATA.length,
+      timeline: TIMELINE_EVENTS.length,
+      topics: TOPICS_CUSTOMS_DATA.length,
+      visuals: VISUAL_GALLERY.length,
+      quizzes: QUIZZES_DATA.length,
+    }),
+    []
+  );
 
   const scrollToMobileProfile = (ref: { current: HTMLElement | null }) => {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -274,53 +332,26 @@ export function ExploreView({
   }, [xrefFilterKey]);
 
   return (
-    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
-      <header className="space-y-2.5 sm:space-y-3">
-        <div className="space-y-0.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
-            {locale === "ml" ? "ഗവേഷണ ശേഖരങ്ങൾ" : "BIBLICAL RESEARCH ARCHIVES"}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
-            {copy.title}
-          </h1>
-        </div>
+    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
+      <ExploreHeroShowcase
+        locale={locale}
+        title={copy.title}
+        sectionTabs={sectionTabs}
+        activeSection={activeSection}
+        onChangeSection={onChangeSection}
+        onJumpToWorkspace={jumpToWorkspace}
+        onSurpriseBook={handleSurpriseBook}
+        counts={archiveCounts}
+      />
 
-        {/* Interactive Sub-navigation Tabs — Smoked Obsidian Architectural Strip */}
-        <div className="flex flex-nowrap items-center justify-between gap-0.5 overflow-x-auto no-scrollbar rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1 shadow-[0_12px_28px_-14px_rgba(27,24,21,0.35)]">
-          {sectionTabs.map((tab) => {
-            const isActive = activeSection === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onChangeSection(tab.id)}
-                className={`relative rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  isActive
-                    ? "text-[#1b1815]"
-                    : "text-[#d6cec2] hover:text-white"
-                }`}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="exploreSubTabIndicator"
-                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                    className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
+      <div ref={workspaceRef} className="scroll-mt-20">
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}
-          initial={{ opacity: 0, y: 8 }}
+          initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+          transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
         >
           {/* 0. BIBLICAL PATTERNS & CONNECTIONS RESEARCH CENTER */}
           {activeSection === "patterns" && (
@@ -506,16 +537,62 @@ export function ExploreView({
                     className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-24"
                   >
                     {/* Book Editorial Museum Plate */}
-                    <div className="relative h-48 sm:h-56 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
-                      <ResilientPlateImage
-                        src={bookPlate.imageUrl}
-                        alt={bookPlate.altEn}
-                        fallbackTitle={bookDisplay}
-                      />
+                    <div className="relative h-52 sm:h-64 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 bg-[#161310]">
+                      <motion.div
+                        key={activeBookEnc.bookId}
+                        initial={reducedMotion ? { opacity: 1 } : { opacity: 0.45, scale: 1.04 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.4, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0"
+                      >
+                        <ResilientPlateImage
+                          src={bookPlate.imageUrl}
+                          alt={bookPlate.altEn}
+                          fallbackTitle={bookDisplay}
+                        />
+                      </motion.div>
                       <div
                         aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[#0d0b09]/96 via-[#0d0b09]/68 to-[#0d0b09]/15"
+                        className="absolute inset-0 bg-gradient-to-t from-[#0d0b09]/96 via-[#0d0b09]/62 to-[#0d0b09]/24"
                       />
+
+                      {/* Quick Plate Navigation Controls */}
+                      <div className="absolute right-3 top-3 sm:right-5 sm:top-4 z-10 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="book-prev-btn"
+                          aria-label={locale === "ml" ? "മുമ്പത്തെ പുസ്തകം" : "Previous book"}
+                          onClick={() =>
+                            setSelectedBookId(stepExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId, -1))
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#faf7f2] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
+                        >
+                          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="book-random-btn"
+                          aria-label={locale === "ml" ? "മറ്റൊരു പുസ്തകം" : "Random book"}
+                          onClick={() =>
+                            setSelectedBookId(pickRandomExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId))
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#e4c68e] hover:border-[#e4c68e] hover:bg-[#0d0b09]/80 cursor-pointer transition-colors"
+                        >
+                          <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="book-next-btn"
+                          aria-label={locale === "ml" ? "അടുത്ത പുസ്തകം" : "Next book"}
+                          onClick={() =>
+                            setSelectedBookId(stepExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId, 1))
+                          }
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#faf7f2] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
+                        >
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+
                       <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 space-y-1 text-[#f4efe6]">
                         <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e4c68e] drop-shadow-xs">
                           {locale === "ml"
@@ -541,6 +618,10 @@ export function ExploreView({
                           </span>
                         </div>
                       </div>
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#d4b47b]/75 to-transparent"
+                      />
                     </div>
 
                     <div className="p-4 sm:p-6 space-y-4">
@@ -566,33 +647,40 @@ export function ExploreView({
                             [
                               {
                                 id: "all" as const,
+                                icon: Layers,
                                 label: locale === "ml" ? "സമ്പൂർണ്ണ വിവരങ്ങൾ" : "All Details",
                               },
                               {
                                 id: "inside" as const,
+                                icon: BookOpen,
                                 label: locale === "ml" ? "വേദപുസ്തകത്തിൽ നിന്ന്" : "Inside the Bible",
                               },
                               {
                                 id: "outside" as const,
+                                icon: Landmark,
                                 label: locale === "ml" ? "പുരാവസ്തു & ചരിത്ര തെളിവുകൾ" : "Outside the Bible",
                               },
                             ]
-                          ).map((tab) => (
-                            <button
-                              key={tab.id}
-                              role="tab"
-                              aria-selected={bookEvidenceTab === tab.id}
-                              type="button"
-                              onClick={() => setBookEvidenceTab(tab.id)}
-                              className={`rounded-full px-3.5 py-1.5 cursor-pointer transition-colors ${
-                                bookEvidenceTab === tab.id
-                                  ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                                  : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
-                              }`}
-                            >
-                              {tab.label}
-                            </button>
-                          ))}
+                          ).map((tab) => {
+                            const TabIcon = tab.icon;
+                            return (
+                              <button
+                                key={tab.id}
+                                role="tab"
+                                aria-selected={bookEvidenceTab === tab.id}
+                                type="button"
+                                onClick={() => setBookEvidenceTab(tab.id)}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 cursor-pointer transition-colors ${
+                                  bookEvidenceTab === tab.id
+                                    ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
+                                    : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                                }`}
+                              >
+                                <TabIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>{tab.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
@@ -603,18 +691,23 @@ export function ExploreView({
                                 `${activeBookEnc.nameEn} historical background, internal message, and archaeological evidence`
                               )
                             }
-                            className="rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
                           >
-                            {locale === "ml" ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക" : "Study in Mentor"}
+                            <Sparkles className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                            <span>{locale === "ml" ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക" : "Study in Mentor"}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
-                            className="rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                            className="group inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                           >
-                            {locale === "ml"
-                              ? `${activeBookEnc.nameMl} വായിക്കുക →`
-                              : `Open ${activeBookEnc.nameEn} in Reader →`}
+                            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {locale === "ml"
+                                ? `${activeBookEnc.nameMl} വായിക്കുക`
+                                : `Open ${activeBookEnc.nameEn} in Reader`}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -2462,6 +2555,7 @@ export function ExploreView({
           )}
         </motion.div>
       </AnimatePresence>
+      </div>
     </div>
   );
 }

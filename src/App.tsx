@@ -5,6 +5,7 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Moon, Sun } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
 import type { ReturnPassageContext } from "./types/measurements";
 import { UI_COPY } from "./data/i18n";
@@ -22,6 +23,7 @@ import {
 import { AppHeader } from "./components/AppHeader";
 import { HomeView } from "./components/HomeView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+import { PWAInstallButton } from "./components/PWAInstallButton";
 
 const BibleReaderView = lazy(() =>
   import("./components/BibleReaderView").then((m) => ({ default: m.BibleReaderView }))
@@ -49,11 +51,26 @@ const SongsView = lazy(() =>
 const ProjectorScreen = lazy(() =>
   import("./components/ProjectorScreen").then((m) => ({ default: m.ProjectorScreen }))
 );
+const RemoteControllerView = lazy(() =>
+  import("./components/RemoteControllerView").then((m) => ({ default: m.RemoteControllerView }))
+);
 const LibraryView = lazy(() =>
   import("./components/LibraryView").then((m) => ({ default: m.LibraryView }))
 );
+const WorshipProjectorStudio = lazy(() =>
+  import("./components/WorshipProjectorStudio").then((m) => ({
+    default: m.WorshipProjectorStudio,
+  }))
+);
 import type { SongsNavCounts, SongsNavSection } from "./lib/songs-nav";
-import { loadWorshipSetlist } from "./lib/projector-sync";
+import type { SongSummary } from "./types/songs";
+import {
+  addSongToSetlist,
+  loadWorshipSetlist,
+  moveSetlistSong,
+  removeSongFromSetlist,
+  saveWorshipSetlist,
+} from "./lib/projector-sync";
 import { useMalayalamFont } from "./hooks/useMalayalamFont";
 import {
   getThemeColorHex,
@@ -86,6 +103,9 @@ export default function App() {
   const isProjectorWindow =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("projector") === "1";
+  const isRemoteWindow =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("remote") === "1";
 
   const [locale, setLocale] = useState<Locale>("en");
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
@@ -141,6 +161,41 @@ export default function App() {
   const [songsBrowseNonce, setSongsBrowseNonce] = useState(0);
   const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
   const [readerChromeHidden, setReaderChromeHidden] = useState(false);
+
+  // Global SBN Live Studio Launcher (Bible & Song Projection)
+  const [sbnLiveOpen, setSbnLiveOpen] = useState(false);
+  const [sbnLiveInitialTab, setSbnLiveInitialTab] = useState<"cues" | "songs" | "bible">("cues");
+  const [sbnLiveSetlist, setSbnLiveSetlist] = useState<SongSummary[]>(() => loadWorshipSetlist());
+
+  function handleOpenSbnLive(tab: "cues" | "songs" | "bible" = "cues") {
+    setSbnLiveSetlist(loadWorshipSetlist());
+    setSbnLiveInitialTab(tab);
+    setSbnLiveOpen(true);
+  }
+
+  function handleAddSbnLiveSong(summary: SongSummary) {
+    setSbnLiveSetlist((prev) => {
+      const next = addSongToSetlist(prev, summary);
+      saveWorshipSetlist(next);
+      return next;
+    });
+  }
+
+  function handleRemoveSbnLiveSong(songId: number) {
+    setSbnLiveSetlist((prev) => {
+      const next = removeSongFromSetlist(prev, songId);
+      saveWorshipSetlist(next);
+      return next;
+    });
+  }
+
+  function handleMoveSbnLiveSong(songId: number, direction: "up" | "down") {
+    setSbnLiveSetlist((prev) => {
+      const next = moveSetlistSong(prev, songId, direction);
+      saveWorshipSetlist(next);
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (activeTab !== "bible") {
@@ -323,6 +378,14 @@ export default function App() {
     );
   }
 
+  if (isRemoteWindow) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#070b11]" />}>
+        <RemoteControllerView />
+      </Suspense>
+    );
+  }
+
   return (
     <div
       className={`min-h-screen flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
@@ -376,7 +439,6 @@ export default function App() {
 
       <AppHeader
         locale={locale}
-        theme={theme}
         activeTab={activeTab}
         songsSection={songsNavSection}
         songsCounts={songsCounts}
@@ -400,8 +462,7 @@ export default function App() {
           setActiveTab("songs");
           setSongsSearchNonce((n) => n + 1);
         }}
-        onToggleLocale={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
-        onToggleTheme={handleToggleTheme}
+        onOpenSbnLive={() => handleOpenSbnLive("cues")}
         chromeHidden={activeTab === "bible" && readerChromeHidden}
       />
 
@@ -434,6 +495,7 @@ export default function App() {
                   }}
                   onOpenCharacter={handleOpenCharacterProfile}
                   onOpenPlace={handleOpenPlaceOnAtlas}
+                  onOpenSbnLive={handleOpenSbnLive}
                   onSearchGlobal={handleSearchGlobal}
                 />
               )}
@@ -549,24 +611,49 @@ export default function App() {
             <span aria-hidden="true" className="text-[#8e8477]">·</span>
             <span className="text-[#b5aba0]">{UI_COPY[locale].tagline}</span>
           </div>
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <PWAInstallButton locale={locale} variant="footer" />
             <button
               type="button"
+              data-testid="theme-toggle-btn"
               onClick={handleToggleTheme}
-              className="hover:text-white cursor-pointer transition-colors font-medium"
+              title={theme === "dark" ? "Light Mode" : "Dark Mode"}
+              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
-              {theme === "light" ? "Dark Mode" : "Light Mode"}
+              {theme === "dark" ? (
+                <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+              )}
+              <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
             </button>
             <button
               type="button"
+              data-testid="locale-toggle-btn"
               onClick={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
-              className="px-3 py-1 text-[11px] font-medium rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] cursor-pointer transition-colors"
+              title={locale === "en" ? "മലയാളം (Malayalam)" : "English"}
+              aria-label={locale === "en" ? "Switch to Malayalam" : "Switch to English"}
+              className="inline-flex h-8 items-center justify-center px-3 text-[11px] font-medium rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
               {locale === "en" ? "മലയാളം" : "English"}
             </button>
           </div>
         </div>
       </footer>
+      {sbnLiveOpen && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#0a0f17]" />}>
+          <WorshipProjectorStudio
+            locale={locale}
+            initialTab={sbnLiveInitialTab}
+            setlist={sbnLiveSetlist}
+            onAddSongToSetlist={handleAddSbnLiveSong}
+            onRemoveFromSetlist={handleRemoveSbnLiveSong}
+            onMoveSetlistSong={handleMoveSbnLiveSong}
+            onClose={() => setSbnLiveOpen(false)}
+          />
+        </Suspense>
+      )}
       <OfflineIndicator locale={locale} />
     </div>
   );

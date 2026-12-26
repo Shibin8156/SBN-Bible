@@ -90,6 +90,15 @@ export const TRANSLATIONS: TranslationMeta[] = [
       "The Holy Bible, Berean Standard Bible (BSB). Dedicated to the Public Domain (CC0).",
   },
   {
+    id: "en-nkjv",
+    code: "NKJV",
+    languageCode: "en",
+    fullName: "New King James Version",
+    nativeName: "New King James Version (NKJV)",
+    licenseType: "Open / Public Domain",
+    copyrightNotice: "New King James Version (NKJV). Open Bible dataset.",
+  },
+  {
     id: "en-kjv",
     code: "KJV",
     languageCode: "en",

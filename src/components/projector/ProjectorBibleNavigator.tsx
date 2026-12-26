@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import {
+  ArrowLeftRight,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ListPlus,
@@ -26,6 +28,7 @@ import {
 } from "../../lib/bible-search";
 import {
   fetchBibleChapterOfflineAware,
+  getCachedBibleChapterSync,
   searchBibleOfflineAware,
 } from "../../lib/local-api";
 import {
@@ -33,15 +36,51 @@ import {
   nextScrollHideState,
   type ScrollHideState,
 } from "../../lib/scroll-hide";
+import {
+  buildChapterReferenceForVersion,
+  formatProjectionVersionLabel,
+  getVersionRequestList,
+  isMalayalamPrimary,
+  normalizeProjectorVersionPair,
+  swapProjectorVersionPair,
+} from "../../lib/projector-bible-versions";
+import { ProjectorBibleVersionControls } from "./ProjectorBibleVersionControls";
+import {
+  parseQuickBibleJump,
+  recordRecentProjectorBook,
+  type QuickBibleJumpTarget,
+} from "../../lib/bible-quick-jump";
+import {
+  ProjectorQuickReferencePicker,
+  type QuickPickerStep,
+} from "./ProjectorQuickReferencePicker";
 
-type BibleVersionChoice = "en-ml" | "en-web" | "ml-irvmal" | "ml-wp" | "en-kjv";
+export interface ActiveScriptureMeta {
+  bookSlug: string;
+  chapter: number;
+  verseSelection?: string;
+}
 
 interface ProjectorBibleNavigatorProps {
   locale: Locale;
   activeTitle: string;
   activeSlideIndex: number;
   isScriptureActive: boolean;
-  onProjectScripture: (patch: Partial<ProjectorState>, slideIndex?: number) => void;
+  primaryVersionId: string;
+  secondaryVersionId: string | null;
+  versesPerSlide: 1 | 2;
+  autoSyncLive: boolean;
+  selectedSlug?: string;
+  selectedChapter?: number;
+  onSelectLocation?: (slug: string, chapter: number) => void;
+  onChangeVersionPair: (primaryId: string, secondaryId: string | null) => void;
+  onChangeVersesPerSlide: (next: 1 | 2) => void;
+  onChangeAutoSyncLive: (next: boolean) => void;
+  onProjectScripture: (
+    patch: Partial<ProjectorState>,
+    slideIndex?: number,
+    meta?: ActiveScriptureMeta
+  ) => void;
   onAddScheduleItem: (item: WorshipScheduleItem) => void;
 }
 
@@ -58,10 +97,24 @@ export function ProjectorBibleNavigator({
   activeTitle,
   activeSlideIndex,
   isScriptureActive,
+  primaryVersionId,
+  secondaryVersionId,
+  versesPerSlide,
+  autoSyncLive,
+  selectedSlug: controlledSlug,
+  selectedChapter: controlledChapter,
+  onSelectLocation,
+  onChangeVersionPair,
+  onChangeVersesPerSlide,
+  onChangeAutoSyncLive,
   onProjectScripture,
   onAddScheduleItem,
 }: ProjectorBibleNavigatorProps) {
   const isMl = locale === "ml";
+  const pair = useMemo(
+    () => normalizeProjectorVersionPair(primaryVersionId, secondaryVersionId),
+    [primaryVersionId, secondaryVersionId]
+  );
 
   // Full-Bible Verse / Manglish Search State
   const [verseSearchQuery, setVerseSearchQuery] = useState("");
@@ -72,19 +125,44 @@ export function ProjectorBibleNavigator({
   const [searchScrollHide, setSearchScrollHide] = useState<ScrollHideState>(
     INITIAL_SCROLL_HIDE_STATE
   );
+  const [projectingHitKey, setProjectingHitKey] = useState<string | null>(null);
   const searchListRef = useRef<HTMLDivElement | null>(null);
 
-  // Book -> Chapter -> Verse Navigator State
-  const [bookSearch, setBookSearch] = useState("");
-  const [selectedSlug, setSelectedSlug] = useState("psalms");
-  const [selectedChapter, setSelectedChapter] = useState(23);
-  const [bibleVersion, setBibleVersion] = useState<BibleVersionChoice>("ml-irvmal");
-  const [versesPerSlide, setVersesPerSlide] = useState<1 | 2>(1);
+  // Book -> Chapter -> Verse Navigator State (controlled when lifted, local fallback otherwise)
+  const [internalSlug, setInternalSlug] = useState("psalms");
+  const [internalChapter, setInternalChapter] = useState(23);
+  const selectedSlug = controlledSlug ?? internalSlug;
+  const selectedChapter = controlledChapter ?? internalChapter;
+
+  function setLocation(nextSlug: string, nextChapter: number) {
+    if (onSelectLocation) {
+      onSelectLocation(nextSlug, nextChapter);
+    } else {
+      setInternalSlug(nextSlug);
+      setInternalChapter(nextChapter);
+    }
+  }
+
+  function setSelectedChapterValue(updater: number | ((prev: number) => number)) {
+    const nextCh =
+      typeof updater === "function" ? updater(selectedChapter) : updater;
+    setLocation(selectedSlug, nextCh);
+  }
+
+  const [pickerStep, setPickerStep] = useState<QuickPickerStep | null>(null);
+  const [versionDrawerOpen, setVersionDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingJumpVerse, setPendingJumpVerse] = useState<{
+    slug: string;
+    chapter: number;
+    verse: number;
+  } | null>(null);
 
   const [primaryVerses, setPrimaryVerses] = useState<VerseEntry[]>([]);
   const [secondaryVerses, setSecondaryVerses] = useState<VerseEntry[]>([]);
+  const lastFetchedSignatureRef = useRef<string>("");
+  const verseRowRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
   const isSearchActive = verseSearchQuery.trim().length >= 2;
   const hasSearchResults = Boolean(
@@ -118,24 +196,13 @@ export function ProjectorBibleNavigator({
     [selectedSlug]
   );
 
-  const filteredBooks = useMemo(() => {
-    const q = bookSearch.trim().toLowerCase();
-    if (!q) return CANON_66;
-    return CANON_66.filter(
-      (b) =>
-        b.nameEn.toLowerCase().includes(q) ||
-        b.nameMl.includes(q) ||
-        b.id.toLowerCase().includes(q) ||
-        b.slug.includes(q)
-    );
-  }, [bookSearch]);
-
   // Clamp chapter if book changes
   useEffect(() => {
     if (selectedChapter > selectedBook.chapterCount) {
-      setSelectedChapter(1);
+      setLocation(selectedBook.slug, 1);
     }
-  }, [selectedBook, selectedChapter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBook.slug, selectedBook.chapterCount, selectedChapter]);
 
   // Fetch full-Bible + Manglish search results
   useEffect(() => {
@@ -181,27 +248,155 @@ export function ProjectorBibleNavigator({
     };
   }, [verseSearchQuery, searchScope, isMl]);
 
-  // Fetch active chapter whenever book/chapter/version changes
+  const versionLabel = useMemo(
+    () => formatProjectionVersionLabel(pair.primaryVersionId, pair.secondaryVersionId),
+    [pair.primaryVersionId, pair.secondaryVersionId]
+  );
+
+  const chapterReference = useMemo(
+    () => buildChapterReferenceForVersion(selectedBook, selectedChapter, pair.primaryVersionId),
+    [selectedBook, selectedChapter, pair.primaryVersionId]
+  );
+
+  const activeChapterEn = `${selectedBook.nameEn} ${selectedChapter}`;
+  const activeChapterMl = `${selectedBook.nameMl} ${selectedChapter}`;
+  const isViewingLiveChapter =
+    isScriptureActive &&
+    (activeTitle === chapterReference ||
+      activeTitle === activeChapterEn ||
+      activeTitle === activeChapterMl);
+
+  // Keep volatile sync callbacks & flags in a ref so clicking verses never re-triggers chapter fetch
+  const latestFetchContextRef = useRef({
+    autoSyncLive,
+    isViewingLiveChapter,
+    activeSlideIndex,
+    versesPerSlide,
+    chapterReference,
+    versionLabel,
+    onProjectScripture,
+    pendingJumpVerse,
+    isMl,
+  });
+  latestFetchContextRef.current = {
+    autoSyncLive,
+    isViewingLiveChapter,
+    activeSlideIndex,
+    versesPerSlide,
+    chapterReference,
+    versionLabel,
+    onProjectScripture,
+    pendingJumpVerse,
+    isMl,
+  };
+
+  // Fetch active chapter ONLY when book/chapter/version pair changes
   useEffect(() => {
     let cancelled = false;
+    const versions = getVersionRequestList(pair.primaryVersionId, pair.secondaryVersionId);
+    const sig = `${selectedBook.slug}:${selectedChapter}:${versions.join("+")}`;
+
+    const syncHit = getCachedBibleChapterSync(selectedBook.slug, selectedChapter, versions);
+
+    const applyLoadedChapter = (
+      pVerses: VerseEntry[],
+      sVerses: VerseEntry[]
+    ) => {
+      setPrimaryVerses(pVerses);
+      setSecondaryVerses(sVerses);
+      setError(null);
+      setLoading(false);
+
+      const prevSig = lastFetchedSignatureRef.current;
+      lastFetchedSignatureRef.current = sig;
+
+      const ctx = latestFetchContextRef.current;
+
+      // If a quick-jump requested immediate projection upon chapter load, project it cleanly!
+      if (
+        ctx.pendingJumpVerse &&
+        ctx.pendingJumpVerse.slug === selectedBook.slug &&
+        ctx.pendingJumpVerse.chapter === selectedChapter &&
+        pVerses.length > 0
+      ) {
+        const targetVerse = Math.max(
+          1,
+          Math.min(pVerses.length, ctx.pendingJumpVerse.verse)
+        );
+        const { slides, slidesSecondary } = buildBibleVerseSlides({
+          primaryVerses: pVerses,
+          secondaryVerses: sVerses,
+          versesPerSlide: ctx.versesPerSlide,
+        });
+        const idx = Math.max(0, Math.floor((targetVerse - 1) / ctx.versesPerSlide));
+        const patch = buildProjectorScripturePatch({
+          reference: ctx.chapterReference,
+          versionLabel: ctx.versionLabel,
+          slides,
+          slidesSecondary,
+        });
+        setPendingJumpVerse(null);
+        ctx.onProjectScripture(patch, idx, {
+          bookSlug: selectedBook.slug,
+          chapter: selectedChapter,
+        });
+        window.requestAnimationFrame(() => {
+          verseRowRefs.current
+            .get(targetVerse)
+            ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+        return;
+      }
+
+      // If user switched versions while projecting this exact chapter, live-sync the screen!
+      if (
+        ctx.autoSyncLive &&
+        prevSig &&
+        prevSig !== sig &&
+        prevSig.startsWith(`${selectedBook.slug}:${selectedChapter}:`) &&
+        ctx.isViewingLiveChapter &&
+        pVerses.length > 0
+      ) {
+        const { slides, slidesSecondary } = buildBibleVerseSlides({
+          primaryVerses: pVerses,
+          secondaryVerses: sVerses,
+          versesPerSlide: ctx.versesPerSlide,
+        });
+        const patch = buildProjectorScripturePatch({
+          reference: ctx.chapterReference,
+          versionLabel: ctx.versionLabel,
+          slides,
+          slidesSecondary,
+        });
+        ctx.onProjectScripture(patch, ctx.activeSlideIndex, {
+          bookSlug: selectedBook.slug,
+          chapter: selectedChapter,
+        });
+      }
+    };
+
+    if (syncHit.hasAll) {
+      const pVerses = syncHit.translations[versions[0]]?.verses || [];
+      const sVerses = versions[1] ? syncHit.translations[versions[1]]?.verses || [] : [];
+      applyLoadedChapter(pVerses, sVerses);
+      return;
+    }
+
     setLoading(true);
     setError(null);
-
-    const versions =
-      bibleVersion === "en-ml" ? ["en-web", "ml-irvmal"] : [bibleVersion];
 
     fetchBibleChapterOfflineAware(selectedBook.slug, selectedChapter, versions)
       .then((data) => {
         if (cancelled) return;
         const tr = data.translations || {};
-        setPrimaryVerses(tr[versions[0]]?.verses || []);
-        setSecondaryVerses(versions[1] ? tr[versions[1]]?.verses || [] : []);
-        setLoading(false);
+        const pVerses = tr[versions[0]]?.verses || [];
+        const sVerses = versions[1] ? tr[versions[1]]?.verses || [] : [];
+        applyLoadedChapter(pVerses, sVerses);
       })
       .catch(() => {
         if (!cancelled) {
           setError(
-            isMl
+            latestFetchContextRef.current.isMl
               ? "അധ്യായം ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല."
               : "Could not load chapter verses."
           );
@@ -212,24 +407,12 @@ export function ProjectorBibleNavigator({
     return () => {
       cancelled = true;
     };
-  }, [selectedBook.slug, selectedChapter, bibleVersion, isMl]);
-
-  const versionLabel =
-    bibleVersion === "en-ml"
-      ? "WEB · IRVMAL"
-      : bibleVersion === "ml-irvmal"
-        ? "IRVMAL"
-        : bibleVersion === "ml-wp"
-          ? "ML-WP"
-          : bibleVersion === "en-kjv"
-            ? "KJV"
-            : "WEB";
-
-  const chapterReference = `${
-    bibleVersion === "ml-irvmal" || bibleVersion === "ml-wp"
-      ? selectedBook.nameMl
-      : selectedBook.nameEn
-  } ${selectedChapter}`;
+  }, [
+    selectedBook.slug,
+    selectedChapter,
+    pair.primaryVersionId,
+    pair.secondaryVersionId,
+  ]);
 
   const secondaryMap = useMemo(() => {
     const m = new Map<number, string>();
@@ -257,14 +440,67 @@ export function ProjectorBibleNavigator({
       slides,
       slidesSecondary,
     });
-    onProjectScripture(patch, idx);
+    onProjectScripture(patch, idx, {
+      bookSlug: selectedBook.slug,
+      chapter: selectedChapter,
+    });
+    verseRowRefs.current
+      .get(verseNumber)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+
+  function togglePickerStep(step: QuickPickerStep) {
+    setVersionDrawerOpen(false);
+    setPickerStep((prev) => (prev === step ? null : step));
+  }
+
+  function handleQuickJump(target: QuickBibleJumpTarget, projectNow: boolean) {
+    recordRecentProjectorBook(target.book.slug);
+    const sameLoadedChapter =
+      target.book.slug === selectedSlug &&
+      target.chapter === selectedChapter &&
+      !loading &&
+      primaryVerses.length > 0;
+
+    setVerseSearchQuery("");
+
+    if (sameLoadedChapter) {
+      if (projectNow) {
+        handleProjectFromVerse(target.verse || 1);
+        setPickerStep(null);
+      } else {
+        setPickerStep("verse");
+      }
+      return;
+    }
+
+    setLocation(target.book.slug, target.chapter);
+
+    if (projectNow) {
+      setPendingJumpVerse({
+        slug: target.book.slug,
+        chapter: target.chapter,
+        verse: target.verse || 1,
+      });
+      setPickerStep(null);
+    } else {
+      setPickerStep("verse");
+    }
+  }
+
+  const instantSearchJump = useMemo(
+    () => (verseSearchQuery.trim().length >= 2 ? parseQuickBibleJump(verseSearchQuery, CANON_66) : null),
+    [verseSearchQuery]
+  );
 
   function handleQueueChapter() {
     if (primaryVerses.length === 0) return;
     const { slides, slidesSecondary } = buildChapterSlides();
+    const verSlug = pair.secondaryVersionId
+      ? `${pair.primaryVersionId}-${pair.secondaryVersionId}`
+      : pair.primaryVersionId;
     onAddScheduleItem({
-      id: `scripture-${selectedBook.slug}-${selectedChapter}-${bibleVersion}-${versesPerSlide}`,
+      id: `scripture-${selectedBook.slug}-${selectedChapter}-${verSlug}-${versesPerSlide}`,
       kind: "scripture",
       reference: chapterReference,
       versionLabel,
@@ -273,75 +509,132 @@ export function ProjectorBibleNavigator({
     });
   }
 
-  function buildSingleHitSlidePatch(hit: BibleVerseSearchHit) {
-    const isMlOnly = bibleVersion === "ml-irvmal" || bibleVersion === "ml-wp";
-    const isEnOnly = bibleVersion === "en-web" || bibleVersion === "en-kjv";
-    const ref = isMlOnly ? hit.referenceMl : hit.referenceEn;
-    const primaryLine = isMlOnly
-      ? `${hit.verse} ${hit.textMl || hit.textEn}`
-      : `${hit.verse} ${hit.textEn || hit.textMl}`;
-    const secondaryLine =
-      !isMlOnly && !isEnOnly && hit.textMl
-        ? `${hit.verse} ${hit.textMl}`
-        : "";
+  function handleToggleVersesPerSlide() {
+    const next: 1 | 2 = versesPerSlide === 1 ? 2 : 1;
+    onChangeVersesPerSlide(next);
+    if (autoSyncLive && isViewingLiveChapter && primaryVerses.length > 0) {
+      const approxVerse = activeSlideIndex * versesPerSlide + 1;
+      const { slides, slidesSecondary } = buildBibleVerseSlides({
+        primaryVerses,
+        secondaryVerses,
+        versesPerSlide: next,
+      });
+      const nextIdx = Math.max(0, Math.floor((approxVerse - 1) / next));
+      const patch = buildProjectorScripturePatch({
+        reference: chapterReference,
+        versionLabel,
+        slides,
+        slidesSecondary,
+      });
+      onProjectScripture(patch, nextIdx, {
+        bookSlug: selectedBook.slug,
+        chapter: selectedChapter,
+      });
+    }
+  }
+
+  async function resolveSearchHitPatch(hit: BibleVerseSearchHit) {
+    const primaryIsMl = isMalayalamPrimary(pair.primaryVersionId);
+    const ref = primaryIsMl ? hit.referenceMl : hit.referenceEn;
+    const versions = getVersionRequestList(pair.primaryVersionId, pair.secondaryVersionId);
+
+    // Use search hit directly if it already matches IRVMAL / WEB (fast path)
+    const needsCustomFetch = versions.some(
+      (v) => v !== "ml-irvmal" && v !== "en-web"
+    );
+
+    let primaryText = primaryIsMl ? hit.textMl || hit.textEn : hit.textEn || hit.textMl;
+    let secondaryText = "";
+    if (pair.secondaryVersionId) {
+      secondaryText = isMalayalamPrimary(pair.secondaryVersionId) ? hit.textMl : hit.textEn;
+    }
+
+    if (needsCustomFetch) {
+      try {
+        const data = await fetchBibleChapterOfflineAware(hit.bookSlug, hit.chapter, versions);
+        const tr = data.translations || {};
+        const pHit = tr[versions[0]]?.verses?.find((v) => v.verse === hit.verse);
+        if (pHit?.text) primaryText = pHit.text;
+        if (versions[1]) {
+          const sHit = tr[versions[1]]?.verses?.find((v) => v.verse === hit.verse);
+          if (sHit?.text) secondaryText = sHit.text;
+        }
+      } catch {
+        // Fallback gracefully to search snippet text
+      }
+    }
 
     return {
       reference: ref,
       patch: buildProjectorScripturePatch({
         reference: ref,
-        versionLabel: isMlOnly ? "IRVMAL" : isEnOnly ? "WEB" : "WEB · IRVMAL",
-        slides: [primaryLine],
-        slidesSecondary: secondaryLine ? [secondaryLine] : [],
+        versionLabel,
+        slides: [`${hit.verse} ${primaryText}`],
+        slidesSecondary: secondaryText ? [`${hit.verse} ${secondaryText}`] : [],
       }),
     };
   }
 
-  function handleProjectSearchHit(hit: BibleVerseSearchHit) {
-    const { patch } = buildSingleHitSlidePatch(hit);
-    onProjectScripture(patch, 0);
+  async function handleProjectSearchHit(hit: BibleVerseSearchHit) {
+    setProjectingHitKey(hit.verseKey);
+    try {
+      const { patch } = await resolveSearchHitPatch(hit);
+      onProjectScripture(patch, 0, {
+        bookSlug: hit.bookSlug,
+        chapter: hit.chapter,
+        verseSelection: String(hit.verse),
+      });
+    } finally {
+      setProjectingHitKey(null);
+    }
   }
 
-  function handleQueueSearchHit(hit: BibleVerseSearchHit) {
-    const { reference, patch } = buildSingleHitSlidePatch(hit);
-    onAddScheduleItem({
-      id: `verse-${hit.verseKey}-${bibleVersion}`,
-      kind: "scripture",
-      reference,
-      versionLabel,
-      slides: patch.slides || [],
-      slidesSecondary: patch.slidesSecondary || [],
-    });
+  async function handleQueueSearchHit(hit: BibleVerseSearchHit) {
+    setProjectingHitKey(hit.verseKey);
+    try {
+      const { reference, patch } = await resolveSearchHitPatch(hit);
+      const verSlug = pair.secondaryVersionId
+        ? `${pair.primaryVersionId}-${pair.secondaryVersionId}`
+        : pair.primaryVersionId;
+      onAddScheduleItem({
+        id: `verse-${hit.verseKey}-${verSlug}`,
+        kind: "scripture",
+        reference,
+        versionLabel,
+        slides: patch.slides || [],
+        slidesSecondary: patch.slidesSecondary || [],
+      });
+    } finally {
+      setProjectingHitKey(null);
+    }
   }
 
   function handleOpenHitChapter(hit: BibleVerseSearchHit) {
-    setSelectedSlug(hit.bookSlug);
-    setSelectedChapter(hit.chapter);
+    setLocation(hit.bookSlug, hit.chapter);
     setVerseSearchQuery("");
   }
-
-  const isViewingLiveChapter = isScriptureActive && activeTitle === chapterReference;
 
   return (
     <div
       data-testid="projector-bible-navigator"
-      className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
+      className={`lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden ${
         searchControlsHidden ? "gap-0" : "gap-2.5"
       }`}
     >
-      {/* Full-Bible Word, Manglish & Phrase Search Bar */}
+      {/* Row 1: Full-Bible Word, Manglish & Reference Search + Scope Tabs */}
       <div
         data-testid="projector-bible-search-controls"
         aria-hidden={searchControlsHidden || undefined}
         className={`shrink-0 transition-all duration-200 ease-out ${
           searchControlsHidden
             ? "max-h-0 opacity-0 pointer-events-none overflow-hidden pb-0 border-b-0"
-            : "max-h-[260px] opacity-100 space-y-2 border-b border-slate-800/70 pb-2.5"
+            : "max-h-[220px] opacity-100 space-y-2 border-b border-white/[0.07] pb-2.5"
         }`}
       >
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-sky-400"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#d4b47b]"
               aria-hidden="true"
             />
             <input
@@ -350,13 +643,19 @@ export function ProjectorBibleNavigator({
               data-testid="projector-bible-verse-search"
               value={verseSearchQuery}
               onChange={(e) => setVerseSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && instantSearchJump) {
+                  e.preventDefault();
+                  handleQuickJump(instantSearchJump, instantSearchJump.hasExplicitVerse);
+                }
+              }}
               placeholder={
                 isMl
-                  ? "വാക്ക്, മംഗ്ലീഷ് (sneham, daivam), പകുതി വാക്ക്, അല്ലെങ്കിൽ യോഹന്നാൻ 3:16 തിരയുക..."
-                  : "Search word (love), Manglish (sneham, daivam), partial phrase, or John 3:16..."
+                  ? "വാക്ക്, മംഗ്ലീഷ് (sneham), അല്ലെങ്കിൽ യോഹ 3:16..."
+                  : "Word, Manglish (sneham), or fast ref (jn 3 16, ps 23)..."
               }
               aria-label="Search full Bible verses in English, Malayalam, or Manglish"
-              className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.1] bg-[#0a0a0d] pl-8 pr-8 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none transition-colors"
             />
             {verseSearchQuery && (
               <button
@@ -364,24 +663,24 @@ export function ProjectorBibleNavigator({
                 tabIndex={searchControlsHidden ? -1 : undefined}
                 onClick={() => setVerseSearchQuery("")}
                 aria-label="Clear Bible verse search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-white cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#080c12] p-0.5 gap-0.5">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0a0a0d] p-0.5 gap-0.5">
             {SCOPE_OPTIONS.map((sc) => (
               <button
                 key={sc.id}
                 type="button"
                 tabIndex={searchControlsHidden ? -1 : undefined}
                 onClick={() => setSearchScope(sc.id)}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   searchScope === sc.id
-                    ? "bg-slate-800 text-white font-semibold"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-white/[0.12] text-[#f5f2eb] font-semibold"
+                    : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {isMl ? sc.ml : sc.en}
@@ -390,18 +689,16 @@ export function ProjectorBibleNavigator({
           </div>
         </div>
 
-        {/* Helpful Quick Manglish & English Starters */}
-        {!isSearchActive && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-slate-500 mr-0.5">
-              {isMl ? "പെട്ടെന്ന് തിരയാൻ:" : "Try:"}
-            </span>
-            {QUICK_VERSE_SEARCH_SUGGESTIONS.map((s) => (
+        {/* Clean Unboxed Quick Starters */}
+        {!isSearchActive && !pickerStep && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+            <span className="text-zinc-500">{isMl ? "ഉദാ:" : "Try:"}</span>
+            {QUICK_VERSE_SEARCH_SUGGESTIONS.slice(0, 5).map((s) => (
               <button
                 key={s.query}
                 type="button"
                 onClick={() => setVerseSearchQuery(s.query)}
-                className="rounded-md bg-[#0b1018] border border-slate-800/80 px-2 py-0.5 text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer transition-colors"
+                className="text-zinc-400 hover:text-[#d4b47b] hover:underline underline-offset-2 cursor-pointer transition-colors"
               >
                 {isMl ? s.labelMl : s.labelEn}
               </button>
@@ -414,7 +711,7 @@ export function ProjectorBibleNavigator({
       {isSearchActive ? (
         <div
           data-testid="projector-bible-search-results"
-          className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
+          className={`lg:flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden ${
             searchControlsHidden ? "gap-0" : "gap-2"
           }`}
         >
@@ -423,10 +720,10 @@ export function ProjectorBibleNavigator({
             className={`shrink-0 flex flex-wrap items-center justify-between gap-2 px-1 text-xs transition-all duration-200 ease-out ${
               searchControlsHidden
                 ? "max-h-0 opacity-0 pointer-events-none overflow-hidden"
-                : "max-h-[80px] opacity-100"
+                : "max-h-[320px] opacity-100"
             }`}
           >
-            <span className="font-semibold text-slate-200">
+            <span className="font-medium text-zinc-300">
               {searchLoading
                 ? isMl
                   ? "മുഴുവൻ ബൈബിളിലും തിരയുന്നു..."
@@ -434,40 +731,97 @@ export function ProjectorBibleNavigator({
                 : searchResult
                   ? isMl
                     ? `${searchResult.total} വാക്യങ്ങൾ കണ്ടെത്തി`
-                    : `${searchResult.total} matching verses across all 66 books`
+                    : `${searchResult.total} matching verses`
                   : ""}
               {searchResult &&
                 searchResult.detectedMode === "latin" &&
                 searchResult.items.some((i) => i.matchType === "manglish") && (
-                  <span className="ml-2 font-normal text-sky-300">
-                    · English + Manglish phonetic match
-                  </span>
+                  <span className="ml-2 text-[#d4b47b]">· English + Manglish</span>
                 )}
             </span>
 
-            <select
-              aria-label="Projection language mode"
-              tabIndex={searchControlsHidden ? -1 : undefined}
-              value={bibleVersion}
-              onChange={(e) => setBibleVersion(e.target.value as BibleVersionChoice)}
-              className="rounded-lg border border-slate-700 bg-[#0d121b] px-2.5 py-1 text-[11px] font-semibold text-slate-200 focus:border-sky-400 focus:outline-none"
-            >
-              <option value="ml-irvmal">Project: Malayalam (IRVMAL)</option>
-              <option value="ml-wp">Project: Malayalam (Classic · ML-WP)</option>
-              <option value="en-ml">Project: EN + ML Parallel</option>
-              <option value="en-web">Project: English (WEB)</option>
-            </select>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="bible-search-versions-toggle-btn"
+                aria-expanded={versionDrawerOpen}
+                onClick={() => setVersionDrawerOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                  versionDrawerOpen
+                    ? "border-[#d4b47b]/70 bg-[#d4b47b]/15 text-[#f0dec0]"
+                    : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-[#d4b47b]/50"
+                }`}
+              >
+                <span>{versionLabel}</span>
+                <ChevronDown
+                  className={`h-3 w-3 text-[#d4b47b] transition-transform ${
+                    versionDrawerOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
+
+          {versionDrawerOpen && !searchControlsHidden && (
+            <div className="shrink-0 rounded-xl border border-[#d4b47b]/25 bg-[#0e0e12] p-3">
+              <ProjectorBibleVersionControls
+                locale={locale}
+                primaryVersionId={pair.primaryVersionId}
+                secondaryVersionId={pair.secondaryVersionId}
+                autoSyncLive={autoSyncLive}
+                onChangePair={onChangeVersionPair}
+                onToggleAutoSync={onChangeAutoSyncLive}
+              />
+            </div>
+          )}
+
+          {instantSearchJump && !searchControlsHidden && (
+            <div
+              data-testid="bible-search-instant-jump"
+              className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d4b47b]/40 bg-[#d4b47b]/12 px-3 py-2"
+            >
+              <div className="text-xs text-[#f5f2eb]">
+                <span className="text-[11px] font-semibold text-[#d4b47b] mr-1.5">
+                  {isMl ? "നേരിട്ട് തുറക്കുക:" : "Quick Jump:"}
+                </span>
+                <strong className="font-semibold">
+                  {isMl ? instantSearchJump.book.nameMl : instantSearchJump.book.nameEn}{" "}
+                  {instantSearchJump.chapter}
+                  {instantSearchJump.verse ? `:${instantSearchJump.verse}` : ""}
+                </strong>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="bible-search-instant-open-btn"
+                  onClick={() => handleQuickJump(instantSearchJump, false)}
+                  className="rounded-md border border-white/[0.14] bg-[#0a0a0d] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:text-white cursor-pointer"
+                >
+                  {isMl ? "അധ്യായം തുറക്കുക" : "Open Chapter"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="bible-search-instant-live-btn"
+                  onClick={() => handleQuickJump(instantSearchJump, true)}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#d4b47b] px-2.5 py-1 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer"
+                >
+                  <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                  <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           <div
             ref={searchListRef}
             onScroll={handleSearchResultsScroll}
             data-testid="projector-bible-search-list"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-2"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 divide-y divide-white/[0.06]"
           >
             {searchLoading ? (
-              <div className="flex items-center justify-center py-12 text-xs text-slate-400 gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <div className="flex items-center justify-center py-12 text-xs text-zinc-400 gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#d4b47b]" />
                 <span>
                   {isMl ? "വാക്യങ്ങൾ പരിശോധിക്കുന്നു..." : "Scanning English & Malayalam verses..."}
                 </span>
@@ -475,16 +829,16 @@ export function ProjectorBibleNavigator({
             ) : searchError ? (
               <p className="py-8 text-center text-xs text-rose-400">{searchError}</p>
             ) : !searchResult || searchResult.items.length === 0 ? (
-              <div className="rounded-xl border border-slate-800 bg-[#0d121b] p-6 text-center space-y-1.5">
-                <p className="text-xs font-semibold text-slate-200">
+              <div className="py-12 px-4 text-center space-y-1.5">
+                <p className="text-xs font-semibold text-zinc-200">
                   {isMl
                     ? `"${verseSearchQuery}" എന്നതിനായി വാക്യങ്ങൾ കണ്ടെത്തിയില്ല.`
                     : `No Bible verses matched "${verseSearchQuery}".`}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-zinc-400">
                   {isMl
-                    ? "ദയവായി ഒരു ചെറിയ പദമോ മംഗ്ലീഷ് വാക്കോ (ഉദാ: sneham, daivam, krupa) ശ്രമിക്കുക."
-                    : "Try a shorter root word, a Manglish word (sneham, daivam, viswasam), or a verse reference like John 3:16."}
+                    ? "ഒരു ചെറിയ പദമോ മംഗ്ലീഷ് വാക്കോ (sneham, daivam) ശ്രമിക്കുക."
+                    : "Try a shorter word, Manglish (sneham, daivam), or a reference like John 3:16."}
                 </p>
               </div>
             ) : (
@@ -494,39 +848,24 @@ export function ProjectorBibleNavigator({
                 const isLive =
                   isScriptureActive &&
                   (activeTitle === hit.referenceEn || activeTitle === hit.referenceMl);
+                const busy = projectingHitKey === hit.verseKey;
 
                 return (
                   <div
                     key={hit.verseKey}
                     data-testid={`bible-search-hit-${hit.verseKey}`}
-                    className={`rounded-xl border p-3 transition-colors space-y-2 ${
-                      isLive
-                        ? "border-sky-400 bg-[#1a2940]"
-                        : "border-slate-800 bg-[#161f2e] hover:border-slate-600"
+                    className={`py-3 px-2.5 transition-colors space-y-1.5 rounded-lg ${
+                      isLive ? "bg-[#d4b47b]/[0.12]" : "hover:bg-white/[0.035]"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0 flex items-center gap-2 text-xs">
-                        <span className="font-bold text-amber-300">
+                        <span className="font-semibold text-[#d4b47b]">
                           {hit.referenceEn}
                         </span>
-                        <span className="text-slate-500" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-sky-300 scripture-ml font-semibold">
+                        <span className="text-zinc-600" aria-hidden="true">·</span>
+                        <span className="text-zinc-200 scripture-ml font-medium">
                           {hit.referenceMl}
-                        </span>
-                        <span className="text-slate-500" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          {hit.matchType === "manglish"
-                            ? "Manglish match"
-                            : hit.matchType === "ml"
-                              ? "Malayalam match"
-                              : hit.matchType === "ref"
-                                ? "Reference"
-                                : "English match"}
                         </span>
                       </div>
 
@@ -535,39 +874,45 @@ export function ProjectorBibleNavigator({
                           type="button"
                           onClick={() => handleOpenHitChapter(hit)}
                           title="Open full chapter in navigator"
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-sky-400 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:border-white/25 hover:text-white cursor-pointer transition-colors"
                         >
-                          <BookOpen className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                          <span>{isMl ? "അധ്യായം" : "Open Ch"}</span>
+                          <BookOpen className="h-3 w-3" aria-hidden="true" />
+                          <span>{isMl ? "അധ്യായം" : "Chapter"}</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleQueueSearchHit(hit)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-sky-400 cursor-pointer"
+                          disabled={busy}
+                          onClick={() => void handleQueueSearchHit(hit)}
+                          className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:border-[#d4b47b]/50 hover:text-white disabled:opacity-45 cursor-pointer transition-colors"
                         >
-                          <ListPlus className="h-3 w-3 text-sky-400" aria-hidden="true" />
-                          <span>{isMl ? "ക്രമം" : "Schedule"}</span>
+                          <ListPlus className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                          <span>{isMl ? "ക്രമം" : "Queue"}</span>
                         </button>
                         <button
                           type="button"
+                          disabled={busy}
                           data-testid={`bible-search-golive-${hit.verseKey}`}
-                          onClick={() => handleProjectSearchHit(hit)}
-                          className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
+                          onClick={() => void handleProjectSearchHit(hit)}
+                          className="inline-flex items-center gap-1 rounded-md bg-[#d4b47b] px-2.5 py-1 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] disabled:opacity-50 cursor-pointer transition-colors"
                         >
-                          <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
+                          {busy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                          )}
                           <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
                         </button>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       {hit.textMl && (
-                        <p className="text-[13px] leading-relaxed text-white scripture-ml">
+                        <p className="text-[13px] leading-relaxed text-[#f5f2eb] scripture-ml">
                           {mlParts.map((seg, i) =>
                             seg.highlight ? (
                               <mark
                                 key={i}
-                                className="rounded bg-amber-400/25 px-0.5 text-amber-200 font-semibold"
+                                className="rounded bg-[#d4b47b]/25 px-0.5 text-[#f2d7a4] font-semibold"
                               >
                                 {seg.text}
                               </mark>
@@ -578,12 +923,12 @@ export function ProjectorBibleNavigator({
                         </p>
                       )}
                       {hit.textEn && (
-                        <p className="text-xs leading-relaxed text-slate-300">
+                        <p className="text-xs leading-relaxed text-zinc-400">
                           {enParts.map((seg, i) =>
                             seg.highlight ? (
                               <mark
                                 key={i}
-                                className="rounded bg-sky-400/25 px-0.5 text-sky-200 font-semibold"
+                                className="rounded bg-[#d4b47b]/20 px-0.5 text-[#e8d2a8] font-semibold"
                               >
                                 {seg.text}
                               </mark>
@@ -601,149 +946,271 @@ export function ProjectorBibleNavigator({
           </div>
         </div>
       ) : (
-        /* Mode B: Book -> Chapter -> Verse Grid Navigator */
+        /* Mode B: Fast Breadcrumb Book / Chapter / Verse + Versions Navigator */
         <>
-          {/* Top Book / Chapter / Version Controls */}
-          <div className="shrink-0 grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div className="sm:col-span-5 flex items-center gap-1.5">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.07]">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <button
+                type="button"
+                data-testid="bible-nav-book-select"
+                aria-expanded={pickerStep === "book"}
+                aria-label={`Select Bible book (${isMl ? selectedBook.nameMl : selectedBook.nameEn})`}
+                onClick={() => togglePickerStep("book")}
+                className={`inline-flex h-8 max-w-[170px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold cursor-pointer transition-colors ${
+                  pickerStep === "book"
+                    ? "border-[#d4b47b] bg-[#d4b47b]/16 text-[#f0dec0]"
+                    : "border-white/[0.1] bg-[#0a0a0d] text-[#f5f2eb] hover:border-[#d4b47b]/60"
+                }`}
+              >
+                <span className="truncate">
+                  {isMl ? selectedBook.nameMl : selectedBook.nameEn}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-[#d4b47b] transition-transform ${
+                    pickerStep === "book" ? "rotate-180" : ""
+                  }`}
                   aria-hidden="true"
                 />
-                <input
-                  type="text"
-                  value={bookSearch}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setBookSearch(val);
-                    const match = CANON_66.find(
-                      (b) =>
-                        b.nameEn.toLowerCase().startsWith(val.trim().toLowerCase()) ||
-                        b.nameMl.startsWith(val.trim())
-                    );
-                    if (match) setSelectedSlug(match.slug);
-                  }}
-                  placeholder={isMl ? "പുസ്തകം..." : "Filter book..."}
-                  aria-label="Filter Bible book"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0d121b] pl-8 pr-2 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
-                />
+              </button>
+
+              <div className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#0a0a0d] overflow-hidden">
+                <button
+                  type="button"
+                  disabled={selectedChapter <= 1}
+                  onClick={() => setSelectedChapterValue((c) => Math.max(1, c - 1))}
+                  aria-label="Previous chapter"
+                  className="inline-flex h-8 w-7 items-center justify-center text-zinc-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-30 cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="bible-nav-chapter-select"
+                  aria-expanded={pickerStep === "chapter"}
+                  aria-label={`Select Bible chapter (Chapter ${selectedChapter})`}
+                  onClick={() => togglePickerStep("chapter")}
+                  className={`inline-flex h-8 items-center gap-1 px-2 text-xs font-mono-tabular font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    pickerStep === "chapter"
+                      ? "bg-[#d4b47b]/18 text-[#f0dec0]"
+                      : "text-[#f5f2eb] hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <span>Ch {selectedChapter}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 text-[#d4b47b] transition-transform ${
+                      pickerStep === "chapter" ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedChapter >= selectedBook.chapterCount}
+                  onClick={() =>
+                    setSelectedChapterValue((c) => Math.min(selectedBook.chapterCount, c + 1))
+                  }
+                  aria-label="Next chapter"
+                  className="inline-flex h-8 w-7 items-center justify-center text-zinc-400 hover:bg-white/[0.06] hover:text-white disabled:opacity-30 cursor-pointer transition-colors"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
-              <select
-                data-testid="bible-nav-book-select"
-                aria-label="Select Bible book"
-                value={selectedSlug}
-                onChange={(e) => {
-                  setSelectedSlug(e.target.value);
-                  setSelectedChapter(1);
-                }}
-                className="max-w-[165px] rounded-lg border border-slate-700 bg-[#0d121b] px-2.5 py-1.5 text-xs font-semibold text-white focus:border-sky-400 focus:outline-none"
-              >
-                {filteredBooks.map((b) => (
-                  <option key={b.slug} value={b.slug}>
-                    {isMl ? b.nameMl : b.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
 
-            <div className="sm:col-span-3 flex items-center gap-1">
               <button
                 type="button"
-                disabled={selectedChapter <= 1}
-                onClick={() => setSelectedChapter((c) => Math.max(1, c - 1))}
-                aria-label="Previous chapter"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
+                data-testid="bible-nav-verse-jump-btn"
+                aria-expanded={pickerStep === "verse"}
+                aria-label="Jump to verse number"
+                onClick={() => togglePickerStep("verse")}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-mono-tabular font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  pickerStep === "verse"
+                    ? "border-[#d4b47b] bg-[#d4b47b]/16 text-[#f0dec0]"
+                    : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-[#d4b47b]/60"
+                }`}
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isViewingLiveChapter
+                    ? `v${activeSlideIndex * versesPerSlide + 1}`
+                    : primaryVerses.length > 0
+                      ? `v1–${primaryVerses.length}`
+                      : "Verse"}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 text-[#d4b47b] transition-transform ${
+                    pickerStep === "verse" ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
               </button>
-              <select
-                data-testid="bible-nav-chapter-select"
-                aria-label="Select Bible chapter"
-                value={selectedChapter}
-                onChange={(e) => setSelectedChapter(Number(e.target.value))}
-                className="flex-1 rounded-lg border border-slate-700 bg-[#0d121b] px-2 py-1.5 text-xs font-mono-tabular font-semibold text-white focus:border-sky-400 focus:outline-none"
-              >
-                {Array.from({ length: selectedBook.chapterCount }, (_, i) => i + 1).map((ch) => (
-                  <option key={ch} value={ch}>
-                    Ch {ch}
-                  </option>
-                ))}
-              </select>
+
+              {/* Versions Drawer Trigger + Quick Swap */}
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  data-testid="bible-nav-versions-btn"
+                  aria-expanded={versionDrawerOpen}
+                  onClick={() => {
+                    setPickerStep(null);
+                    setVersionDrawerOpen((open) => !open);
+                  }}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    versionDrawerOpen
+                      ? "border-[#d4b47b] bg-[#d4b47b]/16 text-[#f0dec0]"
+                      : "border-white/[0.1] bg-[#0a0a0d] text-zinc-100 hover:border-[#d4b47b]/60"
+                  }`}
+                >
+                  <span className="font-mono-tabular">{versionLabel}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#d4b47b] transition-transform ${
+                      versionDrawerOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {pair.secondaryVersionId && (
+                  <button
+                    type="button"
+                    data-testid="bible-nav-inline-swap-btn"
+                    onClick={() => {
+                      const swapped = swapProjectorVersionPair(
+                        pair.primaryVersionId,
+                        pair.secondaryVersionId
+                      );
+                      onChangeVersionPair(swapped.primaryVersionId, swapped.secondaryVersionId);
+                    }}
+                    title={isMl ? "വിവർത്തനങ്ങൾ മാറ്റുക" : "Swap primary and parallel versions"}
+                    aria-label={isMl ? "വിവർത്തനങ്ങൾ മാറ്റുക" : "Swap primary and parallel versions"}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0a0a0d] text-[#d4b47b] hover:border-[#d4b47b]/60 hover:bg-[#d4b47b]/10 cursor-pointer transition-colors"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
-                disabled={selectedChapter >= selectedBook.chapterCount}
-                onClick={() =>
-                  setSelectedChapter((c) => Math.min(selectedBook.chapterCount, c + 1))
-                }
-                aria-label="Next chapter"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
-              >
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="sm:col-span-4 flex items-center gap-1.5">
-              <select
-                aria-label="Bible translation"
-                value={bibleVersion}
-                onChange={(e) => setBibleVersion(e.target.value as BibleVersionChoice)}
-                className="flex-1 rounded-lg border border-slate-700 bg-[#0d121b] px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:border-sky-400 focus:outline-none"
-              >
-                <option value="ml-irvmal">Malayalam (IRVMAL)</option>
-                <option value="ml-wp">Malayalam (Classic · ML-WP)</option>
-                <option value="en-ml">EN + ML Parallel</option>
-                <option value="en-web">English (WEB)</option>
-                <option value="en-kjv">English (KJV)</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setVersesPerSlide((v) => (v === 1 ? 2 : 1))}
-                title={isMl ? "ഒരു സ്ലൈഡിൽ വാക്യങ്ങൾ" : "Verses per slide"}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:border-sky-400 whitespace-nowrap cursor-pointer"
+                data-testid="bible-nav-vps-toggle-btn"
+                onClick={handleToggleVersesPerSlide}
+                title={isMl ? "ഒരു സ്ലൈഡിൽ വാക്യങ്ങൾ" : "Toggle 1 or 2 verses per slide"}
+                className="inline-flex h-8 items-center rounded-lg border border-white/[0.1] bg-[#0a0a0d] px-2.5 text-xs font-mono-tabular font-semibold text-[#d4b47b] hover:border-[#d4b47b]/50 whitespace-nowrap cursor-pointer transition-colors"
               >
                 {versesPerSlide}v/slide
               </button>
             </div>
-          </div>
 
-          {/* Chapter Action Header */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 pb-2 text-xs">
-            <div className="min-w-0">
-              <span className="font-semibold text-white">{chapterReference}</span>
-              <span className="ml-2 text-slate-400">
-                · {primaryVerses.length} {isMl ? "വാക്യങ്ങൾ" : "verses"} ({versionLabel})
-              </span>
-            </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleQueueChapter}
                 disabled={loading || primaryVerses.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#0b1018] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-slate-500 disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white disabled:opacity-35 cursor-pointer transition-colors whitespace-nowrap"
               >
-                <ListPlus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                <span>{isMl ? "+ ക്രമം" : "+ Schedule"}</span>
+                <ListPlus className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <span>{isMl ? "ക്രമം" : "Queue"}</span>
               </button>
               <button
                 type="button"
                 data-testid="bible-nav-project-chapter-btn"
                 onClick={() => handleProjectFromVerse(1)}
                 disabled={loading || primaryVerses.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#d4b47b] px-3 text-xs font-bold text-[#14100b] hover:bg-[#e5c997] disabled:opacity-35 cursor-pointer transition-colors whitespace-nowrap"
               >
                 <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-                <span>{isMl ? "അധ്യായം പ്രൊജക്ട്" : "Project Chapter"}</span>
+                <span>{isMl ? "പ്രൊജക്ട്" : "Project Chapter"}</span>
               </button>
             </div>
           </div>
 
-          {/* Verse Grid / Instant Click-to-Project List */}
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1.5">
+          {/* Fast 3-Step Book / Chapter / Verse Tap Grid Picker */}
+          {pickerStep && (
+            <ProjectorQuickReferencePicker
+              locale={locale}
+              activeStep={pickerStep}
+              selectedBook={selectedBook}
+              selectedChapter={selectedChapter}
+              verses={primaryVerses}
+              versesLoading={loading}
+              versesPerSlide={versesPerSlide}
+              activeSlideIndex={activeSlideIndex}
+              isViewingLiveChapter={isViewingLiveChapter}
+              onChangeStep={setPickerStep}
+              onSelectBook={(slug) => {
+                setLocation(slug, 1);
+              }}
+              onSelectChapter={(ch) => setSelectedChapterValue(ch)}
+              onJumpToReference={handleQuickJump}
+              onProjectVerse={(verseNum) => handleProjectFromVerse(verseNum)}
+              onClose={() => setPickerStep(null)}
+            />
+          )}
+
+          {/* Expandable Bible Versions & Parallel Pair Drawer */}
+          {versionDrawerOpen && (
+            <div className="shrink-0 rounded-xl border border-[#d4b47b]/25 bg-[#0e0e12] p-3">
+              <ProjectorBibleVersionControls
+                locale={locale}
+                primaryVersionId={pair.primaryVersionId}
+                secondaryVersionId={pair.secondaryVersionId}
+                autoSyncLive={autoSyncLive}
+                onChangePair={onChangeVersionPair}
+                onToggleAutoSync={onChangeAutoSyncLive}
+              />
+            </div>
+          )}
+
+          {/* Calm Chapter Subtitle + Live Sync Indicator */}
+          <div className="shrink-0 flex items-center justify-between gap-2 px-1 text-[11px] text-zinc-400">
+            <span className="truncate">
+              <strong className="text-[#f5f2eb] font-semibold">{chapterReference}</strong>
+              {" · "}
+              <span className="font-mono-tabular">{primaryVerses.length}</span>{" "}
+              {isMl ? "വാക്യങ്ങൾ" : "verses"} ({versionLabel})
+              {autoSyncLive && isViewingLiveChapter && (
+                <span className="ml-2 text-emerald-400 font-medium">· Live-sync</span>
+              )}
+            </span>
+            <span className="hidden sm:inline text-zinc-500 whitespace-nowrap">
+              {isMl ? "പ്രൊജക്ട് ചെയ്യാൻ വാക്യത്തിൽ ക്ലിക്ക് ചെയ്യുക" : "Tap any verse to go live"}
+            </span>
+          </div>
+
+          {/* Fast 1-Tap Horizontal Verse Jump Rail (shown when picker drawer is closed) */}
+          {!loading && primaryVerses.length > 0 && !pickerStep && (
+            <div
+              data-testid="bible-nav-verse-rail"
+              className="shrink-0 flex items-center gap-1 overflow-x-auto pb-1 pr-1"
+            >
+              <span className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-zinc-500 pr-1">
+                {isMl ? "വാക്യം" : "Jump"}
+              </span>
+              {primaryVerses.map((v) => {
+                const slideIdxForVerse = Math.floor((v.verse - 1) / versesPerSlide);
+                const isLive = isViewingLiveChapter && activeSlideIndex === slideIdxForVerse;
+                return (
+                  <button
+                    key={v.verse}
+                    type="button"
+                    data-testid={`bible-nav-verse-chip-${v.verse}`}
+                    onClick={() => handleProjectFromVerse(v.verse)}
+                    className={`shrink-0 h-7 min-w-[28px] px-1.5 rounded-md border font-mono-tabular text-[11px] font-semibold cursor-pointer transition-colors ${
+                      isLive
+                        ? "border-[#d4b47b] bg-[#d4b47b] text-[#14100b]"
+                        : "border-white/[0.08] bg-[#0a0a0d] text-zinc-300 hover:border-[#d4b47b]/55 hover:text-white"
+                    }`}
+                  >
+                    {v.verse}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Airy Hairline-Divided Verse Rows */}
+          <div className="max-h-[380px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto pr-1 divide-y divide-white/[0.06]">
             {loading ? (
-              <div className="flex items-center justify-center py-12 text-xs text-slate-400 gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+              <div className="flex items-center justify-center py-14 text-xs text-zinc-400 gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#d4b47b]" />
                 <span>{isMl ? "വാക്യങ്ങൾ ലോഡ് ചെയ്യുന്നു..." : "Loading verses..."}</span>
               </div>
             ) : error ? (
@@ -756,36 +1223,45 @@ export function ProjectorBibleNavigator({
                 return (
                   <button
                     key={v.verse}
+                    ref={(el) => {
+                      if (el) verseRowRefs.current.set(v.verse, el);
+                      else verseRowRefs.current.delete(v.verse);
+                    }}
                     type="button"
                     data-testid={`bible-nav-verse-${v.verse}`}
                     onClick={() => handleProjectFromVerse(v.verse)}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors cursor-pointer flex items-start gap-2.5 ${
+                    className={`group w-full text-left px-3 py-3 transition-colors cursor-pointer flex items-start gap-3 rounded-lg ${
                       isLive
-                        ? "border-sky-400 bg-[#1a2940] shadow-[0_0_0_1px_rgba(56,189,248,0.35)]"
-                        : "border-slate-800 bg-[#161f2e] hover:border-slate-600 hover:bg-[#1a2436]"
+                        ? "bg-[#d4b47b]/[0.12] ring-1 ring-inset ring-[#d4b47b]/45"
+                        : "hover:bg-white/[0.04]"
                     }`}
                   >
                     <span
-                      className={`font-mono-tabular text-xs font-bold pt-0.5 shrink-0 ${
-                        isLive ? "text-amber-300" : "text-sky-400"
+                      className={`font-mono-tabular text-xs font-semibold pt-0.5 shrink-0 w-5 ${
+                        isLive ? "text-[#d4b47b]" : "text-zinc-500 group-hover:text-[#d4b47b]"
                       }`}
                     >
                       {String(v.verse).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-xs sm:text-[13px] leading-snug text-slate-100">
+                      <p className="text-[13px] leading-relaxed text-[#f5f2eb] scripture-ml">
                         {v.text}
                       </p>
                       {sec && (
-                        <p className="text-xs leading-snug text-slate-400 scripture-ml">
+                        <p className="text-xs leading-relaxed text-zinc-400 scripture-ml">
                           {sec}
                         </p>
                       )}
                     </div>
-                    {isLive && (
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">
+                    {isLive ? (
+                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400 pt-0.5">
                         LIVE
                       </span>
+                    ) : (
+                      <Play
+                        className="h-3.5 w-3.5 shrink-0 text-[#d4b47b] opacity-0 group-hover:opacity-100 mt-1 transition-opacity fill-current"
+                        aria-hidden="true"
+                      />
                     )}
                   </button>
                 );

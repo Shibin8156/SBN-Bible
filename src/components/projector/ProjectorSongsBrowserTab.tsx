@@ -251,13 +251,13 @@ export function ProjectorSongsBrowserTab({
         className={`shrink-0 transition-all duration-200 ease-out ${
           controlsHidden
             ? "max-h-0 opacity-0 pointer-events-none overflow-hidden pb-0 border-b-0"
-            : "max-h-[240px] opacity-100 space-y-2 border-b border-slate-800/70 pb-2.5"
+            : "max-h-[240px] opacity-100 space-y-2 border-b border-white/[0.07] pb-2.5"
         }`}
       >
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#d4b47b]"
               aria-hidden="true"
             />
             <input
@@ -271,7 +271,7 @@ export function ProjectorSongsBrowserTab({
                   ? "ഗാനത്തിന്റെ പേര്, Manglish അല്ലെങ്കിൽ വരികൾ തിരയുക..."
                   : "Search 4,936 songs, Manglish, Malayalam, or lyrics..."
               }
-              className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.1] bg-[#0a0a0d] pl-8 pr-8 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none transition-colors"
             />
             {query && (
               <button
@@ -279,7 +279,7 @@ export function ProjectorSongsBrowserTab({
                 tabIndex={controlsHidden ? -1 : undefined}
                 onClick={() => setQuery("")}
                 aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear song search"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -290,22 +290,22 @@ export function ProjectorSongsBrowserTab({
             tabIndex={controlsHidden ? -1 : undefined}
             data-testid="projector-new-custom-song-btn"
             onClick={() => setCreatorOpen((o) => !o)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
               creatorOpen
-                ? "border-amber-400 bg-amber-400 text-slate-950 font-semibold"
-                : "border-slate-700/80 bg-[#0b1018] text-slate-200 hover:border-slate-500"
+                ? "border-[#d4b47b] bg-[#d4b47b] text-[#14100b] font-semibold"
+                : "border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-[#d4b47b]/50 hover:text-white"
             }`}
           >
             {creatorOpen ? (
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Plus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
             )}
             <span>{isMl ? "പുതിയ ഗാനം" : "New Song"}</span>
           </button>
         </div>
 
-        <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-800 bg-[#080c12] p-0.5 gap-0.5">
+        <div className="inline-flex flex-wrap items-center rounded-lg border border-white/[0.08] bg-[#0a0a0d] p-0.5 gap-0.5">
           {(
             [
               { id: "all", en: "All", ml: "എല്ലാം" },
@@ -320,10 +320,10 @@ export function ProjectorSongsBrowserTab({
               type="button"
               tabIndex={controlsHidden ? -1 : undefined}
               onClick={() => setCategory(cat.id)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 category === cat.id
-                  ? "bg-slate-800 text-white font-semibold"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/[0.12] text-[#f5f2eb] font-semibold"
+                  : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
               {isMl ? cat.ml : cat.en}
@@ -337,7 +337,7 @@ export function ProjectorSongsBrowserTab({
         <form
           onSubmit={handleCreateSong}
           data-testid="projector-custom-song-form"
-          className="shrink-0 rounded-lg border border-slate-700/80 bg-[#0b1018] p-3 space-y-2 text-xs"
+          className="shrink-0 rounded-xl border border-[#d4b47b]/25 bg-[#0c0c0f] p-3.5 space-y-2.5 text-xs"
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
@@ -346,21 +346,21 @@ export function ProjectorSongsBrowserTab({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder={isMl ? "ഗാനത്തിന്റെ പേര് *" : "Song Title *"}
-              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-white/[0.1] bg-[#141418] px-2.5 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
             />
             <input
               type="text"
               value={newNativeTitle}
               onChange={(e) => setNewNativeTitle(e.target.value)}
               placeholder={isMl ? "മലയാളം പേര് (optional)" : "Malayalam Title (optional)"}
-              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-white/[0.1] bg-[#141418] px-2.5 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
             />
             <input
               type="text"
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
               placeholder="Key (e.g. G)"
-              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-white/[0.1] bg-[#141418] px-2.5 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -374,27 +374,27 @@ export function ProjectorSongsBrowserTab({
                   ? "വരികൾ നൽകുക (ഒഴിഞ്ഞ വരി പുതിയ സ്ലൈഡ് തുടങ്ങും) *"
                   : "Primary lyrics (blank line starts next slide) *"
               }
-              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-white/[0.1] bg-[#141418] px-2.5 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
             />
             <textarea
               rows={3}
               value={newLyricsSecondary}
               onChange={(e) => setNewLyricsSecondary(e.target.value)}
               placeholder="Optional secondary script (Manglish / English)"
-              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-white/[0.1] bg-[#141418] px-2.5 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setCreatorOpen(false)}
-              className="rounded-lg border border-slate-700 px-3 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
+              className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-[11px] font-medium text-zinc-300 hover:bg-white/[0.06] cursor-pointer"
             >
               {isMl ? "റദ്ദാക്കുക" : "Cancel"}
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-amber-400 px-3 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+              className="rounded-lg bg-[#d4b47b] px-3.5 py-1.5 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer"
             >
               {isMl ? "സേവ് ചെയ്ത് പ്രൊജക്ട് ചെയ്യുക" : "Save & Go Live"}
             </button>
@@ -407,7 +407,7 @@ export function ProjectorSongsBrowserTab({
         ref={listScrollRef}
         onScroll={handleListScroll}
         data-testid="projector-songs-results-list"
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 divide-y divide-slate-800/60"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 divide-y divide-white/[0.06]"
       >
         {(category === "all" || category === "custom") &&
           filteredCustomSummaries.map(({ record, summary }) => {
@@ -416,23 +416,23 @@ export function ProjectorSongsBrowserTab({
             return (
               <div
                 key={summary.id}
-                className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
-                  isLive ? "bg-[#1a2940]" : "hover:bg-slate-800/40"
+                className={`flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs rounded-lg transition-colors ${
+                  isLive ? "bg-[#d4b47b]/[0.12]" : "hover:bg-white/[0.035]"
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-amber-200 scripture-ml">
+                  <p className="truncate font-semibold text-[#e6c993] scripture-ml">
                     {summary.nativeTitle || summary.title}
                   </p>
                   {summary.matchedLine && query.trim() && (
-                    <p className="truncate text-[11px] text-sky-200 scripture-ml">
+                    <p className="truncate text-[11px] text-zinc-300 scripture-ml">
                       {findHighlightedParts(
                         summary.matchedLine,
                         query.trim(),
                         hasMalayalamChars(summary.matchedLine) ? "ml" : "en"
                       ).map((seg, i) =>
                         seg.highlight ? (
-                          <mark key={i} className="rounded bg-amber-400/25 px-0.5 text-amber-200">
+                          <mark key={i} className="rounded bg-[#d4b47b]/25 px-0.5 text-[#f2d7a4]">
                             {seg.text}
                           </mark>
                         ) : (
@@ -441,7 +441,7 @@ export function ProjectorSongsBrowserTab({
                       )}
                     </p>
                   )}
-                  <p className="truncate text-[11px] text-slate-400">
+                  <p className="truncate text-[11px] text-zinc-500">
                     Custom · {summary.slideCount} slides
                     {summary.key ? ` · Key ${summary.key}` : ""}
                   </p>
@@ -451,7 +451,7 @@ export function ProjectorSongsBrowserTab({
                     type="button"
                     onClick={() => onDeleteCustomSong(record.id)}
                     aria-label={`Delete ${record.title}`}
-                    className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                    className="p-1.5 text-zinc-500 hover:text-rose-400 cursor-pointer transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -459,16 +459,16 @@ export function ProjectorSongsBrowserTab({
                     type="button"
                     disabled={queued}
                     onClick={() => onQueueSong(summary)}
-                    className="rounded-lg border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-sky-400 disabled:opacity-45 cursor-pointer"
+                    className="rounded-md border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 disabled:opacity-40 cursor-pointer transition-colors"
                   >
-                    {queued ? (isMl ? "ചേർത്തു" : "Queued") : "+ Schedule"}
+                    {queued ? (isMl ? "ചേർത്തു" : "Queued") : "+ Queue"}
                   </button>
                   <button
                     type="button"
                     onClick={() => onGoLiveSong(summary, customSongToDetail(record))}
-                    className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#d4b47b] px-2.5 py-1.5 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer transition-colors"
                   >
-                    <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
+                    <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                     <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
                   </button>
                 </div>
@@ -478,12 +478,12 @@ export function ProjectorSongsBrowserTab({
 
         {category !== "custom" &&
           (loading ? (
-            <div className="flex items-center justify-center py-10 text-xs text-slate-400 gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+            <div className="flex items-center justify-center py-12 text-xs text-zinc-400 gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-[#d4b47b]" />
               <span>{isMl ? "ഗാനങ്ങൾ തിരയുന്നു..." : "Searching song archive..."}</span>
             </div>
           ) : results.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-400">
+            <p className="py-12 text-center text-xs text-zinc-400">
               {isMl ? "ഗാനങ്ങളൊന്നും കണ്ടെത്തിയില്ല." : "No matching songs found."}
             </p>
           ) : (
@@ -493,23 +493,25 @@ export function ProjectorSongsBrowserTab({
               return (
                 <div
                   key={item.id}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
-                    isLive ? "bg-[#1a2940]" : "hover:bg-slate-800/40"
+                  className={`flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs rounded-lg transition-colors ${
+                    isLive
+                      ? "bg-[#d4b47b]/[0.12] ring-1 ring-inset ring-[#d4b47b]/40"
+                      : "hover:bg-white/[0.035]"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-slate-100 scripture-ml">
+                    <p className="truncate font-semibold text-[#f5f2eb] scripture-ml">
                       {item.nativeTitle || item.title}
                     </p>
                     {item.matchedLine && query.trim() && (
-                      <p className="truncate text-[11px] text-sky-200 scripture-ml">
+                      <p className="truncate text-[11px] text-zinc-300 scripture-ml">
                         {findHighlightedParts(
                           item.matchedLine,
                           query.trim(),
                           hasMalayalamChars(item.matchedLine) ? "ml" : "en"
                         ).map((seg, i) =>
                           seg.highlight ? (
-                            <mark key={i} className="rounded bg-amber-400/25 px-0.5 text-amber-200">
+                            <mark key={i} className="rounded bg-[#d4b47b]/25 px-0.5 text-[#f2d7a4]">
                               {seg.text}
                             </mark>
                           ) : (
@@ -518,12 +520,12 @@ export function ProjectorSongsBrowserTab({
                         )}
                       </p>
                     )}
-                    <p className="truncate text-[11px] text-slate-400">
+                    <p className="truncate text-[11px] text-zinc-500">
                       {item.nativeTitle && item.nativeTitle !== item.title
                         ? `${item.title} · `
                         : ""}
                       {isMl ? item.categoryLabelMl : item.categoryLabelEn} ·{" "}
-                      {item.slideCount} slides
+                      <span className="font-mono-tabular">{item.slideCount}</span> slides
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -531,18 +533,22 @@ export function ProjectorSongsBrowserTab({
                       type="button"
                       disabled={queued}
                       onClick={() => onQueueSong(item)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-sky-400 disabled:opacity-45 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 disabled:opacity-40 cursor-pointer transition-colors"
                     >
-                      <ListPlus className="h-3 w-3 text-sky-400" aria-hidden="true" />
-                      <span>{queued ? (isMl ? "ചേർത്തു" : "Queued") : isMl ? "ക്രമം" : "Schedule"}</span>
+                      <ListPlus className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                      <span>{queued ? (isMl ? "ചേർത്തു" : "Queued") : isMl ? "ക്രമം" : "Queue"}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onGoLiveSong(item)}
-                      className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+                        isLive
+                          ? "bg-emerald-500 text-[#09110d]"
+                          : "bg-white/[0.08] text-[#f5f2eb] hover:bg-[#d4b47b] hover:text-[#14100b]"
+                      }`}
                     >
-                      <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
-                      <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
+                      <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                      <span>{isLive ? "LIVE" : isMl ? "ലൈവ്" : "Go Live"}</span>
                     </button>
                   </div>
                 </div>

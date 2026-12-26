@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Bell, Maximize2, Minimize2, X } from "lucide-react";
 import crossSanctuaryImg from "../assets/images/projector_cross_light_1796440009727.jpg";
 import starryGalileeImg from "../assets/images/projector_night_sky_1796440009311.jpg";
@@ -18,6 +18,7 @@ import {
   buildProjectorOutputPath,
   clampSlideIndex,
   formatCountdownRemaining,
+  formatSpeakerTimer,
   getOrCreateProjectorRoomId,
   getProjectorFooterTitle,
   getSlideCountFromState,
@@ -242,10 +243,12 @@ export function ProjectorScreen({
   embedded = false,
 }: ProjectorScreenProps) {
   const prefersReducedMotion = useReducedMotion();
-  const isStageView =
-    standalone &&
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("view") === "stage";
+  const viewParam =
+    standalone && typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("view")
+      : null;
+  const isStageView = viewParam === "stage";
+  const isBroadcastView = viewParam === "broadcast";
   const [activeRoomId, setActiveRoomId] = useState<string>(() =>
     standalone ? getOrCreateProjectorRoomId() : "default-room"
   );
@@ -328,15 +331,15 @@ export function ProjectorScreen({
 
   const active = standalone ? liveState : state ?? liveState;
 
-  // Tick smoothly whenever a pre-service countdown timer is active or Stage Monitor clock is shown
+  // Tick smoothly whenever a countdown/speaker timer is active or Stage Monitor clock is shown
   useEffect(() => {
-    if (!active.countdownEndsAt && !isStageView) return;
+    if (!active.countdownEndsAt && !active.speakerTimerEndsAt && !isStageView) return;
     setNowMs(Date.now());
     const id = window.setInterval(() => {
       setNowMs(Date.now());
-    }, active.countdownEndsAt ? 500 : 1000);
+    }, active.countdownEndsAt || active.speakerTimerEndsAt ? 500 : 1000);
     return () => window.clearInterval(id);
-  }, [active.countdownEndsAt, isStageView]);
+  }, [active.countdownEndsAt, active.speakerTimerEndsAt, isStageView]);
 
   const totalSlides = getSlideCountFromState(active);
   const safeIndex = clampSlideIndex(active.slideIndex, totalSlides);
@@ -359,8 +362,9 @@ export function ProjectorScreen({
   const isLowerThird = layoutPosition === "lower-third";
   const isUpper = layoutPosition === "upper";
   const countdownText = formatCountdownRemaining(active.countdownEndsAt, nowMs);
+  const speakerTimer = formatSpeakerTimer(active.speakerTimerEndsAt, nowMs);
   const transitionDuration =
-    prefersReducedMotion || active.transitionMode === "instant" ? 0 : 0.22;
+    embedded || prefersReducedMotion || active.transitionMode === "instant" ? 0 : 0.2;
 
   let backgroundClass = "bg-[#080808] text-[#faf7f2]";
   let accentTextClass = "text-[#e5c384]";
@@ -422,12 +426,85 @@ export function ProjectorScreen({
       window.history.replaceState(
         null,
         "",
-        buildProjectorOutputPath(clean, isStageView ? "stage" : "projector")
+        buildProjectorOutputPath(
+          clean,
+          isStageView ? "stage" : isBroadcastView ? "broadcast" : "projector"
+        )
       );
     } catch {
       // Continue switching room in-memory
     }
     setActiveRoomId(clean);
+  }
+
+  // Broadcast Stream Overlay Mode (?view=broadcast for OBS / vMix / Livestream Lower Third & Chroma Key)
+  if (isBroadcastView) {
+    const broadcastTheme = active.broadcastTheme || "lower-third-dark";
+    const isChromaGreen = broadcastTheme === "chroma-green";
+    const isTransparentKey = broadcastTheme === "transparent-key";
+    const hideBroadcastText = active.mode !== "live" || totalSlides === 0;
+
+    return (
+      <div
+        data-testid="projector-broadcast-screen"
+        data-broadcast-theme={broadcastTheme}
+        onDoubleClick={handleCanvasDoubleClick}
+        className={`relative h-dvh w-full flex flex-col justify-end p-5 sm:p-10 overflow-hidden select-none ${
+          isChromaGreen
+            ? "bg-[#00b140]"
+            : isTransparentKey
+              ? "bg-transparent"
+              : "bg-[#070b11]"
+        }`}
+      >
+        {!hideBroadcastText && (
+          <motion.div
+            key={`broadcast-${active.contentKind}-${active.songId ?? "x"}-${safeIndex}`}
+            initial={transitionDuration === 0 ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
+            className={`w-full max-w-6xl mx-auto rounded-2xl px-6 py-4 sm:px-9 sm:py-5 text-center ${
+              isChromaGreen
+                ? "bg-black/78 border border-white/15 shadow-2xl"
+                : isTransparentKey
+                  ? "bg-black/72 border border-white/15 shadow-2xl backdrop-blur-md"
+                  : "bg-[#0b111b]/94 border border-white/14 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-md"
+            }`}
+          >
+            {isScripture && (
+              <p className="mb-1 text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-[#edd097]">
+                {active.songTitle}
+                {active.songAuthor ? ` · ${active.songAuthor}` : ""}
+              </p>
+            )}
+            {showPrimary && primaryText && (
+              <p className="whitespace-pre-line font-semibold text-white text-[clamp(1.25rem,2.5vw,2.15rem)] leading-[1.42] drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] font-[family-name:var(--font-sans-ml)]">
+                {primaryText}
+              </p>
+            )}
+            {showSecondary && secondaryText && (
+              <p className="mt-1.5 whitespace-pre-line font-medium text-[#edd097] text-[clamp(0.95rem,1.65vw,1.35rem)] leading-[1.4]">
+                {secondaryText}
+              </p>
+            )}
+          </motion.div>
+        )}
+
+        {/* Subtle Broadcast Indicator (hover-only so clean on stream) */}
+        <div className="opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-white/20 bg-black/80 px-2.5 py-1 text-[11px] text-slate-200">
+          <span className="font-mono-tabular">
+            Broadcast · {activeRoomId} · {sseConnected ? "Synced" : "Syncing"}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            className="rounded bg-white/15 px-2 py-0.5 font-semibold text-white hover:bg-white/25 cursor-pointer"
+          >
+            {isFullscreen ? "Exit" : "Fullscreen"}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   // Stage / Confidence Monitor Mode (for Worship Leader, Choir, or Pastor on Stage)
@@ -479,6 +556,19 @@ export function ProjectorScreen({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            {speakerTimer && (
+              <span
+                data-testid="stage-speaker-timer"
+                className={`rounded-lg border px-3 py-1 font-mono-tabular text-base font-bold ${
+                  speakerTimer.overtime
+                    ? "border-rose-400/60 bg-rose-500/25 text-rose-200 animate-pulse"
+                    : "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                }`}
+              >
+                {active.speakerTimerLabel ? `${active.speakerTimerLabel}: ` : ""}
+                {speakerTimer.display}
+              </span>
+            )}
             {countdownText && (
               <span className="rounded-lg border border-amber-400/40 bg-amber-400/15 px-3 py-1 font-mono-tabular text-base font-bold text-amber-300">
                 ⏱ {countdownText}
@@ -533,7 +623,7 @@ export function ProjectorScreen({
           </div>
         </section>
 
-        {/* Bottom Split: Next Slide Preview + Alert / Room */}
+        {/* Bottom Split: Next Slide Preview + Private Booth Whisper / Alert */}
         <footer className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="md:col-span-2 rounded-2xl border border-slate-800 bg-[#0d1420] px-5 py-3.5">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
@@ -544,13 +634,22 @@ export function ProjectorScreen({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3.5 flex flex-col justify-between">
+          <div
+            data-testid="stage-whisper-card"
+            className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
+              active.stageNote?.trim()
+                ? "border-amber-400/55 bg-amber-400/12"
+                : "border-slate-800 bg-[#0d1420]"
+            }`}
+          >
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-400 mb-1">
-                Stage Notice
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
               </p>
-              <p className="text-xs sm:text-sm font-medium text-slate-200">
-                {active.alertBanner?.trim() || "No active sanctuary alert."}
+              <p className="text-sm sm:text-base font-semibold text-white">
+                {active.stageNote?.trim() ||
+                  active.alertBanner?.trim() ||
+                  "No private booth cue right now."}
               </p>
             </div>
             <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
@@ -611,10 +710,27 @@ export function ProjectorScreen({
             src={backdropImage}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
+              active.backdropMotion !== false && !prefersReducedMotion && !embedded
+                ? "explore-ken-burns"
+                : ""
+            }`}
           />
-          <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${scrimClass}`} />
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 transition-colors ${
+              active.textReadabilityBoost ? "bg-black/82 backdrop-blur-[3px]" : scrimClass
+            }`}
+          />
         </>
+      )}
+
+      {/* Living Sanctuary Ambient Motion Light (when backdrop motion enabled & not light-paper) */}
+      {active.backdropMotion !== false && !isLightPaper && !prefersReducedMotion && !embedded && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-30 bg-[radial-gradient(ellipse_at_50%_18%,rgba(237,208,151,0.18),transparent_62%)]"
+        />
       )}
 
       {/* Subtle Edge Framing */}
@@ -647,16 +763,14 @@ export function ProjectorScreen({
         </div>
       </div>
 
-      {/* Main Content Area by Mode with Smooth Crossfade */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={slideKey}
-          initial={transitionDuration === 0 ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={transitionDuration === 0 ? undefined : { opacity: 0, y: -3 }}
-          transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 flex-1 min-h-0 flex flex-col overflow-y-auto py-1.5 sm:py-2"
-        >
+      {/* Main Content Area by Mode (non-blocking transition so preview never hangs) */}
+      <motion.div
+        key={slideKey}
+        initial={transitionDuration === 0 ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 flex-1 min-h-0 flex flex-col overflow-y-auto py-1.5 sm:py-2"
+      >
           {active.mode === "clear" ? (
             countdownText ? (
               <div className="m-auto text-center space-y-1.5 px-4">
@@ -826,8 +940,7 @@ export function ProjectorScreen({
               )}
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
 
       {/* Optional Non-Intrusive Sanctuary Notice / Nursery Alert Strip */}
       {active.alertBanner?.trim() && (

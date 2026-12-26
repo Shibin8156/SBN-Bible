@@ -234,6 +234,71 @@ body {
   display: none;
 }
 
+@keyframes explore-ken-burns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-1%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes explore-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes explore-sheen {
+  from {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+  }
+  to {
+    transform: translate3d(220%, 0, 0) skewX(-18deg);
+  }
+}
+
+.explore-ken-burns {
+  animation: explore-ken-burns 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+.explore-orbit-slow {
+  animation: explore-orbit-spin 60s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.explore-card-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.explore-card-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(232, 203, 146, 0.22) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  pointer-events: none;
+}
+
+.explore-card-sheen:hover::after {
+  animation: explore-sheen 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

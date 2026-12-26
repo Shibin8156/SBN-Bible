@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import type { Locale, NavTab, ThemeMode } from "../types/bible";
+import type { Locale, NavTab } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
 import {
   BIBLE_DESKTOP_TABS,
@@ -10,7 +10,6 @@ import {
   type SongsNavCounts,
   type SongsNavSection,
 } from "../lib/songs-nav";
-import { PWAInstallButton } from "./PWAInstallButton";
 import sbnBibleLogoUrl from "../assets/images/sbn_bible_logo_1794760444933.jpg";
 import {
   BookOpen,
@@ -21,39 +20,34 @@ import {
   GraduationCap,
   Home,
   LayoutGrid,
-  Moon,
   Music,
+  Radio,
   Scale,
   Search,
-  Sun,
   X,
 } from "lucide-react";
 
 interface Props {
   locale: Locale;
-  theme: ThemeMode;
   activeTab: NavTab;
   songsSection: SongsNavSection;
   songsCounts: SongsNavCounts;
   onNavigate: (tab: NavTab) => void;
   onSelectSongsSection: (section: SongsNavSection) => void;
   onOpenSongsSearch: () => void;
-  onToggleLocale: () => void;
-  onToggleTheme: () => void;
+  onOpenSbnLive: () => void;
   chromeHidden?: boolean;
 }
 
 export function AppHeader({
   locale,
-  theme,
   activeTab,
   songsSection,
   songsCounts,
   onNavigate,
   onSelectSongsSection,
   onOpenSongsSearch,
-  onToggleLocale,
-  onToggleTheme,
+  onOpenSbnLive,
   chromeHidden = false,
 }: Props) {
   const copy = UI_COPY[locale];
@@ -267,8 +261,8 @@ export function AppHeader({
                 })}
           </nav>
 
-          {/* Zone 3 (Top Right): SBN SONGS Brand Tab + Install, Theme & Language Controls */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Zone 3 (Top Right): SBN SONGS Brand Tab + SBN Live Projection Launcher */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               data-testid="sbn-songs-brand-tab"
@@ -294,31 +288,20 @@ export function AppHeader({
               </span>
             </button>
 
-            <PWAInstallButton locale={locale} />
-
             <button
               type="button"
-              data-testid="theme-toggle-btn"
-              onClick={onToggleTheme}
-              title={theme === "dark" ? "Light Mode" : "Dark Mode"}
-              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+              data-testid="sbn-live-header-btn"
+              onClick={() => {
+                setMobileMoreOpen(false);
+                onOpenSbnLive();
+              }}
+              aria-label={locale === "ml" ? "SBN ലൈവ് പ്രൊജക്ടർ തുറക്കുക" : "Open SBN Live Projector"}
+              title={locale === "ml" ? "SBN ലൈവ് (ബൈബിൾ & ഗാനങ്ങൾ)" : "SBN Live — Bible & Song Projection"}
+              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[#c7a46b]/45 bg-[#1b1815] dark:bg-[#f3efe8] px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-bold tracking-[0.04em] text-[#f4efe6] dark:text-[#1b1815] shadow-xs hover:border-[#d4b47b] hover:opacity-92 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
-              {theme === "dark" ? (
-                <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
-              ) : (
-                <Moon className="h-3.5 w-3.5 text-[#1b1815]" aria-hidden="true" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleLocale}
-              title={locale === "en" ? "മലയാളം (Malayalam)" : "English"}
-              aria-label={locale === "en" ? "Switch to Malayalam" : "Switch to English"}
-              className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center text-xs font-semibold rounded-full border border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
-            >
-              {locale === "en" ? "മ" : "E"}
+              <Radio className="h-3.5 w-3.5 text-[#d4b47b] dark:text-[#9a743b] shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">SBN Live</span>
+              <span className="sm:hidden">Live</span>
             </button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ListPlus, Play } from "lucide-react";
+import { Eraser, ListPlus, MessageSquare, Play } from "lucide-react";
 import type { Locale } from "../../types/bible";
 import {
   WORSHIP_STAGE_TEMPLATES,
@@ -10,16 +10,35 @@ import {
 
 interface ProjectorStageNotesTabProps {
   locale: Locale;
+  currentStageNote: string;
+  onSendStageWhisper: (note: string) => void;
   onProjectCustom: (patch: Partial<ProjectorState>) => void;
   onAddScheduleItem: (item: WorshipScheduleItem) => void;
 }
 
+const WHISPER_PRESETS_EN = [
+  "Repeat Chorus 2x",
+  "Slow down · Prayer",
+  "2 mins remaining",
+  "Stand by for Scripture",
+];
+
+const WHISPER_PRESETS_ML = [
+  "പല്ലവി 2 തവണ ആവർത്തിക്കുക",
+  "പ്രാർത്ഥനയ്ക്കായി മന്ദഗതിയിൽ",
+  "2 മിനിറ്റ് കൂടി",
+  "വേദവായനയ്ക്കായി ഒരുങ്ങുക",
+];
+
 export function ProjectorStageNotesTab({
   locale,
+  currentStageNote,
+  onSendStageWhisper,
   onProjectCustom,
   onAddScheduleItem,
 }: ProjectorStageNotesTabProps) {
   const isMl = locale === "ml";
+  const [whisperDraft, setWhisperDraft] = useState(currentStageNote);
 
   const [title, setTitle] = useState("Sunday Notices");
   const [primaryText, setPrimaryText] = useState(
@@ -70,28 +89,91 @@ export function ProjectorStageNotesTab({
   return (
     <div
       data-testid="projector-stage-notes-tab"
-      className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto pr-1"
+      className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto pr-1"
     >
+      {/* Private Booth Whisper -> Stage Monitor & Remote Only (Hidden from Audience) */}
+      <div className="rounded-xl border border-[#d4b47b]/30 bg-[#d4b47b]/[0.06] p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {isMl ? "സ്റ്റേജ് വിസ്പർ (സ്റ്റേജിൽ മാത്രം)" : "Stage Whisper (Hidden from Audience)"}
+            </span>
+          </div>
+          {currentStageNote.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                setWhisperDraft("");
+                onSendStageWhisper("");
+              }}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer"
+            >
+              <Eraser className="h-3 w-3" aria-hidden="true" />
+              <span>{isMl ? "മായ്ക്കുക" : "Clear"}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(isMl ? WHISPER_PRESETS_ML : WHISPER_PRESETS_EN).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setWhisperDraft(preset);
+                onSendStageWhisper(preset);
+              }}
+              className="rounded-md border border-white/[0.1] bg-[#0a0a0d] px-2.5 py-1 text-[11px] text-zinc-200 hover:border-[#d4b47b]/60 hover:text-white cursor-pointer transition-colors"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            data-testid="stage-whisper-input"
+            value={whisperDraft}
+            onChange={(e) => setWhisperDraft(e.target.value)}
+            placeholder={
+              isMl ? "ഗായകസംഘത്തിനോ പാസ്റ്റർക്കോ സന്ദേശം..." : "Private note for stage / speaker..."
+            }
+            aria-label="Private stage whisper message"
+            className="flex-1 rounded-lg border border-white/[0.1] bg-[#0a0a0d] px-3 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
+          />
+          <button
+            type="button"
+            data-testid="send-stage-whisper-btn"
+            onClick={() => onSendStageWhisper(whisperDraft.trim())}
+            className="rounded-lg bg-[#d4b47b] px-3.5 py-2 text-xs font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer whitespace-nowrap transition-colors"
+          >
+            {isMl ? "അയയ്ക്കുക" : "Send to Stage"}
+          </button>
+        </div>
+      </div>
+
       {/* 1-Click Church Liturgy Templates */}
-      <div className="space-y-1.5">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+      <div className="space-y-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
           {isMl ? "സഭാ പ്രാർത്ഥനകളും ക്രമങ്ങളും" : "Church Worship Templates (EN + ML)"}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {WORSHIP_STAGE_TEMPLATES.map((tpl) => (
             <div
               key={tpl.id}
-              className="rounded-xl border border-slate-800 bg-[#0d121b] p-2.5 flex items-center justify-between gap-2"
+              className="rounded-xl border border-white/[0.08] bg-[#16161a] p-3 flex items-center justify-between gap-2 hover:border-white/15 transition-colors"
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-white">
+                <p className="truncate text-xs font-semibold text-[#f5f2eb]">
                   {isMl ? tpl.labelMl : tpl.labelEn}
                 </p>
-                <p className="truncate text-[11px] text-slate-400">
+                <p className="truncate text-[11px] text-zinc-500">
                   {tpl.slides.length} slides · Bilingual
                 </p>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() =>
@@ -104,7 +186,8 @@ export function ProjectorStageNotesTab({
                     })
                   }
                   title="Add template to Schedule"
-                  className="rounded-lg border border-slate-700 p-1.5 text-sky-300 hover:border-sky-400 cursor-pointer"
+                  aria-label={`Add ${tpl.labelEn} to Schedule`}
+                  className="rounded-md border border-white/[0.1] p-1.5 text-zinc-300 hover:border-[#d4b47b]/60 hover:text-[#d4b47b] cursor-pointer transition-colors"
                 >
                   <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -127,7 +210,7 @@ export function ProjectorStageNotesTab({
                       updatedAt: Date.now(),
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#d4b47b] px-2.5 py-1.5 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer transition-colors"
                 >
                   <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                   <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
@@ -139,8 +222,8 @@ export function ProjectorStageNotesTab({
       </div>
 
       {/* Custom Announcements / Sermon Notes Builder */}
-      <div className="border-t border-slate-800/70 pt-3 space-y-2.5">
-        <p className="text-[11px] font-semibold text-slate-300">
+      <div className="border-t border-white/[0.07] pt-3.5 space-y-2.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
           {isMl ? "പ്രത്യേക അറിയിപ്പ് / സന്ദേശ കുറിപ്പ്" : "Custom Announcement / Sermon Outline"}
         </p>
         <input
@@ -149,7 +232,7 @@ export function ProjectorStageNotesTab({
           onChange={(e) => setTitle(e.target.value)}
           placeholder={isMl ? "തലക്കെട്ട്..." : "Slide Title..."}
           aria-label="Custom note title"
-          className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+          className="w-full rounded-lg border border-white/[0.1] bg-[#0a0a0d] px-3 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <textarea
@@ -162,7 +245,7 @@ export function ProjectorStageNotesTab({
                 : "Primary slides (blank line creates next slide)..."
             }
             aria-label="Primary custom slides"
-            className="w-full rounded-lg border border-slate-700 bg-[#121925] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+            className="w-full rounded-lg border border-white/[0.1] bg-[#0a0a0d] px-3 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
           />
           <textarea
             rows={4}
@@ -174,22 +257,22 @@ export function ProjectorStageNotesTab({
                 : "Optional secondary language / Malayalam slides..."
             }
             aria-label="Secondary custom slides"
-            className="w-full rounded-lg border border-slate-700 bg-[#121925] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+            className="w-full rounded-lg border border-white/[0.1] bg-[#0a0a0d] px-3 py-2 text-xs text-[#f5f2eb] placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
           />
         </div>
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={handleQueueCustom}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 py-2 text-xs font-medium text-zinc-200 hover:border-[#d4b47b]/50 cursor-pointer transition-colors"
           >
-            <ListPlus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-            <span>{isMl ? "+ ഷെഡ്യൂൾ" : "+ Schedule"}</span>
+            <ListPlus className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+            <span>{isMl ? "ക്രമം" : "Add to Queue"}</span>
           </button>
           <button
             type="button"
             onClick={handleProjectNow}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4b47b] px-4 py-2 text-xs font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer transition-colors"
           >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             <span>{isMl ? "പ്രൊജക്ട് ചെയ്യുക" : "Go Live Now"}</span>

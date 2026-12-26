@@ -19,6 +19,12 @@ export type ProjectorBackdropId =
   | "sanctuary-pavilion";
 export type ProjectorTextScale = "sm" | "md" | "lg" | "xl";
 export type ProjectorScriptMode = "both" | "primary" | "secondary";
+export type ProjectorBroadcastTheme = "lower-third-dark" | "chroma-green" | "transparent-key";
+
+export type ProjectorRemoteCommand =
+  | { type: "step"; delta: number }
+  | { type: "goto"; slideIndex: number }
+  | { type: "mode"; mode: ProjectorDisplayMode };
 
 export interface ProjectorState {
   songId: number | null;
@@ -39,6 +45,13 @@ export interface ProjectorState {
   showSlideCounter: boolean;
   churchHeader: string;
   alertBanner: string;
+  stageNote: string;
+  speakerTimerEndsAt: number | null;
+  speakerTimerLabel: string;
+  broadcastTheme: ProjectorBroadcastTheme;
+  backdropMotion: boolean;
+  textReadabilityBoost: boolean;
+  remoteControlEnabled: boolean;
   countdownEndsAt: number | null;
   countdownLabel: string;
   updatedAt: number;
@@ -87,15 +100,20 @@ export function getOrCreateProjectorRoomId(): string {
   }
 }
 
-export type ProjectorOutputViewMode = "projector" | "stage";
+export type ProjectorOutputViewMode = "projector" | "stage" | "broadcast" | "remote";
 
 export function buildProjectorOutputPath(
   roomId: string,
   viewMode: ProjectorOutputViewMode = "projector"
 ): string {
   const safe = sanitizeProjectorRoomId(roomId) || "sbn-live";
+  if (viewMode === "remote") {
+    return `/?remote=1&room=${encodeURIComponent(safe)}`;
+  }
   const base = `/?projector=1&room=${encodeURIComponent(safe)}`;
-  return viewMode === "stage" ? `${base}&view=stage` : base;
+  if (viewMode === "stage") return `${base}&view=stage`;
+  if (viewMode === "broadcast") return `${base}&view=broadcast`;
+  return base;
 }
 
 export type DisplayExtensionStatus = "extended" | "single-or-mirrored" | "unknown";
@@ -130,6 +148,13 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   showSlideCounter: true,
   churchHeader: CHURCH_NAME_DISPLAY,
   alertBanner: "",
+  stageNote: "",
+  speakerTimerEndsAt: null,
+  speakerTimerLabel: "Speaker Timer",
+  broadcastTheme: "lower-third-dark",
+  backdropMotion: true,
+  textReadabilityBoost: false,
+  remoteControlEnabled: true,
   countdownEndsAt: null,
   countdownLabel: "Worship Service Begins In",
   updatedAt: 0,
@@ -334,6 +359,88 @@ export function formatCountdownRemaining(
   const mins = Math.floor(remainingSec / 60);
   const secs = remainingSec % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function formatSpeakerTimer(
+  endsAt: number | null,
+  nowMs: number = Date.now()
+): { display: string; overtime: boolean } | null {
+  if (!endsAt || !Number.isFinite(endsAt)) return null;
+  const diffSec = Math.round((endsAt - nowMs) / 1000);
+  const overtime = diffSec < 0;
+  const absSec = Math.abs(diffSec);
+  const mins = Math.floor(absSec / 60);
+  const secs = absSec % 60;
+  const clock = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  return {
+    display: overtime ? `-${clock}` : clock,
+    overtime,
+  };
+}
+
+export function applyRemoteProjectorCommand(
+  state: ProjectorState,
+  command: ProjectorRemoteCommand,
+  nowMs: number = Date.now()
+): { applied: boolean; state: ProjectorState; reason?: string } {
+  if (state.remoteControlEnabled === false) {
+    return {
+      applied: false,
+      state,
+      reason: "Remote control is locked by the booth operator.",
+    };
+  }
+
+  const total = getSlideCountFromState(state);
+  if (command.type === "step") {
+    const delta = Number.isFinite(command.delta) ? Math.trunc(command.delta) : 0;
+    if (total <= 0) {
+      return { applied: false, state, reason: "No active slides loaded." };
+    }
+    const nextIdx = clampSlideIndex(state.slideIndex + delta, total);
+    return {
+      applied: true,
+      state: {
+        ...state,
+        slideIndex: nextIdx,
+        mode: "live",
+        updatedAt: nowMs,
+      },
+    };
+  }
+
+  if (command.type === "goto") {
+    if (total <= 0) {
+      return { applied: false, state, reason: "No active slides loaded." };
+    }
+    const nextIdx = clampSlideIndex(command.slideIndex, total);
+    return {
+      applied: true,
+      state: {
+        ...state,
+        slideIndex: nextIdx,
+        mode: "live",
+        updatedAt: nowMs,
+      },
+    };
+  }
+
+  if (command.type === "mode") {
+    const validModes: ProjectorDisplayMode[] = ["live", "black", "clear", "logo"];
+    if (!validModes.includes(command.mode)) {
+      return { applied: false, state, reason: "Invalid display mode." };
+    }
+    return {
+      applied: true,
+      state: {
+        ...state,
+        mode: command.mode,
+        updatedAt: nowMs,
+      },
+    };
+  }
+
+  return { applied: false, state, reason: "Unsupported remote command." };
 }
 
 export function addSongToSetlist(setlist: SongSummary[], song: SongSummary): SongSummary[] {
@@ -782,10 +889,63 @@ export function publishProjectorState(state: ProjectorState, roomId?: string): v
   }
 }
 
+export async function sendRemoteProjectorCommand(
+  roomId: string,
+  command: ProjectorRemoteCommand
+): Promise<{ ok: boolean; error?: string; state?: ProjectorState }> {
+  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
+  try {
+    const res = await fetch("/api/projector/command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ room: activeRoom, command }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+      state?: ProjectorState;
+    } | null;
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data?.error || "Unable to send remote command.",
+        state: data?.state,
+      };
+    }
+    if (data?.state) {
+      try {
+        window.localStorage.setItem(PROJECTOR_STORAGE_KEY, JSON.stringify(data.state));
+      } catch {
+        // Ignore storage restrictions
+      }
+      if (typeof BroadcastChannel !== "undefined") {
+        try {
+          const ch = new BroadcastChannel(PROJECTOR_CHANNEL_NAME);
+          ch.postMessage(data.state);
+          ch.close();
+        } catch {
+          // Ignore BroadcastChannel error
+        }
+      }
+    }
+    return { ok: true, state: data?.state };
+  } catch {
+    // Offline/local fallback via stored state + BroadcastChannel
+    const current = readStoredProjectorState();
+    const res = applyRemoteProjectorCommand(current, command);
+    if (!res.applied) {
+      return { ok: false, error: res.reason };
+    }
+    publishProjectorState(res.state, activeRoom);
+    return { ok: true, state: res.state };
+  }
+}
+
 export function subscribeProjectorState(
   onState: (state: ProjectorState) => void,
   roomId?: string,
-  onConnectionChange?: (connected: boolean) => void
+  onConnectionChange?: (connected: boolean) => void,
+  role: "output" | "remote" | "console" = "output"
 ): () => void {
   if (typeof window === "undefined") return () => {};
 
@@ -838,7 +998,9 @@ export function subscribeProjectorState(
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (es) return;
     try {
-      es = new EventSource(`/api/projector/stream?room=${encodeURIComponent(activeRoom)}`);
+      es = new EventSource(
+        `/api/projector/stream?room=${encodeURIComponent(activeRoom)}&role=${encodeURIComponent(role)}`
+      );
       es.onopen = () => {
         onConnectionChange?.(true);
       };

@@ -42,7 +42,9 @@ import {
   searchSongsIndex,
 } from "./src/lib/songs-store.ts";
 import {
+  applyRemoteProjectorCommand,
   sanitizeProjectorRoomId,
+  type ProjectorRemoteCommand,
   type ProjectorState,
 } from "./src/lib/projector-sync.ts";
 import {
@@ -572,6 +574,39 @@ const HELLOAO_MAP: Record<string, { remoteId: string; label: string }> = {
   "en-fbv": { remoteId: "eng_fbv", label: "HelloAO (Free Bible Version)" },
 };
 
+let openBibleNkjvCache: Array<{ abbrev: string; name: string; chapters: string[][] }> | null = null;
+
+async function fetchOpenBibleNkjvChapter(bookId: string, chapter: number): Promise<VerseEntry[] | null> {
+  try {
+    if (!openBibleNkjvCache) {
+      const resp = await fetch(
+        "https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_nkjv.json",
+        { signal: AbortSignal.timeout(12000) }
+      );
+      if (!resp.ok) return null;
+      openBibleNkjvCache = (await resp.json()) as any[];
+    }
+    if (!Array.isArray(openBibleNkjvCache)) return null;
+
+    const bookIdx = CANON_66.findIndex((b) => b.id === bookId);
+    if (bookIdx < 0 || bookIdx >= openBibleNkjvCache.length) return null;
+
+    const bookObj = openBibleNkjvCache[bookIdx];
+    const chapterArr = bookObj?.chapters?.[chapter - 1];
+    if (!Array.isArray(chapterArr)) return null;
+
+    const verses: VerseEntry[] = chapterArr.map((text: string, vIdx: number) => ({
+      verse: vIdx + 1,
+      verseKey: `${bookId}.${chapter}.${vIdx + 1}`,
+      text: typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "",
+    }));
+
+    return verses.length > 0 ? verses : null;
+  } catch {
+    return null;
+  }
+}
+
 const BIBLE_API_TRANS_MAP: Record<string, string> = {
   "en-web": "web",
   "en-kjv": "kjv",
@@ -699,6 +734,17 @@ async function getChapterVerses(
       return {
         verses: fbiVerses,
         sourceNote: "FreeBiblesIndia Malayalam Open Bible (CC BY-SA 4.0)",
+      };
+    }
+  }
+
+  if (translationId === "en-nkjv") {
+    const nkjvVerses = await fetchOpenBibleNkjvChapter(book.id, chapter);
+    if (nkjvVerses && nkjvVerses.length > 0) {
+      chapterFetchCache.set(key, nkjvVerses);
+      return {
+        verses: nkjvVerses,
+        sourceNote: "Open Bible (New King James Version)",
       };
     }
   }
@@ -2081,12 +2127,38 @@ app.get("/api/songs/:id", (req, res) => {
 
 // Endpoints: Room-scoped Worship Projector SSE Sync Relay (bridges partitioned iframes, separate windows, or secondary devices)
 const MAX_PROJECTOR_ROOMS = 200;
+type ProjectorClientRole = "output" | "remote" | "console";
+
 interface ProjectorRoomChannel {
   state: ProjectorState | null;
   updatedAt: number;
-  clients: Set<express.Response>;
+  clients: Map<express.Response, ProjectorClientRole>;
 }
 const projectorRooms = new Map<string, ProjectorRoomChannel>();
+
+function countClientsByRole(room: ProjectorRoomChannel | undefined): {
+  connectedOutputs: number;
+  connectedRemotes: number;
+} {
+  if (!room) return { connectedOutputs: 0, connectedRemotes: 0 };
+  let connectedOutputs = 0;
+  let connectedRemotes = 0;
+  for (const role of room.clients.values()) {
+    if (role === "remote") connectedRemotes += 1;
+    else if (role === "output") connectedOutputs += 1;
+  }
+  return { connectedOutputs, connectedRemotes };
+}
+
+function broadcastRoomState(room: ProjectorRoomChannel): void {
+  if (!room.state) return;
+  const frame = `data: ${JSON.stringify({ state: room.state })}\n\n`;
+  for (const client of room.clients.keys()) {
+    if (!client.writableEnded) {
+      client.write(frame);
+    }
+  }
+}
 
 function getOrCreateProjectorRoom(roomId: string): ProjectorRoomChannel {
   const key = roomId.toLowerCase();
@@ -2113,7 +2185,7 @@ function getOrCreateProjectorRoom(roomId: string): ProjectorRoomChannel {
   const created: ProjectorRoomChannel = {
     state: null,
     updatedAt: Date.now(),
-    clients: new Set(),
+    clients: new Map(),
   };
   projectorRooms.set(key, created);
   return created;
@@ -2142,16 +2214,50 @@ app.post("/api/projector/state", (req, res) => {
   if (!room.state || nextTs === 0 || nextTs >= prevTs) {
     room.state = nextState;
     room.updatedAt = Date.now();
-    const frame = `data: ${JSON.stringify({ state: room.state })}\n\n`;
-    for (const client of room.clients) {
-      if (!client.writableEnded) {
-        client.write(frame);
-      }
-    }
+    broadcastRoomState(room);
   }
 
+  const counts = countClientsByRole(room);
   res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true, room: roomId, connectedOutputs: room.clients.size });
+  res.json({ ok: true, room: roomId, ...counts });
+});
+
+app.post("/api/projector/command", (req, res) => {
+  const body = req.body as { room?: unknown; command?: unknown } | undefined;
+  const roomId = sanitizeProjectorRoomId(
+    typeof body?.room === "string" ? body.room : null
+  );
+  if (!roomId) {
+    res.status(400).json({ error: "Invalid projector room ID." });
+    return;
+  }
+
+  const rawCmd = body?.command as Partial<ProjectorRemoteCommand> | undefined;
+  if (!rawCmd || typeof rawCmd !== "object" || typeof rawCmd.type !== "string") {
+    res.status(400).json({ error: "Invalid remote command payload." });
+    return;
+  }
+
+  const room = projectorRooms.get(roomId.toLowerCase());
+  if (!room || !room.state) {
+    res.status(404).json({ error: "Room not active yet. Open the Projector Console first." });
+    return;
+  }
+
+  const nowTs = Math.max(Date.now(), (room.state.updatedAt || 0) + 1);
+  const result = applyRemoteProjectorCommand(room.state, rawCmd as ProjectorRemoteCommand, nowTs);
+  if (!result.applied) {
+    const statusCode = room.state.remoteControlEnabled === false ? 403 : 400;
+    res.status(statusCode).json({ error: result.reason || "Command rejected.", state: room.state });
+    return;
+  }
+
+  room.state = result.state;
+  room.updatedAt = Date.now();
+  broadcastRoomState(room);
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ ok: true, room: roomId, state: room.state });
 });
 
 app.get("/api/projector/stream", (req, res) => {
@@ -2163,6 +2269,10 @@ app.get("/api/projector/stream", (req, res) => {
     return;
   }
 
+  const rawRole = typeof req.query.role === "string" ? req.query.role : "output";
+  const role: ProjectorClientRole =
+    rawRole === "remote" || rawRole === "console" ? rawRole : "output";
+
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -2170,7 +2280,7 @@ app.get("/api/projector/stream", (req, res) => {
   res.flushHeaders?.();
 
   const room = getOrCreateProjectorRoom(roomId);
-  room.clients.add(res);
+  room.clients.set(res, role);
   room.updatedAt = Date.now();
 
   if (room.state) {
@@ -2200,10 +2310,11 @@ app.get("/api/projector/status", (req, res) => {
     return;
   }
   const room = projectorRooms.get(roomId.toLowerCase());
+  const counts = countClientsByRole(room);
   res.setHeader("Cache-Control", "no-store");
   res.json({
     room: roomId,
-    connectedOutputs: room?.clients.size ?? 0,
+    ...counts,
     hasState: Boolean(room?.state),
   });
 });
