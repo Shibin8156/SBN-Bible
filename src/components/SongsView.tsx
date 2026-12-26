@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
-import { ChevronLeft, ChevronRight, Loader2, Music, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "lucide-react";
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { WorshipProjectorStudio } from "./WorshipProjectorStudio";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
-import { SongProjectPopover } from "./songs/SongProjectPopover";
 import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
 import {
   fetchSongDetailOfflineAware,
@@ -107,7 +106,6 @@ export function SongsView({
 
   // Clean overlays — lyrics stay completely uncluttered
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
-  const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(false);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState<boolean>(false);
 
   // Full Church Worship Projector Console
@@ -126,7 +124,6 @@ export function SongsView({
   useEffect(() => {
     if (searchOpenNonce > 0) {
       setSettingsDrawerOpen(false);
-      setProjectMenuOpen(false);
       setSearchModalOpen(true);
     }
   }, [searchOpenNonce]);
@@ -134,7 +131,6 @@ export function SongsView({
   useEffect(() => {
     if (browseOpenNonce > 0) {
       setSettingsDrawerOpen(false);
-      setProjectMenuOpen(false);
       setSearchModalOpen(true);
     }
   }, [browseOpenNonce]);
@@ -154,12 +150,10 @@ export function SongsView({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSettingsDrawerOpen(false);
-        setProjectMenuOpen(false);
         setSearchModalOpen(true);
       } else if (e.key === "/" && !inInput && !searchModalOpen) {
         e.preventDefault();
         setSettingsDrawerOpen(false);
-        setProjectMenuOpen(false);
         setSearchModalOpen(true);
       }
     };
@@ -301,17 +295,6 @@ export function SongsView({
     });
   }, []);
 
-  const handleToggleSongSummaryInSetlist = useCallback((summary: SongSummary) => {
-    setWorshipSetlist((prev) => {
-      const exists = prev.some((s) => s.id === summary.id);
-      const next = exists
-        ? removeSongFromSetlist(prev, summary.id)
-        : addSongToSetlist(prev, summary);
-      saveWorshipSetlist(next);
-      return next;
-    });
-  }, []);
-
   const handleRemoveFromSetlist = useCallback((songId: number) => {
     setWorshipSetlist((prev) => {
       const next = removeSongFromSetlist(prev, songId);
@@ -326,11 +309,6 @@ export function SongsView({
       saveWorshipSetlist(next);
       return next;
     });
-  }, []);
-
-  const handleOpenProjectorAtSlide = useCallback((slideIdx = 0) => {
-    setProjectorStartSlide(slideIdx);
-    setProjectorConsoleOpen(true);
   }, []);
 
   const hasDualScript = Boolean(
@@ -397,9 +375,6 @@ export function SongsView({
   }
 
   const isSelectedSaved = selectedSong ? savedIds.includes(selectedSong.id) : false;
-  const isSelectedInSetlist = selectedSong
-    ? worshipSetlist.some((s) => s.id === selectedSong.id)
-    : false;
 
   const selectedSongSummary: SongSummary | null = selectedSong
     ? {
@@ -551,7 +526,7 @@ export function SongsView({
               />
             </div>
 
-            {/* Song Title & Project Button inside the Sanctuary Image */}
+            {/* Song Title & Settings Icon Button inside the Sanctuary Image */}
             <div className="relative z-20 flex min-h-[84px] sm:min-h-[104px] items-end justify-between gap-4 px-5 py-3.5 sm:px-10 sm:py-4">
               {selectedSong ? (
                 <h1
@@ -576,36 +551,18 @@ export function SongsView({
                 <div />
               )}
 
-              {selectedSong && (
-                <SongProjectPopover
-                  open={projectMenuOpen}
-                  onToggle={() => {
-                    setSettingsDrawerOpen(false);
-                    setProjectMenuOpen((v) => !v);
-                  }}
-                  onClose={() => setProjectMenuOpen(false)}
-                  locale={locale}
-                  slideCount={slideCount}
-                  onLaunchConsoleAtSlide={handleOpenProjectorAtSlide}
-                  selectedSongSummary={selectedSongSummary}
-                  isSelectedInSetlist={isSelectedInSetlist}
-                  onToggleCurrentInSetlist={() => {
-                    if (selectedSongSummary) {
-                      handleToggleSongSummaryInSetlist(selectedSongSummary);
-                    }
-                  }}
-                  worshipSetlist={worshipSetlist}
-                  onSelectSetlistSong={(summary) => setSelectedSongId(summary.id)}
-                  onMoveSetlist={handleMoveSetlist}
-                  onRemoveFromSetlist={handleRemoveFromSetlist}
-                  onProjectSetlist={() => {
-                    if (worshipSetlist.length > 0) {
-                      setSelectedSongId(worshipSetlist[0].id);
-                      handleOpenProjectorAtSlide(0);
-                    }
-                  }}
-                />
-              )}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  data-testid="songs-settings-btn"
+                  onClick={() => setSettingsDrawerOpen(true)}
+                  aria-expanded={settingsDrawerOpen}
+                  aria-label={isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#081222]/55 text-white shadow-sm backdrop-blur-md hover:bg-[#1D4ED8]/80 hover:border-white/40 cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#93C5FD]"
+                >
+                  <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -780,13 +737,9 @@ export function SongsView({
         </article>
       </div>
 
-      {/* Single Settings Button on the Right Side of the Screen */}
+      {/* Song Settings Slide-over Drawer (opened from banner icon button) */}
       <SongsSettingsDrawer
         open={settingsDrawerOpen}
-        onOpen={() => {
-          setProjectMenuOpen(false);
-          setSettingsDrawerOpen(true);
-        }}
         onClose={() => setSettingsDrawerOpen(false)}
         locale={locale}
         selectedSong={selectedSong}

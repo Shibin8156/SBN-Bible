@@ -7,7 +7,6 @@ import {
   ExternalLink,
   RotateCcw,
   Search,
-  Settings,
   X,
 } from "lucide-react";
 import type { Locale } from "../../types/bible";
@@ -19,7 +18,6 @@ export type ScriptMode = "both" | "primary" | "secondary";
 
 interface Props {
   open: boolean;
-  onOpen: () => void;
   onClose: () => void;
   locale: Locale;
   selectedSong: SongDetail | null;
@@ -47,7 +45,6 @@ interface Props {
 
 export function SongsSettingsDrawer({
   open,
-  onOpen,
   onClose,
   locale,
   selectedSong,
@@ -86,20 +83,6 @@ export function SongsSettingsDrawer({
 
   return (
     <>
-      {/* Single Settings Button on the right side of the screen */}
-      <button
-        type="button"
-        data-testid="songs-settings-btn"
-        onClick={onOpen}
-        aria-expanded={open}
-        aria-label={isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
-        className="fixed right-3 bottom-[76px] md:bottom-auto md:top-[76px] md:right-6 z-30 inline-flex h-11 w-11 md:h-10 md:w-auto items-center justify-center gap-2 rounded-full border border-[#1E3A5F]/15 dark:border-[#93C5FD]/18 bg-[#FFFFFF]/92 dark:bg-[#13233B]/92 md:px-3.5 text-[#0F213A] dark:text-[#F0F6FF] shadow-[0_10px_28px_-10px_rgba(15,33,58,0.28)] backdrop-blur-xl hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8]"
-      >
-        <Settings className="h-4 w-4 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
-        <span className="hidden md:inline text-xs font-semibold whitespace-nowrap">
-          {isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
-        </span>
-      </button>
 
       {/* Slide-over Settings Drawer */}
       <AnimatePresence>

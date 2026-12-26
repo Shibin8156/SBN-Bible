@@ -84,15 +84,11 @@ export function SongsSearchModal({
 
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 30);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.clearTimeout(t);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, onClose]);
@@ -101,7 +97,7 @@ export function SongsSearchModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-[7vh] sm:pt-[9vh]"
+          className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:p-6 sm:pt-[9vh]"
           role="dialog"
           aria-modal="true"
           aria-label={isMl ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}
@@ -121,7 +117,7 @@ export function SongsSearchModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex w-full max-w-3xl max-h-[82vh] flex-col overflow-hidden rounded-[22px] border border-[#1E3A5F]/15 dark:border-[#93C5FD]/18 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)]"
+            className="relative z-10 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-[#FAFBFD] dark:bg-[#0D1829] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)] sm:h-auto sm:max-h-[82vh] sm:max-w-3xl sm:rounded-[22px] sm:border sm:border-[#1E3A5F]/15 dark:sm:border-[#93C5FD]/18 sm:pt-0 sm:pb-0"
           >
             {/* Search Input Header */}
             <div className="flex items-center gap-2.5 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 px-4 py-3.5">
@@ -169,7 +165,8 @@ export function SongsSearchModal({
                 aria-label={isMl ? "തിരയൽ അടയ്ക്കുക" : "Close search"}
                 className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-[#1E3A5F]/14 dark:border-[#93C5FD]/16 px-2.5 text-xs font-medium text-[#445D7E] dark:text-[#9DB6D8] hover:text-[#0F213A] dark:hover:text-white cursor-pointer transition-colors"
               >
-                {isMl ? "അടയ്ക്കുക" : "Esc"}
+                <span className="sm:hidden">{isMl ? "അടയ്ക്കുക" : "Close"}</span>
+                <span className="hidden sm:inline">{isMl ? "അടയ്ക്കുക" : "Esc"}</span>
               </button>
             </div>
 
