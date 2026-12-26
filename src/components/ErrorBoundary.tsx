@@ -23,6 +23,23 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error("Bible Explorer caught error:", error, info);
   }
 
+  private isDynamicImportError(): boolean {
+    const msg = this.state.errorMessage;
+    return (
+      msg.includes("Failed to fetch dynamically imported module") ||
+      msg.includes("Importing a module script failed") ||
+      msg.includes("Loading chunk")
+    );
+  }
+
+  private handleReload = () => {
+    if (this.isDynamicImportError() && typeof window !== "undefined") {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, errorMessage: "" });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -32,7 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <p className="text-sm text-stone-600 dark:text-stone-400">{this.state.errorMessage}</p>
             <button
               type="button"
-              onClick={() => this.setState({ hasError: false, errorMessage: "" })}
+              onClick={this.handleReload}
               className="rounded-lg bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Reload View
