@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { ListPlus, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
 import type { Locale } from "../../types/bible";
 import type { SongDetail, SongSummary } from "../../types/songs";
@@ -16,6 +16,12 @@ import {
   normalizeMalayalamSearchText,
   normalizePhoneticLatin,
 } from "../../lib/bible-search";
+import {
+  INITIAL_SCROLL_HIDE_STATE,
+  nextScrollHideState,
+  type ScrollHideState,
+} from "../../lib/scroll-hide";
+import { searchSongsOfflineAware } from "../../lib/local-api";
 
 interface ProjectorSongsBrowserTabProps {
   locale: Locale;
@@ -55,6 +61,11 @@ export function ProjectorSongsBrowserTab({
   const [newLyrics, setNewLyrics] = useState("");
   const [newLyricsSecondary, setNewLyricsSecondary] = useState("");
 
+  const [scrollHide, setScrollHide] = useState<ScrollHideState>(
+    INITIAL_SCROLL_HIDE_STATE
+  );
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (category === "custom") {
       setResults([]);
@@ -66,17 +77,12 @@ export function ProjectorSongsBrowserTab({
     setLoading(true);
     const delayMs = query.trim() ? 150 : 0;
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({
-        v: "4936",
+      searchSongsOfflineAware({
         category,
-        page: "1",
-        limit: "28",
-      });
-      if (query.trim()) {
-        params.set("q", query.trim());
-      }
-      fetch(`/api/songs/search?${params.toString()}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Search failed"))))
+        page: 1,
+        limit: 28,
+        query: query.trim() || undefined,
+      })
         .then((data: { items?: SongSummary[] }) => {
           if (!cancelled) {
             setResults(data.items || []);
@@ -204,13 +210,50 @@ export function ProjectorSongsBrowserTab({
     setCreatorOpen(false);
   }
 
+  const hasVisibleSongs =
+    !creatorOpen &&
+    ((category !== "custom" && !loading && results.length > 0) ||
+      ((category === "all" || category === "custom") && filteredCustomSummaries.length > 0));
+  const controlsHidden = hasVisibleSongs && scrollHide.hidden;
+
+  useEffect(() => {
+    setScrollHide(INITIAL_SCROLL_HIDE_STATE);
+    if (listScrollRef.current) {
+      listScrollRef.current.scrollTop = 0;
+    }
+  }, [query, category, creatorOpen]);
+
+  function handleListScroll(e: UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    setScrollHide((prev) =>
+      nextScrollHideState({
+        state: prev,
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        enabled: hasVisibleSongs,
+        nowMs: performance.now(),
+      })
+    );
+  }
+
   return (
     <div
       data-testid="projector-songs-browser"
-      className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+      className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
+        controlsHidden ? "gap-0" : "gap-2.5"
+      }`}
     >
-      {/* Search + Category Pills + New Song Button */}
-      <div className="shrink-0 space-y-2">
+      {/* Search + Segmented Category Filter + New Song Button */}
+      <div
+        data-testid="projector-songs-search-controls"
+        aria-hidden={controlsHidden || undefined}
+        className={`shrink-0 transition-all duration-200 ease-out ${
+          controlsHidden
+            ? "max-h-0 opacity-0 pointer-events-none overflow-hidden pb-0 border-b-0"
+            : "max-h-[240px] opacity-100 space-y-2 border-b border-slate-800/70 pb-2.5"
+        }`}
+      >
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search
@@ -219,6 +262,7 @@ export function ProjectorSongsBrowserTab({
             />
             <input
               type="text"
+              tabIndex={controlsHidden ? -1 : undefined}
               data-testid="projector-tab-song-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -227,11 +271,12 @@ export function ProjectorSongsBrowserTab({
                   ? "ഗാനത്തിന്റെ പേര്, Manglish അല്ലെങ്കിൽ വരികൾ തിരയുക..."
                   : "Search 4,936 songs, Manglish, Malayalam, or lyrics..."
               }
-              className="w-full rounded-lg border border-slate-700 bg-[#0d121b] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
+                tabIndex={controlsHidden ? -1 : undefined}
                 onClick={() => setQuery("")}
                 aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear song search"}
                 className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -242,24 +287,25 @@ export function ProjectorSongsBrowserTab({
           </div>
           <button
             type="button"
+            tabIndex={controlsHidden ? -1 : undefined}
             data-testid="projector-new-custom-song-btn"
             onClick={() => setCreatorOpen((o) => !o)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
               creatorOpen
-                ? "border-amber-400 bg-amber-400 text-slate-950"
-                : "border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                ? "border-amber-400 bg-amber-400 text-slate-950 font-semibold"
+                : "border-slate-700/80 bg-[#0b1018] text-slate-200 hover:border-slate-500"
             }`}
           >
             {creatorOpen ? (
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
             )}
             <span>{isMl ? "പുതിയ ഗാനം" : "New Song"}</span>
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="inline-flex flex-wrap items-center rounded-lg border border-slate-800 bg-[#080c12] p-0.5 gap-0.5">
           {(
             [
               { id: "all", en: "All", ml: "എല്ലാം" },
@@ -272,11 +318,12 @@ export function ProjectorSongsBrowserTab({
             <button
               key={cat.id}
               type="button"
+              tabIndex={controlsHidden ? -1 : undefined}
               onClick={() => setCategory(cat.id)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
                 category === cat.id
-                  ? "bg-sky-500 text-white"
-                  : "border border-slate-800 bg-[#0d121b] text-slate-400 hover:text-white"
+                  ? "bg-slate-800 text-white font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
               }`}
             >
               {isMl ? cat.ml : cat.en}
@@ -290,7 +337,7 @@ export function ProjectorSongsBrowserTab({
         <form
           onSubmit={handleCreateSong}
           data-testid="projector-custom-song-form"
-          className="shrink-0 rounded-xl border border-sky-500/40 bg-[#0d121b] p-3 space-y-2 text-xs"
+          className="shrink-0 rounded-lg border border-slate-700/80 bg-[#0b1018] p-3 space-y-2 text-xs"
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
@@ -299,21 +346,21 @@ export function ProjectorSongsBrowserTab({
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder={isMl ? "ഗാനത്തിന്റെ പേര് *" : "Song Title *"}
-              className="rounded-lg border border-slate-700 bg-[#121925] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
             <input
               type="text"
               value={newNativeTitle}
               onChange={(e) => setNewNativeTitle(e.target.value)}
               placeholder={isMl ? "മലയാളം പേര് (optional)" : "Malayalam Title (optional)"}
-              className="rounded-lg border border-slate-700 bg-[#121925] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
             <input
               type="text"
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
               placeholder="Key (e.g. G)"
-              className="rounded-lg border border-slate-700 bg-[#121925] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -327,21 +374,21 @@ export function ProjectorSongsBrowserTab({
                   ? "വരികൾ നൽകുക (ഒഴിഞ്ഞ വരി പുതിയ സ്ലൈഡ് തുടങ്ങും) *"
                   : "Primary lyrics (blank line starts next slide) *"
               }
-              className="rounded-lg border border-slate-700 bg-[#121925] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
             <textarea
               rows={3}
               value={newLyricsSecondary}
               onChange={(e) => setNewLyricsSecondary(e.target.value)}
               placeholder="Optional secondary script (Manglish / English)"
-              className="rounded-lg border border-slate-700 bg-[#121925] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="rounded-lg border border-slate-700/80 bg-[#101622] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setCreatorOpen(false)}
-              className="rounded-lg border border-slate-700 px-3 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+              className="rounded-lg border border-slate-700 px-3 py-1 text-[11px] font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
             >
               {isMl ? "റദ്ദാക്കുക" : "Cancel"}
             </button>
@@ -356,7 +403,12 @@ export function ProjectorSongsBrowserTab({
       )}
 
       {/* Results List */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-[#0d121b]">
+      <div
+        ref={listScrollRef}
+        onScroll={handleListScroll}
+        data-testid="projector-songs-results-list"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 divide-y divide-slate-800/60"
+      >
         {(category === "all" || category === "custom") &&
           filteredCustomSummaries.map(({ record, summary }) => {
             const isLive = activeSongId === summary.id;
@@ -414,9 +466,9 @@ export function ProjectorSongsBrowserTab({
                   <button
                     type="button"
                     onClick={() => onGoLiveSong(summary, customSongToDetail(record))}
-                    className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                    className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
                   >
-                    <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                    <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
                     <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
                   </button>
                 </div>
@@ -487,9 +539,9 @@ export function ProjectorSongsBrowserTab({
                     <button
                       type="button"
                       onClick={() => onGoLiveSong(item)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                      className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
                     >
-                      <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                      <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
                       <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
                     </button>
                   </div>

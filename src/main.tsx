@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { initScriptureServiceWorker } from "./lib/pwa-scripture-cache.ts";
+import { initPWAInstallListener } from "./hooks/usePWAInstall.ts";
 import "./index.css";
 
 // Global Maps Platform quota & auth listeners at module root before render
@@ -17,6 +18,7 @@ console.error = (...args: unknown[]) => {
   }
 };
 
+initPWAInstallListener();
 initScriptureServiceWorker();
 
 createRoot(document.getElementById("root")!).render(

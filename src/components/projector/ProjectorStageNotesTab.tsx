@@ -139,8 +139,8 @@ export function ProjectorStageNotesTab({
       </div>
 
       {/* Custom Announcements / Sermon Notes Builder */}
-      <div className="rounded-xl border border-slate-800 bg-[#0d121b] p-3 space-y-2.5">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+      <div className="border-t border-slate-800/70 pt-3 space-y-2.5">
+        <p className="text-[11px] font-semibold text-slate-300">
           {isMl ? "പ്രത്യേക അറിയിപ്പ് / സന്ദേശ കുറിപ്പ്" : "Custom Announcement / Sermon Outline"}
         </p>
         <input
@@ -149,7 +149,7 @@ export function ProjectorStageNotesTab({
           onChange={(e) => setTitle(e.target.value)}
           placeholder={isMl ? "തലക്കെട്ട്..." : "Slide Title..."}
           aria-label="Custom note title"
-          className="w-full rounded-lg border border-slate-700 bg-[#121925] px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+          className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <textarea

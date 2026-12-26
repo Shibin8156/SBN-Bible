@@ -206,6 +206,10 @@ export function BibleAtlasView({
 
   useEffect(() => {
     if (envMapsKey) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setMapsConfigLoaded(true);
+      return;
+    }
     let cancelled = false;
     fetch("/api/maps/config")
       .then((r) => r.json())

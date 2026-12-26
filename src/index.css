@@ -25,15 +25,15 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: #f3efe8;
-  color: #1b1815;
+  background-color: #ffffff;
+  color: #000000;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 .dark body {
-  background-color: #12100e;
-  color: #f4efe6;
+  background-color: #000000;
+  color: #ffffff;
 }
 
 .font-display {
@@ -60,7 +60,8 @@ body {
 }
 
 /* Curved 66-Book Big Bible Archival Stage — Warm Travertine & Obsidian Espresso */
-.bible-archive-stage {
+.bible-archive-stage,
+.bible-archive-sheet {
   --paper: #efeae1;
   --sheet: #f7f4ee;
   --ink: #1b1815;
@@ -71,16 +72,24 @@ body {
   --line: rgba(27, 24, 21, 0.12);
   --H: clamp(230px, 34vh, 330px);
   --cy: 50%;
+  color: var(--ink);
+}
+
+.bible-archive-stage {
   background: linear-gradient(
     180deg,
     rgba(239, 234, 225, 0.85) 0%,
     rgba(243, 239, 232, 0.7) 100%
   );
   backdrop-filter: blur(18px) saturate(130%);
-  color: var(--ink);
 }
 
-.dark .bible-archive-stage {
+.bible-archive-sheet {
+  background-color: var(--sheet);
+}
+
+.dark .bible-archive-stage,
+.dark .bible-archive-sheet {
   --paper: #161310;
   --sheet: #1d1a16;
   --ink: #f4efe6;
@@ -89,6 +98,9 @@ body {
   --vermilion: #de7a5f;
   --gold: #d4b47b;
   --line: rgba(244, 239, 230, 0.12);
+}
+
+.dark .bible-archive-stage {
   background: linear-gradient(
     180deg,
     rgba(24, 21, 18, 0.88) 0%,
@@ -97,12 +109,16 @@ body {
   backdrop-filter: blur(18px) saturate(130%);
 }
 
+.dark .bible-archive-sheet {
+  background-color: var(--sheet);
+}
+
 .book-accent-text {
   color: var(--book-accent, var(--accent));
 }
 
 .dark .book-accent-text {
-  color: color-mix(in srgb, var(--book-accent, var(--accent)) 56%, #f7f1e6 44%);
+  color: color-mix(in srgb, var(--book-accent, var(--accent)) 42%, #fff8eb 58%);
 }
 
 @media (max-width: 767px) {
@@ -129,6 +145,21 @@ body {
   transform-style: preserve-3d;
   will-change: transform, opacity;
   backface-visibility: hidden;
+}
+
+@keyframes bible-sheet-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.bible-sheet-enter {
+  animation: bible-sheet-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .scripture-ml,

@@ -1,7 +1,10 @@
 import "dotenv/config";
 import express from "express";
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { CANON_66, findBookBySlugOrQuery } from "./src/data/canon.ts";
@@ -31,6 +34,9 @@ import {
   parsePassageRefOrRange,
 } from "./src/lib/passage-selection.ts";
 import {
+  buildBundleVersion,
+} from "./src/lib/offline-helpers.ts";
+import {
   getSongDetailById,
   getSongsCatalogIndex,
   searchSongsIndex,
@@ -47,6 +53,23 @@ import {
   getLocalCorpusChapter,
   loadBibleSearchIndex,
 } from "./src/lib/bible-search-store.ts";
+import { getGodlyMalayalamChapter } from "./src/lib/godly-bible-store.ts";
+import { getFbiChapter } from "./src/lib/fbi-bible-store.ts";
+import { parseApiBibleChapterPayload } from "./src/lib/bsi-bible-parser.ts";
+import { getDeepRelatedVerses } from "./src/lib/cross-ref-store.ts";
+import {
+  buildVerseNarrationStyle,
+  isDailyQuotaError,
+  isRateLimitError,
+  parseRetryDelayMs,
+  stripWavHeaderIfPresent,
+  validateTtsRequest,
+  validateTtsStreamRequest,
+  VERSE_MOOD_LABELS,
+  wrapInt16PcmAsWav,
+  type AudioVoiceId,
+  type VerseMood,
+} from "./src/lib/audio-bible.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -68,6 +91,27 @@ function createGeminiClient(apiKey: string, timeoutMs = 45000): GoogleGenAI {
     },
   });
   geminiClientPool.set(poolKey, client);
+  return client;
+}
+
+// Audio transcription and TTS require v1beta (SDK 3.0+ defaults to v1).
+const audioGeminiClientPool = new Map<string, GoogleGenAI>();
+
+function createAudioGeminiClient(apiKey: string, timeoutMs = 45000): GoogleGenAI {
+  const poolKey = `${apiKey}:${timeoutMs}`;
+  const existing = audioGeminiClientPool.get(poolKey);
+  if (existing) return existing;
+  const client = new GoogleGenAI({
+    apiKey,
+    apiVersion: "v1beta",
+    httpOptions: {
+      timeout: timeoutMs,
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+  audioGeminiClientPool.set(poolKey, client);
   return client;
 }
 
@@ -114,6 +158,200 @@ const studyAiCache = new TimedAiCache<Record<string, any>>(120);
 const patternAiCache = new TimedAiCache<PatternStudy>(120);
 const mapsAiCache = new TimedAiCache<{ summary: string; mapsLinks: any[] }>(100);
 const measuresAiCache = new TimedAiCache<MeasureAiExplainResponse>(120);
+interface CachedTtsPayload {
+  audioBase64: string;
+  mimeType: string;
+  mood: VerseMood;
+  moodLabelEn: string;
+  moodLabelMl: string;
+  voice: string;
+  model: string;
+}
+const ttsAudioCache = new TimedAiCache<CachedTtsPayload>(160, 1000 * 60 * 60 * 6);
+interface CachedPcmStreamPayload {
+  pcm: Buffer;
+  mood: VerseMood;
+  model?: string;
+}
+const ttsStreamPcmCache = new TimedAiCache<CachedPcmStreamPayload>(24, 1000 * 60 * 60 * 6);
+// Keep lower-tier fallback audio in a short-lived cache so users automatically
+// upgrade back to gemini-3.8-flash-tts once a temporary burst cooldown passes.
+const ttsStreamFallbackPcmCache = new TimedAiCache<CachedPcmStreamPayload>(16, 1000 * 60 * 3);
+const PRIMARY_TTS_MODELS = new Set(["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]);
+const TTS_DISK_CACHE_DIR = path.join(os.tmpdir(), "sbn-bible-tts-cache");
+const TTS_DISK_CACHE_MAX_ENTRIES = 48;
+const TTS_DISK_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+const ttsModelCooldownUntil = new Map<string, number>();
+
+function isTtsModelCoolingDown(model: string): boolean {
+  const until = ttsModelCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    ttsModelCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function markTtsModelCooldown(model: string, err: unknown): void {
+  const daily = isDailyQuotaError(err);
+  const cooldownMs = parseRetryDelayMs(err, daily ? 12 * 60 * 60 * 1000 : 30 * 1000);
+  const until = Date.now() + cooldownMs;
+  const already = ttsModelCooldownUntil.get(model) ?? 0;
+  ttsModelCooldownUntil.set(model, Math.max(already, until));
+  if (already < Date.now()) {
+    const mins = Math.round(cooldownMs / 60000);
+    console.warn(
+      `[Audio TTS] ${model} rate-limited (${daily ? "daily quota" : "burst"}) — pausing for ~${mins >= 60 ? `${(mins / 60).toFixed(1)}h` : `${Math.max(1, mins)}m`} and falling back.`
+    );
+  }
+}
+
+function sanitizeCacheFileHash(cacheKey: string): string {
+  return createHash("sha256").update(cacheKey).digest("hex").slice(0, 32);
+}
+
+function readTtsDiskCache(cacheKey: string): CachedPcmStreamPayload | null {
+  try {
+    const id = sanitizeCacheFileHash(cacheKey);
+    const pcmPath = path.join(TTS_DISK_CACHE_DIR, `${id}.pcm`);
+    const metaPath = path.join(TTS_DISK_CACHE_DIR, `${id}.json`);
+    if (!fs.existsSync(pcmPath) || !fs.existsSync(metaPath)) return null;
+    const pcm = fs.readFileSync(pcmPath);
+    if (pcm.byteLength === 0) return null;
+    const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
+      mood?: VerseMood;
+      model?: string;
+    };
+    const mood: VerseMood = meta.mood && meta.mood in VERSE_MOOD_LABELS ? meta.mood : "narrative";
+    return { pcm, mood, model: typeof meta.model === "string" ? meta.model : undefined };
+  } catch {
+    return null;
+  }
+}
+
+function writeTtsDiskCache(cacheKey: string, payload: CachedPcmStreamPayload): void {
+  try {
+    if (payload.pcm.byteLength === 0 || payload.pcm.byteLength > TTS_DISK_CACHE_MAX_BYTES) return;
+    fs.mkdirSync(TTS_DISK_CACHE_DIR, { recursive: true });
+    const id = sanitizeCacheFileHash(cacheKey);
+    const pcmPath = path.join(TTS_DISK_CACHE_DIR, `${id}.pcm`);
+    const metaPath = path.join(TTS_DISK_CACHE_DIR, `${id}.json`);
+    fs.writeFileSync(pcmPath, payload.pcm);
+    fs.writeFileSync(metaPath, JSON.stringify({ mood: payload.mood, model: payload.model }));
+
+    // Keep disk cache bounded (oldest files evicted first)
+    const files = fs
+      .readdirSync(TTS_DISK_CACHE_DIR)
+      .filter((f) => f.endsWith(".pcm"))
+      .map((f) => {
+        const full = path.join(TTS_DISK_CACHE_DIR, f);
+        return { id: f.slice(0, -4), mtimeMs: fs.statSync(full).mtimeMs };
+      })
+      .sort((a, b) => a.mtimeMs - b.mtimeMs);
+    while (files.length > TTS_DISK_CACHE_MAX_ENTRIES) {
+      const oldest = files.shift();
+      if (!oldest) break;
+      try {
+        fs.unlinkSync(path.join(TTS_DISK_CACHE_DIR, `${oldest.id}.pcm`));
+        fs.unlinkSync(path.join(TTS_DISK_CACHE_DIR, `${oldest.id}.json`));
+      } catch {
+        // Ignore eviction race
+      }
+    }
+  } catch {
+    // Cache writes are best-effort
+  }
+}
+
+async function openGenerateContentTtsSseChunks(params: {
+  apiKey: string;
+  model: string;
+  text: string;
+  voice: AudioVoiceId;
+  signal: AbortSignal;
+}): Promise<AsyncGenerator<Buffer, void, unknown>> {
+  const { apiKey, model, text, voice, signal } = params;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:streamGenerateContent?alt=sse`;
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    signal,
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+      "User-Agent": "aistudio-build",
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text }] }],
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName: voice,
+            },
+          },
+        },
+      },
+    }),
+  });
+
+  if (!resp.ok || !resp.body) {
+    const errText = await resp.text().catch(() => "");
+    throw new Error(`${resp.status} ${errText.slice(0, 400)}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+
+  async function* iterate(): AsyncGenerator<Buffer, void, unknown> {
+    let buffer = "";
+    let checkedHeader = false;
+    try {
+      while (true) {
+        if (signal.aborted) break;
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(payload) as {
+              candidates?: Array<{
+                content?: { parts?: Array<{ inlineData?: { data?: string } }> };
+              }>;
+            };
+            const parts = parsed.candidates?.[0]?.content?.parts;
+            if (!Array.isArray(parts)) continue;
+            for (const part of parts) {
+              const base64 = part?.inlineData?.data;
+              if (!base64) continue;
+              let chunk = Buffer.from(base64, "base64");
+              if (!checkedHeader && chunk.length > 0) {
+                checkedHeader = true;
+                chunk = Buffer.from(stripWavHeaderIfPresent(chunk));
+              }
+              if (chunk.length > 0) yield chunk;
+            }
+          } catch {
+            // Skip malformed partial SSE frame
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  return iterate();
+}
+
 const inFlightAiTasks = new Map<string, Promise<any>>();
 
 function runDeduplicated<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -173,6 +411,12 @@ function classifyGeminiError(err: unknown, fallbackMessage: string): {
   const msg = err instanceof Error ? err.message : String(err || fallbackMessage);
   console.error("[Gemini AI Error]", msg);
   if (/RESOURCE_EXHAUSTED|"code":\s*429|\bstatus[^0-9]*429\b|rate-limit|limit exceeded|quota/i.test(msg)) {
+    if (/requests per day|per day on Free Tier/i.test(msg)) {
+      return {
+        status: 429,
+        message: "Daily expressive voice limit reached for this API key. Try again after reset or upgrade the key tier.",
+      };
+    }
     return {
       status: 429,
       message: "AI request limit reached right now. Please wait a few seconds and try again.",
@@ -379,6 +623,40 @@ async function fetchHelloAoChapter(
   }
 }
 
+const API_BIBLE_ENV_MAP: Record<string, { envKeys: string[]; label: string }> = {
+  "ml-bsi": {
+    envKeys: ["API_BIBLE_ML_MSV_ID", "API_BIBLE_MALOVBSI_ID"],
+    label: "Bible Society of India via API.Bible",
+  },
+};
+
+async function fetchApiBibleChapter(
+  bibleId: string,
+  apiKey: string,
+  bookId: string,
+  chapter: number
+): Promise<VerseEntry[] | null> {
+  try {
+    const chapterId = `${bookId}.${chapter}`;
+    const url =
+      `https://api.scripture.api.bible/v1/bibles/${encodeURIComponent(bibleId)}/chapters/${encodeURIComponent(chapterId)}` +
+      `?content-type=json&include-notes=false&include-titles=true&include-chapter-numbers=false&include-verse-numbers=true`;
+    const resp = await fetch(url, {
+      headers: {
+        "api-key": apiKey,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!resp.ok) return null;
+    const payload = await resp.json();
+    const parsed = parseApiBibleChapterPayload(payload, bookId, chapter);
+    return parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 async function getChapterVerses(
   translationId: string,
   bookSlug: string,
@@ -403,6 +681,28 @@ async function getChapterVerses(
     };
   }
 
+  if (translationId === "ml-wp") {
+    const godlyVerses = getGodlyMalayalamChapter(__dirname, book.id, chapter);
+    if (godlyVerses && godlyVerses.length > 0) {
+      chapterFetchCache.set(key, godlyVerses);
+      return {
+        verses: godlyVerses,
+        sourceNote: "Local Bible-Database (Wordproject / GNU GPL v3)",
+      };
+    }
+  }
+
+  if (translationId === "ml-fbi") {
+    const fbiVerses = getFbiChapter(__dirname, book.id, chapter);
+    if (fbiVerses && fbiVerses.length > 0) {
+      chapterFetchCache.set(key, fbiVerses);
+      return {
+        verses: fbiVerses,
+        sourceNote: "FreeBiblesIndia Malayalam Open Bible (CC BY-SA 4.0)",
+      };
+    }
+  }
+
   // 1. Open-licensed full-chapter fetch via HelloAO across all supported EN & ML editions
   const helloCfg = HELLOAO_MAP[translationId];
   if (helloCfg) {
@@ -413,7 +713,30 @@ async function getChapterVerses(
     }
   }
 
-  // 2. Fallback for Public Domain English chapters via bible-api.com
+  // 2. Authorized server-side API.Bible proxy for licensed editions (e.g. BSI Malayalam Standard Version)
+  const apiBibleCfg = API_BIBLE_ENV_MAP[translationId];
+  if (apiBibleCfg) {
+    const apiKey = process.env.API_BIBLE_KEY?.trim();
+    const remoteBibleId = apiBibleCfg.envKeys
+      .map((envKey) => process.env[envKey]?.trim())
+      .find(Boolean);
+
+    if (apiKey && remoteBibleId) {
+      const licensedVerses = await fetchApiBibleChapter(remoteBibleId, apiKey, book.id, chapter);
+      if (licensedVerses && licensedVerses.length > 0) {
+        chapterFetchCache.set(key, licensedVerses);
+        return { verses: licensedVerses, sourceNote: apiBibleCfg.label };
+      }
+    }
+
+    return {
+      verses: [],
+      sourceNote: "Requires BSI License (API.Bible) or Local Import",
+      requiresLicenseOrImport: true,
+    };
+  }
+
+  // 3. Fallback for Public Domain English chapters via bible-api.com
   const apiTrans = BIBLE_API_TRANS_MAP[translationId];
   if (apiTrans) {
     try {
@@ -440,7 +763,7 @@ async function getChapterVerses(
     }
   }
 
-  // 3. Verified local curated corpus fallback
+  // 4. Verified local curated corpus fallback
   if (CURATED_CHAPTERS[key]) {
     return { verses: CURATED_CHAPTERS[key], sourceNote: "Verified Local Corpus" };
   }
@@ -513,6 +836,23 @@ app.get("/api/bible/search", (req, res) => {
 
   res.setHeader("Cache-Control", "no-store");
   res.json(result);
+});
+
+// Endpoint: Deep verified cross-references (Curated + 298K TSK/OpenBible CC-BY + Reverse Index + Echoes)
+app.get("/api/bible/related", (req, res) => {
+  const bookParam = String(req.query.book || "john");
+  const chapter = Math.max(1, parseInt(String(req.query.chapter || "4"), 10) || 1);
+  const verse = Math.max(1, parseInt(String(req.query.verse || "14"), 10) || 1);
+  const limit = Math.min(40, Math.max(6, parseInt(String(req.query.limit || "28"), 10) || 28));
+
+  const payload = getDeepRelatedVerses(__dirname, bookParam, chapter, verse, limit);
+  if (!payload) {
+    res.status(404).json({ error: "Book or verse not found." });
+    return;
+  }
+
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.json(payload);
 });
 
 // Endpoint: Grounded AI Bible Study Mentor via Gemini API (3-way parallel + optional NDJSON stream)
@@ -1137,6 +1477,380 @@ app.post("/api/audio/transcribe", async (req, res) => {
   }
 });
 
+// Endpoint: Expressive human-like Audio Bible narration (EN & ML) via Gemini 3.8 TTS (v1beta)
+app.post("/api/audio/tts", async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(503).json({
+      error: "GEMINI_API_KEY is not configured in Settings > Secrets.",
+    });
+    return;
+  }
+
+  const validation = validateTtsRequest(req.body);
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const { text, language, voice, tone, bookId, chapter, verse } = validation.data;
+  const { style, mood, inlinePrompt } = buildVerseNarrationStyle({
+    text,
+    bookId,
+    language,
+    tone,
+  });
+  const textHash = createHash("sha256").update(text).digest("hex").slice(0, 16);
+  const cacheKey = `tts:${language}:${voice}:${tone}:${bookId ?? ""}:${chapter ?? ""}:${verse ?? ""}:${textHash}`;
+
+  const cached = ttsAudioCache.get(cacheKey);
+  if (cached) {
+    res.json({ ...cached, cached: true });
+    return;
+  }
+
+  const audioAi = createAudioGeminiClient(apiKey, 45000);
+  const langCode = language === "ml" ? "ml-IN" : "en-US";
+  const interactionModels = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"] as const;
+  const sseFallbackModels = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"] as const;
+
+  try {
+    const result = await runDeduplicated<CachedTtsPayload>(cacheKey, async () => {
+      let lastError: unknown;
+      for (const model of interactionModels) {
+        if (isTtsModelCoolingDown(model)) continue;
+        try {
+          const interaction = await audioAi.interactions.create(
+            {
+              model,
+              store: false,
+              input: [
+                {
+                  type: "text",
+                  text,
+                  annotations: [
+                    {
+                      type: "speech_metadata",
+                      style,
+                    },
+                  ],
+                },
+              ],
+              response_format: { type: "audio" },
+              generation_config: {
+                speech_config: [
+                  {
+                    language: langCode,
+                    voice,
+                  },
+                ],
+              },
+            },
+            {
+              retries: { strategy: "attempt-count-backoff", maxRetries: 1 },
+              retry_codes: ["502", "503", "504"],
+            }
+          );
+
+          const audio = interaction.output_audio;
+          if (!audio?.data) {
+            throw new Error(`No audio returned from ${model}`);
+          }
+
+          const payload: CachedTtsPayload = {
+            audioBase64: audio.data,
+            mimeType: audio.mime_type || "audio/wav",
+            mood,
+            moodLabelEn: VERSE_MOOD_LABELS[mood].en,
+            moodLabelMl: VERSE_MOOD_LABELS[mood].ml,
+            voice,
+            model,
+          };
+          ttsAudioCache.set(cacheKey, payload);
+          return payload;
+        } catch (modelErr) {
+          lastError = modelErr;
+          if (isRateLimitError(modelErr)) markTtsModelCooldown(model, modelErr);
+        }
+      }
+
+      for (const model of sseFallbackModels) {
+        if (isTtsModelCoolingDown(model)) continue;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 45000);
+        try {
+          const sseText = language === "en" ? `${inlinePrompt}\n${text}` : text;
+          const gen = await openGenerateContentTtsSseChunks({
+            apiKey,
+            model,
+            text: sseText,
+            voice,
+            signal: controller.signal,
+          });
+          const parts: Buffer[] = [];
+          for await (const chunk of gen) {
+            parts.push(chunk);
+          }
+          if (parts.length === 0) {
+            throw new Error(`No audio returned from ${model}`);
+          }
+          const wav = wrapInt16PcmAsWav(Buffer.concat(parts), 24000, 1);
+          const payload: CachedTtsPayload = {
+            audioBase64: Buffer.from(wav).toString("base64"),
+            mimeType: "audio/wav",
+            mood,
+            moodLabelEn: VERSE_MOOD_LABELS[mood].en,
+            moodLabelMl: VERSE_MOOD_LABELS[mood].ml,
+            voice,
+            model,
+          };
+          ttsAudioCache.set(cacheKey, payload);
+          return payload;
+        } catch (modelErr) {
+          lastError = modelErr;
+          if (isRateLimitError(modelErr)) markTtsModelCooldown(model, modelErr);
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      throw lastError ?? new Error("All expressive voice models are currently at their quota limit.");
+    });
+
+    res.json({ ...result, cached: false });
+  } catch (err) {
+    if (isRateLimitError(err)) {
+      res.status(429).json({
+        error: "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier.",
+      });
+      return;
+    }
+    const classified = classifyGeminiError(err, "Audio Bible narration failed");
+    res.status(classified.status).json({ error: classified.message });
+  }
+});
+
+// Endpoint: Low-latency continuous multi-verse Audio Bible stream (raw L16 PCM 24kHz mono)
+app.post("/api/audio/tts/stream", async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(503).json({
+      error: "GEMINI_API_KEY is not configured in Settings > Secrets.",
+    });
+    return;
+  }
+
+  const validation = validateTtsStreamRequest(req.body);
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const { text, language, voice, tone, bookId, chapter, verse } = validation.data;
+  const { style, mood, inlinePrompt } = buildVerseNarrationStyle({
+    text,
+    bookId,
+    language,
+    tone,
+  });
+  const textHash = createHash("sha256").update(text).digest("hex").slice(0, 16);
+  // Always key cache by tone so every tone keeps its own genuine voice performance
+  const cacheKey = `tts-stream:${language}:${voice}:${tone}:${bookId ?? ""}:${chapter ?? ""}:${verse ?? ""}:${textHash}`;
+
+  const primaryCached = ttsStreamPcmCache.get(cacheKey) ?? readTtsDiskCache(cacheKey);
+  const cached =
+    primaryCached && (!primaryCached.model || PRIMARY_TTS_MODELS.has(primaryCached.model))
+      ? primaryCached
+      : isTtsModelCoolingDown("gemini-3.8-flash-tts")
+        ? (primaryCached ?? ttsStreamFallbackPcmCache.get(cacheKey))
+        : null;
+  if (cached) {
+    if (!cached.model || PRIMARY_TTS_MODELS.has(cached.model)) {
+      ttsStreamPcmCache.set(cacheKey, cached);
+    }
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.setHeader("X-Audio-Sample-Rate", "24000");
+    res.setHeader("X-Audio-Channels", "1");
+    res.setHeader("X-Audio-Mood", cached.mood);
+    res.setHeader("X-Audio-Tone", tone);
+    res.setHeader("X-Audio-Cached", "1");
+    if (cached.model) res.setHeader("X-Audio-Model", cached.model);
+    res.end(cached.pcm);
+    return;
+  }
+
+  const audioAi = createAudioGeminiClient(apiKey, 60000);
+  const langCode = language === "ml" ? "ml-IN" : "en-US";
+  const abortController = new AbortController();
+  let clientClosed = false;
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+      abortController.abort();
+    }
+  });
+
+  // Flagship gemini-3.8-flash-tts FIRST for truly human, nuanced English & Malayalam narration
+  const streamCandidates: Array<{ model: string; mode: "interactions" | "sse" }> = [
+    { model: "gemini-3.8-flash-tts", mode: "interactions" },
+    { model: "gemini-3.8-flash-lite-tts", mode: "interactions" },
+    { model: "gemini-3.1-flash-tts-preview", mode: "sse" },
+    { model: "gemini-2.5-flash-preview-tts", mode: "sse" },
+  ];
+
+  const beginStreamHeaders = (model: string) => {
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.setHeader("X-Audio-Sample-Rate", "24000");
+    res.setHeader("X-Audio-Channels", "1");
+    res.setHeader("X-Audio-Mood", mood);
+    res.setHeader("X-Audio-Tone", tone);
+    res.setHeader("X-Audio-Cached", "0");
+    res.setHeader("X-Audio-Model", model);
+    res.flushHeaders?.();
+  };
+
+  let lastError: unknown = null;
+  let headersStarted = false;
+
+  try {
+    for (const candidate of streamCandidates) {
+      if (clientClosed) break;
+      if (isTtsModelCoolingDown(candidate.model)) continue;
+
+      const collected: Buffer[] = [];
+      let emittedAny = false;
+
+      try {
+        if (candidate.mode === "interactions") {
+          const stream = await audioAi.interactions.create(
+            {
+              model: candidate.model,
+              store: false,
+              stream: true,
+              input: [
+                {
+                  type: "text",
+                  text,
+                  annotations: [
+                    {
+                      type: "speech_metadata",
+                      style,
+                    },
+                  ],
+                },
+              ],
+              response_format: { type: "audio" },
+              generation_config: {
+                speech_config: [
+                  {
+                    language: langCode,
+                    voice,
+                  },
+                ],
+              },
+            },
+            {
+              retries: { strategy: "attempt-count-backoff", maxRetries: 1 },
+              retry_codes: ["502", "503", "504"],
+            }
+          );
+
+          for await (const event of stream) {
+            if (clientClosed) break;
+            if (event.event_type === "step.delta" && event.delta?.type === "audio" && event.delta.data) {
+              const chunk = Buffer.from(event.delta.data, "base64");
+              if (chunk.length > 0) {
+                if (!headersStarted) {
+                  beginStreamHeaders(candidate.model);
+                  headersStarted = true;
+                }
+                emittedAny = true;
+                collected.push(chunk);
+                res.write(chunk);
+              }
+            }
+          }
+        } else {
+          const sseText = language === "en" ? `${inlinePrompt}\n${text}` : text;
+          const sseChunks = await openGenerateContentTtsSseChunks({
+            apiKey,
+            model: candidate.model,
+            text: sseText,
+            voice,
+            signal: abortController.signal,
+          });
+          for await (const chunk of sseChunks) {
+            if (clientClosed) break;
+            if (!headersStarted) {
+              beginStreamHeaders(candidate.model);
+              headersStarted = true;
+            }
+            emittedAny = true;
+            collected.push(chunk);
+            res.write(chunk);
+          }
+        }
+
+        if (clientClosed || emittedAny) {
+          if (!clientClosed && collected.length > 0) {
+            const merged = Buffer.concat(collected);
+            if (merged.length <= TTS_DISK_CACHE_MAX_BYTES) {
+              const entry: CachedPcmStreamPayload = { pcm: merged, mood, model: candidate.model };
+              if (PRIMARY_TTS_MODELS.has(candidate.model)) {
+                ttsStreamPcmCache.set(cacheKey, entry);
+                writeTtsDiskCache(cacheKey, entry);
+              } else {
+                ttsStreamFallbackPcmCache.set(cacheKey, entry);
+              }
+            }
+          }
+          if (!res.writableEnded) {
+            res.end();
+          }
+          return;
+        }
+        lastError = new Error(`No audio returned from ${candidate.model}`);
+      } catch (candidateErr) {
+        if (clientClosed || abortController.signal.aborted) return;
+        lastError = candidateErr;
+        if (isRateLimitError(candidateErr)) {
+          markTtsModelCooldown(candidate.model, candidateErr);
+        }
+        // Only fall through to the next model if no bytes were flushed to the client yet
+        if (headersStarted) {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+      }
+    }
+
+    if (clientClosed) return;
+    if (!res.headersSent) {
+      if (!lastError || isRateLimitError(lastError)) {
+        res.status(429).json({
+          error: "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier.",
+        });
+        return;
+      }
+      const classified = classifyGeminiError(lastError, "Audio Bible stream failed");
+      res.status(classified.status).json({ error: classified.message });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  } catch (err) {
+    if (!res.headersSent) {
+      const classified = classifyGeminiError(err, "Audio Bible stream failed");
+      res.status(classified.status).json({ error: classified.message });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  }
+});
+
 // Endpoint: Animate an uploaded/selected still photo into video via Gemini Interactions API (gemini-omni-1.2-flash)
 app.post("/api/video/animate", async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1494,43 +2208,275 @@ app.get("/api/projector/status", (req, res) => {
   });
 });
 
+function resolveOfflineDataFile(fileName: string): { filePath: string; stat: fs.Stats } | null {
+  const filePath = path.resolve(process.cwd(), "data", fileName);
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return null;
+    return { filePath, stat };
+  } catch {
+    return null;
+  }
+}
+
+function streamOfflineBundle(
+  res: express.Response,
+  fileName: string
+): void {
+  const resolved = resolveOfflineDataFile(fileName);
+  if (!resolved) {
+    res.status(404).json({ error: `Offline bundle ${fileName} not found.` });
+    return;
+  }
+  const version = buildBundleVersion(resolved.stat.size, resolved.stat.mtimeMs);
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader("Content-Length", String(resolved.stat.size));
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.setHeader("ETag", `"${version}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  const stream = fs.createReadStream(resolved.filePath);
+  stream.on("error", () => {
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to read offline bundle." });
+    } else {
+      res.end();
+    }
+  });
+  stream.pipe(res);
+}
+
+app.get("/api/offline/manifest", (_req, res) => {
+  const bible = resolveOfflineDataFile("bible-corpus-parallel.json.gz");
+  const songs = resolveOfflineDataFile("songs-catalog.json.gz");
+  if (!bible || !songs) {
+    res.status(404).json({ error: "Offline data bundles are not available." });
+    return;
+  }
+  const bibleVersion = buildBundleVersion(bible.stat.size, bible.stat.mtimeMs);
+  const songsVersion = buildBundleVersion(songs.stat.size, songs.stat.mtimeMs);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    version: `${bibleVersion}:${songsVersion}`,
+    bible: {
+      url: "/api/offline/bible-bundle",
+      sizeBytes: bible.stat.size,
+      version: bibleVersion,
+      updatedAt: Math.floor(bible.stat.mtimeMs),
+    },
+    songs: {
+      url: "/api/offline/songs-bundle",
+      sizeBytes: songs.stat.size,
+      version: songsVersion,
+      updatedAt: Math.floor(songs.stat.mtimeMs),
+    },
+  });
+});
+
+app.get("/api/offline/bible-bundle", (_req, res) => {
+  streamOfflineBundle(res, "bible-corpus-parallel.json.gz");
+});
+
+app.get("/api/offline/songs-bundle", (_req, res) => {
+  streamOfflineBundle(res, "songs-catalog.json.gz");
+});
+
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+const SERVER_BOOT_TIMESTAMP = Date.now();
+let cachedDevRevision: { value: string; expiresAt: number } | null = null;
+
+function collectTreeRevisionStats(dirPath: string): { count: number; maxMtimeMs: number } {
+  let count = 0;
+  let maxMtimeMs = 0;
+  const stack = [dirPath];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name === "node_modules" || entry.name === "dist" || entry.name.startsWith(".")) {
+        continue;
+      }
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+      } else {
+        count += 1;
+        try {
+          const stat = fs.statSync(fullPath);
+          if (stat.mtimeMs > maxMtimeMs) maxMtimeMs = stat.mtimeMs;
+        } catch {
+          // Ignore transient file reads
+        }
+      }
+    }
+  }
+  return { count, maxMtimeMs };
+}
+
+function getDevBuildRevision(): string {
+  const now = Date.now();
+  if (cachedDevRevision && now < cachedDevRevision.expiresAt) {
+    return cachedDevRevision.value;
+  }
+  const srcStats = collectTreeRevisionStats(path.resolve(__dirname, "src"));
+  const pubStats = collectTreeRevisionStats(path.resolve(__dirname, "public"));
+  let indexMtime = 0;
+  try {
+    indexMtime = fs.statSync(path.resolve(__dirname, "index.html")).mtimeMs;
+  } catch {
+    indexMtime = 0;
+  }
+  const maxMtime = Math.floor(Math.max(srcStats.maxMtimeMs, pubStats.maxMtimeMs, indexMtime));
+  const value = `dev-${SERVER_BOOT_TIMESTAMP}-${srcStats.count + pubStats.count}-${maxMtime}`;
+  cachedDevRevision = { value, expiresAt: now + 1500 };
+  return value;
+}
+
+app.get("/api/app-version", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  if (process.env.NODE_ENV !== "production") {
+    const buildRevision = getDevBuildRevision();
+    res.json({ mode: "development", entryScript: null, swRevision: null, buildRevision });
+    return;
+  }
+  const distDir = path.resolve(__dirname, "dist");
+  let entryScript: string | null = null;
+  let swRevision: string | null = null;
+  try {
+    const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+    const match = html.match(/src=["'](\/assets\/index-[^"']+\.js)["']/i);
+    entryScript = match?.[1] ?? null;
+  } catch {
+    entryScript = null;
+  }
+  try {
+    const swStat = fs.statSync(path.join(distDir, "sw.js"));
+    swRevision = `${swStat.size}-${Math.floor(swStat.mtimeMs)}`;
+  } catch {
+    swRevision = null;
+  }
+  const buildRevision = swRevision ? `${entryScript ?? ""}:${swRevision}` : entryScript;
+  res.json({ mode: "production", entryScript, swRevision, buildRevision });
+});
+
+function readCliFlag(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  const idx = args.indexOf(flag);
+  if (idx >= 0 && args[idx + 1]) return args[idx + 1];
+  const prefix = `${flag}=`;
+  const match = args.find((a) => a.startsWith(prefix));
+  return match ? match.slice(prefix.length) : undefined;
+}
+
 async function startServer() {
-  const PORT = Number(process.env.PORT) || 3000;
+  const cliPort = Number(readCliFlag("--port"));
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+
+  let PORT = 3000;
+  if (Number.isFinite(cliPort) && cliPort > 0) {
+    PORT = cliPort;
+  } else if (
+    process.env.NODE_ENV !== "production" &&
+    Number.isFinite(nginxPort) &&
+    nginxPort > 0 &&
+    envPort === nginxPort
+  ) {
+    PORT = defaultAppPort;
+  } else if (Number.isFinite(envPort) && envPort > 0) {
+    PORT = envPort;
+  } else {
+    PORT = defaultAppPort;
+  }
+  const HOST = readCliFlag("--host") || process.env.HOST || "0.0.0.0";
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV !== "production") {
+    const enableHmr = process.env.VITE_ENABLE_HMR === "true" && process.env.DISABLE_HMR !== "true";
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        ws: { server: httpServer },
+        ...(enableHmr ? { ws: { server: httpServer } } : { ws: false, hmr: false }),
       },
       appType: "spa",
     });
+    if (!enableHmr) {
+      app.get("/@vite/client", async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest("/@vite/client");
+          if (!result?.code) {
+            next();
+            return;
+          }
+          // Prevent Vite dev client from falling back to wss://localhost:5173/, which triggers
+          // Chrome's "wants to access other apps and services on this device" prompt.
+          const safeCode = result.code.replace(
+            "transport.connect(createHMRHandler(handleMessage));",
+            "/* HMR disabled: skip localhost WebSocket connection */"
+          );
+          res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.send(safeCode);
+        } catch {
+          next();
+        }
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, "dist");
     app.use("/src/assets/images", express.static(path.resolve(__dirname, "src/assets/images")));
-    app.use(express.static(distDir));
-    app.get("*", (_req, res) => {
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath);
+          if (baseName === "index.html") {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+          } else if (filePath.endsWith(".webmanifest")) {
+            res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+          } else if (baseName === "sw.js" || /^workbox-.*\.js$/.test(baseName)) {
+            res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+            res.setHeader("Service-Worker-Allowed", "/");
+          }
+        },
+      })
+    );
+    app.get("*", (req, res) => {
+      if (
+        req.path === "/manifest.webmanifest" ||
+        req.path === "/sw.js" ||
+        /^\/workbox-.*\.js$/.test(req.path)
+      ) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.sendFile(path.join(distDir, "index.html"));
     });
   }
 
-  httpServer.listen(PORT, "0.0.0.0", () => {
+  httpServer.on("error", (err: NodeJS.ErrnoException) => {
+    console.error(`[SBN BIBLE server error on ${HOST}:${PORT}]`, err.message);
+    process.exit(1);
+  });
+
+  httpServer.listen(PORT, HOST, () => {
     console.log(`SBN BIBLE server running at http://localhost:${PORT}`);
-    setTimeout(() => {
-      try {
-        loadBibleSearchIndex(__dirname);
-      } catch {
-        // Ignore warm-up failure
-      }
-    }, 350);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error("[SBN BIBLE fatal startup error]", err);
+  process.exit(1);
+});

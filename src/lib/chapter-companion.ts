@@ -333,7 +333,11 @@ export function buildChapterCompanion(
   const placeVerses = new Map<string, number[]>();
 
   for (const v of verses) {
-    const matches = findVerseEntities(v.text);
+    const matches = findVerseEntities(v.text, {
+      bookId: book.id,
+      chapter,
+      verse: v.verse,
+    });
     for (const m of matches) {
       if (m.kind === "character") {
         const list = charVerses.get(m.id) ?? [];
@@ -382,7 +386,12 @@ export function buildChapterCompanion(
   }
 
   // 3. Measurements mentioned in the chapter
-  const { measurements } = extractEntitiesFromTexts(verses.map((v) => v.text));
+  const { measurements } = extractEntitiesFromTexts(
+    verses.map((v) => ({
+      text: v.text,
+      context: { bookId: book.id, chapter, verse: v.verse },
+    }))
+  );
 
   // 4. Linking Verses (incoming & outgoing cross-references for this chapter, with book fallback)
   const chapterPrefix = `${book.id}.${chapter}.`;

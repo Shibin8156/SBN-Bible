@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale } from "../types/bible";
 import { CANON_ARCHIVE, type ArchiveBookEntry } from "../data/canon-archive";
 import { BibleSpineFace, BigBibleCenterFace, IlluminatedBookPlateSvg } from "./BigBibleBookCover";
@@ -66,6 +67,24 @@ export function CurvedBibleArchiveHero({
   const [isHoveringCenter, setIsHoveringCenter] = useState<boolean>(false);
   const [hoveredBookIdx, setHoveredBookIdx] = useState<number | null>(null);
   const [interactionNonce, setInteractionNonce] = useState<number>(0);
+  const [coverTapMode, setCoverTapMode] = useState<"read" | "overview">(() => {
+    if (typeof window === "undefined") return "read";
+    try {
+      const saved = window.localStorage.getItem("sbn_cover_tap_mode");
+      return saved === "overview" ? "overview" : "read";
+    } catch {
+      return "read";
+    }
+  });
+
+  const handleChangeCoverTapMode = useCallback((mode: "read" | "overview") => {
+    setCoverTapMode(mode);
+    try {
+      window.localStorage.setItem("sbn_cover_tap_mode", mode);
+    } catch {
+      // Ignore storage errors in restricted iframes
+    }
+  }, []);
 
   // Refs for compositor-only rAF animation
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -78,7 +97,6 @@ export function CurvedBibleArchiveHero({
   const centerShadowRef = useRef<HTMLDivElement | null>(null);
   const captionMaskRefs = useRef<(HTMLDivElement | null)[]>([]);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  const inkCirclesRef = useRef<(SVGCircleElement | null)[]>([]);
   const sheetLineRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // Cached layout geometry (updated ONLY on resize, never during 60fps animation)
@@ -192,19 +210,18 @@ export function CurvedBibleArchiveHero({
   const runCaptionSlide = useCallback(
     (direction: number) => {
       if (reducedMotion) return;
-      const fromY = direction >= 0 ? "26%" : "-26%";
+      const fromY = direction >= 0 ? "14%" : "-14%";
       captionMaskRefs.current.forEach((node, i) => {
         if (!node) return;
         node.animate(
           [
-            { opacity: 0.45, transform: `translateY(${fromY})` },
+            { opacity: 0.65, transform: `translateY(${fromY})` },
             { opacity: 1, transform: "translateY(0%)" },
           ],
           {
-            duration: 240,
-            delay: i * 18,
+            duration: 180,
+            delay: i * 14,
             easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            fill: "both",
           }
         );
       });
@@ -223,6 +240,7 @@ export function CurvedBibleArchiveHero({
     }
     p.dir = diff >= 0 ? 1 : -1;
     p.target = Math.round(p.target) + diff;
+    userScrolledRef.current = true;
     setInteractionNonce((n) => n + 1);
   }, []);
 
@@ -249,94 +267,15 @@ export function CurvedBibleArchiveHero({
     };
   }, [activeIndex, sheetBook, isDragging, isHoveringCenter, interactionNonce, reducedMotion]);
 
-  // Expanding Ink-Bleed Detail Sheet out of centered Big Bible cover rect
-  const openDetailSheet = useCallback(
-    (book: ArchiveBookEntry) => {
-      setSelectedChapter(1);
-      setSheetBook(book);
-
-      window.requestAnimationFrame(() => {
-        const sheet = sheetRef.current;
-        const centerEl = centerWrapRef.current;
-        if (!sheet) return;
-
-        if (reducedMotion || !centerEl) {
-          sheet.style.clipPath = "inset(0px 0px 0px 0px round 0px)";
-        } else {
-          const r = centerEl.getBoundingClientRect();
-          const vw = window.innerWidth;
-          const vh = window.innerHeight;
-          const startClip = `inset(${Math.max(0, r.top)}px ${Math.max(
-            0,
-            vw - r.right
-          )}px ${Math.max(0, vh - r.bottom)}px ${Math.max(0, r.left)}px round 3px)`;
-
-          sheet.animate(
-            [{ clipPath: startClip }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
-            {
-              duration: 460,
-              easing: "cubic-bezier(.76,0,.18,1)",
-              fill: "forwards",
-            }
-          );
-
-          sheetLineRefs.current.forEach((line, i) => {
-            if (!line) return;
-            line.animate(
-              [{ transform: "translateY(36%)" }, { transform: "translateY(0%)" }],
-              {
-                duration: 340,
-                delay: 140 + i * 28,
-                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-                fill: "both",
-              }
-            );
-          });
-
-          inkCirclesRef.current.forEach((circle, i) => {
-            if (!circle) return;
-            circle.setAttribute("r", "0");
-            circle.animate([{ r: "0" }, { r: "740" }], {
-              duration: 620,
-              delay: 150 + i * 35,
-              easing: "cubic-bezier(.25,.7,.2,1)",
-              fill: "forwards",
-            });
-            window.setTimeout(() => {
-              circle.setAttribute("r", "740");
-            }, 150 + i * 35 + 620);
-          });
-        }
-      });
-    },
-    [reducedMotion]
-  );
+  // Smooth compositor-only Detail Sheet open/close via pure CSS animation
+  const openDetailSheet = useCallback((book: ArchiveBookEntry) => {
+    setSelectedChapter(1);
+    setSheetBook(book);
+  }, []);
 
   const closeDetailSheet = useCallback(() => {
-    const sheet = sheetRef.current;
-    const centerEl = centerWrapRef.current;
-    if (!sheet || reducedMotion || !centerEl) {
-      setSheetBook(null);
-      return;
-    }
-    const r = centerEl.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const endClip = `inset(${Math.max(0, r.top)}px ${Math.max(0, vw - r.right)}px ${Math.max(
-      0,
-      vh - r.bottom
-    )}px ${Math.max(0, r.left)}px round 3px)`;
-
-    const anim = sheet.animate(
-      [{ clipPath: "inset(0px 0px 0px 0px round 0px)" }, { clipPath: endClip }],
-      {
-        duration: 340,
-        easing: "cubic-bezier(.76,0,.18,1)",
-        fill: "forwards",
-      }
-    );
-    anim.onfinish = () => setSheetBook(null);
-  }, [reducedMotion]);
+    setSheetBook(null);
+  }, []);
 
   // Keyboard navigation
   useEffect(() => {
@@ -700,7 +639,7 @@ export function CurvedBibleArchiveHero({
       {/* 3. 3D Curved Shelf + Centered 4K Big Bible Hardcover Stage */}
       <div
         ref={shelfRef}
-        className="relative mx-auto w-full flex items-center justify-center"
+        className="pointer-events-none relative z-10 mx-auto w-full flex items-center justify-center"
         style={{
           height: "clamp(285px, 40vh, 380px)",
           perspective: "1450px",
@@ -708,7 +647,7 @@ export function CurvedBibleArchiveHero({
         }}
       >
         <div
-          className="relative h-full w-full"
+          className="pointer-events-none relative h-full w-full"
           style={{
             transformStyle: "preserve-3d",
           }}
@@ -738,6 +677,10 @@ export function CurvedBibleArchiveHero({
                 ref={(el) => {
                   cardRefs.current[idx] = el;
                 }}
+                data-no-drag="true"
+                role="button"
+                tabIndex={-1}
+                aria-label={`${book.bookNumber}. ${locale === "ml" ? book.nameMl : book.nameEn}`}
                 onPointerEnter={() => {
                   physRef.current.hoverSlot = idx;
                   if (idx !== activeIndex) setHoveredBookIdx(idx);
@@ -751,8 +694,15 @@ export function CurvedBibleArchiveHero({
                   if (physRef.current.dragMoved) return;
                   jumpToIndex(idx);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    jumpToIndex(idx);
+                  }
+                }}
                 title={`${String(book.bookNumber).padStart(2, "0")}. ${book.nameEn} (${book.nameMl})`}
-                className="bible-spine-card absolute top-0 left-0 cursor-pointer overflow-hidden rounded-[2px]"
+                className="bible-spine-card absolute top-0 left-0 cursor-pointer overflow-hidden rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               >
                 <BibleSpineFace book={book} locale={locale} />
               </div>
@@ -777,7 +727,7 @@ export function CurvedBibleArchiveHero({
                 if (e.pointerType !== "touch") setIsHoveringCenter(true);
               }}
               onPointerLeave={() => setIsHoveringCenter(false)}
-              className="absolute top-0 left-0 z-[150]"
+              className="pointer-events-auto absolute top-0 left-0 z-[150]"
               style={{
                 transformStyle: "preserve-3d",
                 willChange: "transform",
@@ -799,7 +749,14 @@ export function CurvedBibleArchiveHero({
               <BigBibleCenterFace
                 book={activeBook}
                 locale={locale}
-                onInspectSheet={() => openDetailSheet(activeBook)}
+                tapMode={coverTapMode}
+                onPrimaryAction={() => {
+                  if (coverTapMode === "read") {
+                    onOpenBible(activeBook.slug, 1);
+                  } else {
+                    openDetailSheet(activeBook);
+                  }
+                }}
               />
             </div>
           </div>
@@ -835,7 +792,7 @@ export function CurvedBibleArchiveHero({
       <div className="relative z-20 mx-auto w-full max-w-3xl px-3 sm:px-6 pt-2 sm:pt-3">
         <div className="mx-auto flex flex-col items-center text-center space-y-2">
           {/* Book Title */}
-          <div className="overflow-hidden w-full">
+          <div className="w-full">
             <div
               ref={(el) => {
                 captionMaskRefs.current[0] = el;
@@ -846,7 +803,7 @@ export function CurvedBibleArchiveHero({
                 {String(activeBook.bookNumber).padStart(2, "0")}/66
               </span>
               <h1
-                className={`book-accent-text font-archive-sans font-bold tracking-[-0.025em] leading-[1.08] truncate ${
+                className={`book-accent-text font-archive-sans font-bold tracking-[-0.025em] leading-[1.15] truncate ${
                   locale === "ml"
                     ? "scripture-serif-ml text-2xl sm:text-3xl"
                     : "text-2xl sm:text-[2.15rem]"
@@ -858,7 +815,7 @@ export function CurvedBibleArchiveHero({
           </div>
 
           {/* Simple Bilingual + Chapter Count Line */}
-          <div className="overflow-hidden">
+          <div>
             <div
               ref={(el) => {
                 captionMaskRefs.current[1] = el;
@@ -881,12 +838,12 @@ export function CurvedBibleArchiveHero({
           </div>
 
           {/* Concise One-Line Synopsis */}
-          <div className="overflow-hidden max-w-xl">
+          <div className="max-w-xl">
             <p
               ref={(el) => {
                 captionMaskRefs.current[2] = el;
               }}
-              className={`text-xs text-[var(--ink)]/75 line-clamp-1 sm:line-clamp-2 ${
+              className={`text-xs leading-relaxed text-[var(--ink)]/78 line-clamp-2 ${
                 locale === "ml" ? "scripture-ml" : ""
               }`}
             >
@@ -936,18 +893,58 @@ export function CurvedBibleArchiveHero({
               <span>{locale === "ml" ? "പഠന സഹായി" : "Study Guide"}</span>
             </button>
           </div>
+
+          {/* Quiet Cover Tap Behavior Preference (persisted in localStorage) */}
+          <div
+            role="group"
+            aria-label={locale === "ml" ? "കവർ ടാപ്പ് പ്രവർത്തനം" : "Cover tap action"}
+            className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] text-[var(--muted)]"
+          >
+            <span className="font-medium">
+              {locale === "ml" ? "കവർ തൊടുമ്പോൾ:" : "Tap cover to:"}
+            </span>
+            <div className="inline-flex items-center rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2]/70 dark:bg-[#1c1916]/70 p-0.5">
+              <button
+                type="button"
+                aria-pressed={coverTapMode === "read"}
+                onClick={() => handleChangeCoverTapMode("read")}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  coverTapMode === "read"
+                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {locale === "ml" ? "വായിക്കുക" : "Read"}
+              </button>
+              <button
+                type="button"
+                aria-pressed={coverTapMode === "overview"}
+                onClick={() => handleChangeCoverTapMode("overview")}
+                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  coverTapMode === "overview"
+                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {locale === "ml" ? "വിവരങ്ങൾ" : "Overview"}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* 5. INK-BLEED EXPANDING DETAIL SHEET */}
-      {sheetBook && (
-        <div
-          ref={sheetRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={sheetBook.nameEn}
-          className="fixed inset-0 z-50 overflow-y-auto bg-[var(--sheet)] text-[var(--ink)]"
-        >
+      {/* 5. FULL-VIEWPORT BOOK OVERVIEW DETAIL SHEET */}
+      {sheetBook &&
+        createPortal(
+          <div
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={sheetBook.nameEn}
+            className={`bible-archive-sheet fixed inset-0 z-[220] overflow-y-auto bg-[#f7f4ee] dark:bg-[#1d1a16] text-[var(--ink)] ${
+              reducedMotion ? "" : "bible-sheet-enter"
+            }`}
+          >
           <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-4 py-5 pb-12 sm:px-10 sm:py-10">
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] pb-4">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1168,56 +1165,14 @@ export function CurvedBibleArchiveHero({
               <div className="lg:col-span-5 flex items-center justify-center">
                 <div className="w-full max-w-[360px] shadow-[0_30px_70px_-20px_rgba(20,20,20,0.35)] border border-[var(--line)] bg-[#F2EDE3]">
                   <svg viewBox="0 0 360 520" className="w-full h-auto block">
-                    <defs>
-                      <filter id="bible-ink-bleed">
-                        <feTurbulence
-                          type="fractalNoise"
-                          baseFrequency="0.035"
-                          numOctaves="3"
-                          result="noise"
-                        />
-                        <feDisplacementMap
-                          in="SourceGraphic"
-                          in2="noise"
-                          scale="36"
-                          xChannelSelector="R"
-                          yChannelSelector="G"
-                        />
-                      </filter>
-                      <clipPath id="bible-ink-clip">
-                        <g filter="url(#bible-ink-bleed)">
-                          {[
-                            { cx: 180, cy: 260 },
-                            { cx: 90, cy: 130 },
-                            { cx: 270, cy: 145 },
-                            { cx: 110, cy: 380 },
-                            { cx: 265, cy: 390 },
-                            { cx: 180, cy: 80 },
-                            { cx: 180, cy: 450 },
-                          ].map((pt, i) => (
-                            <circle
-                              key={i}
-                              ref={(el) => {
-                                inkCirclesRef.current[i] = el;
-                              }}
-                              cx={pt.cx}
-                              cy={pt.cy}
-                              r={reducedMotion ? 740 : 0}
-                            />
-                          ))}
-                        </g>
-                      </clipPath>
-                    </defs>
-
-                    <g clipPath="url(#bible-ink-clip)">
-                      <IlluminatedBookPlateSvg book={sheetBook} locale={locale} />
-                    </g>
+                    <IlluminatedBookPlateSvg book={sheetBook} locale={locale} />
                   </svg>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

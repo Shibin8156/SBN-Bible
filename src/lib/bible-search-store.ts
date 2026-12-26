@@ -4,6 +4,7 @@ import zlib from "node:zlib";
 import type { VerseEntry } from "../types/bible.ts";
 import {
   buildBibleSearchIndex,
+  getChapterVersesFromIndex,
   type BibleCorpusRow,
   type BibleSearchIndex,
 } from "./bible-search.ts";
@@ -38,9 +39,5 @@ export function getLocalCorpusChapter(
   const index = loadBibleSearchIndex(baseDir);
   if (!index) return null;
 
-  const ch = index.chaptersByKey.get(`${bookId}:${chapter}`);
-  if (!ch) return null;
-
-  const verses = translationId === "ml-irvmal" ? ch.ml : ch.en;
-  return verses.length > 0 ? verses : null;
+  return getChapterVersesFromIndex(index, translationId, bookId, chapter);
 }

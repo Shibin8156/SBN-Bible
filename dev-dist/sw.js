@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-5ccb27be'], (function (workbox) { 'use strict';
+define(['./workbox-eb2a7900'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,12 +78,12 @@ define(['./workbox-5ccb27be'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.655jpv7crc8"
+    "revision": "0.2p6cfqm47i"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/manifest\.webmanifest$/, /^\/sw\.js$/, /^\/workbox-/]
   }));
   workbox.registerRoute(({
     url
@@ -98,11 +98,34 @@ define(['./workbox-5ccb27be'], (function (workbox) { 'use strict';
   }), 'GET');
   workbox.registerRoute(({
     url
-  }) => url.pathname.startsWith("/src/assets/images/"), new workbox.CacheFirst({
+  }) => url.pathname === "/api/bible/search", new workbox.NetworkFirst({
+    "cacheName": "sbn-bible-search-v1",
+    "networkTimeoutSeconds": 4,
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 200,
+      maxAgeSeconds: 2592000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(({
+    url
+  }) => url.pathname.startsWith("/api/songs/"), new workbox.StaleWhileRevalidate({
+    "cacheName": "sbn-songs-api-v1",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 500,
+      maxAgeSeconds: 7776000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(({
+    url
+  }) => url.pathname.startsWith("/src/assets/images/") || url.pathname.startsWith("/assets/"), new workbox.CacheFirst({
     "cacheName": "sbn-media-assets-v1",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 60,
-      maxAgeSeconds: 2592000
+      maxEntries: 120,
+      maxAgeSeconds: 7776000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]
@@ -120,6 +143,15 @@ define(['./workbox-5ccb27be'], (function (workbox) { 'use strict';
     "cacheName": "google-fonts-webfonts",
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 20,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/cdn\.jsdelivr\.net\/npm\/malayalam-fonts.*/i, new workbox.CacheFirst({
+    "cacheName": "malayalam-fonts-cdn",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 40,
       maxAgeSeconds: 31536000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]

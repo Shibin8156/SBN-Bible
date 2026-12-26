@@ -251,6 +251,9 @@ export function PhotoAnimateStudio({
     const timeoutId = window.setTimeout(() => controller.abort(), 310000);
 
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error("Video animation requires an internet connection.");
+      }
       const resp = await fetch("/api/video/animate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -183,7 +183,7 @@ export const VERSE_HIGHLIGHT_SWATCHES: VerseHighlightSwatch[] = [
     labelEn: "Saffron Gold",
     labelMl: "സ്വർണ്ണ നിറം",
     verseBgClass:
-      "bg-gradient-to-r from-[#f7e7c0]/75 via-[#f6ebd0]/60 to-transparent dark:from-[#c7a46b]/22 dark:via-[#c7a46b]/14 dark:to-transparent",
+      "bg-gradient-to-r from-[#f7e7c0]/80 via-[#f6ebd0]/65 to-transparent dark:from-[#c7a46b]/30 dark:via-[#c7a46b]/18 dark:to-transparent",
     swatchClass: "bg-gradient-to-br from-[#f1d18a] to-[#c79a42]",
   },
   {
@@ -191,7 +191,7 @@ export const VERSE_HIGHLIGHT_SWATCHES: VerseHighlightSwatch[] = [
     labelEn: "Botanical Sage",
     labelMl: "പച്ച നിറം",
     verseBgClass:
-      "bg-gradient-to-r from-[#cfe8d7]/75 via-[#def0e4]/60 to-transparent dark:from-[#4f8f67]/24 dark:via-[#4f8f67]/14 dark:to-transparent",
+      "bg-gradient-to-r from-[#cfe8d7]/80 via-[#def0e4]/65 to-transparent dark:from-[#4f8f67]/30 dark:via-[#4f8f67]/18 dark:to-transparent",
     swatchClass: "bg-gradient-to-br from-[#89c9a1] to-[#46825c]",
   },
   {
@@ -199,7 +199,7 @@ export const VERSE_HIGHLIGHT_SWATCHES: VerseHighlightSwatch[] = [
     labelEn: "Lapis Blue",
     labelMl: "നീല നിറം",
     verseBgClass:
-      "bg-gradient-to-r from-[#cfe2f4]/75 via-[#dfecf8]/60 to-transparent dark:from-[#4f86b8]/24 dark:via-[#4f86b8]/14 dark:to-transparent",
+      "bg-gradient-to-r from-[#cfe2f4]/80 via-[#dfecf8]/65 to-transparent dark:from-[#4f86b8]/30 dark:via-[#4f86b8]/18 dark:to-transparent",
     swatchClass: "bg-gradient-to-br from-[#8dbde8] to-[#3f71a1]",
   },
   {
@@ -207,7 +207,7 @@ export const VERSE_HIGHLIGHT_SWATCHES: VerseHighlightSwatch[] = [
     labelEn: "Terracotta Rose",
     labelMl: "ചുവപ്പ് നിറം",
     verseBgClass:
-      "bg-gradient-to-r from-[#f5d5ce]/75 via-[#f8e3de]/60 to-transparent dark:from-[#c96a56]/24 dark:via-[#c96a56]/14 dark:to-transparent",
+      "bg-gradient-to-r from-[#f5d5ce]/80 via-[#f8e3de]/65 to-transparent dark:from-[#c96a56]/30 dark:via-[#c96a56]/18 dark:to-transparent",
     swatchClass: "bg-gradient-to-br from-[#eba091] to-[#b55543]",
   },
 ];

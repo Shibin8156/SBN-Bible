@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import {
   BookOpen,
   ChevronLeft,
@@ -24,8 +24,17 @@ import {
   type BibleVerseSearchHit,
   type BibleVerseSearchResult,
 } from "../../lib/bible-search";
+import {
+  fetchBibleChapterOfflineAware,
+  searchBibleOfflineAware,
+} from "../../lib/local-api";
+import {
+  INITIAL_SCROLL_HIDE_STATE,
+  nextScrollHideState,
+  type ScrollHideState,
+} from "../../lib/scroll-hide";
 
-type BibleVersionChoice = "en-ml" | "en-web" | "ml-irvmal" | "en-kjv";
+type BibleVersionChoice = "en-ml" | "en-web" | "ml-irvmal" | "ml-wp" | "en-kjv";
 
 interface ProjectorBibleNavigatorProps {
   locale: Locale;
@@ -60,12 +69,16 @@ export function ProjectorBibleNavigator({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchResult, setSearchResult] = useState<BibleVerseSearchResult | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchScrollHide, setSearchScrollHide] = useState<ScrollHideState>(
+    INITIAL_SCROLL_HIDE_STATE
+  );
+  const searchListRef = useRef<HTMLDivElement | null>(null);
 
   // Book -> Chapter -> Verse Navigator State
   const [bookSearch, setBookSearch] = useState("");
   const [selectedSlug, setSelectedSlug] = useState("psalms");
   const [selectedChapter, setSelectedChapter] = useState(23);
-  const [bibleVersion, setBibleVersion] = useState<BibleVersionChoice>("en-ml");
+  const [bibleVersion, setBibleVersion] = useState<BibleVersionChoice>("ml-irvmal");
   const [versesPerSlide, setVersesPerSlide] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +87,31 @@ export function ProjectorBibleNavigator({
   const [secondaryVerses, setSecondaryVerses] = useState<VerseEntry[]>([]);
 
   const isSearchActive = verseSearchQuery.trim().length >= 2;
+  const hasSearchResults = Boolean(
+    isSearchActive && !searchLoading && !searchError && searchResult && searchResult.items.length > 0
+  );
+  const searchControlsHidden = hasSearchResults && searchScrollHide.hidden;
+
+  useEffect(() => {
+    setSearchScrollHide(INITIAL_SCROLL_HIDE_STATE);
+    if (searchListRef.current) {
+      searchListRef.current.scrollTop = 0;
+    }
+  }, [verseSearchQuery, searchScope]);
+
+  function handleSearchResultsScroll(e: UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    setSearchScrollHide((prev) =>
+      nextScrollHideState({
+        state: prev,
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        enabled: hasSearchResults,
+        nowMs: performance.now(),
+      })
+    );
+  }
 
   const selectedBook = useMemo(
     () => CANON_66.find((b) => b.slug === selectedSlug) || CANON_66[0],
@@ -114,13 +152,11 @@ export function ProjectorBibleNavigator({
     setSearchError(null);
 
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({
-        q,
+      searchBibleOfflineAware({
+        query: q,
         scope: searchScope,
-        limit: "40",
-      });
-      fetch(`/api/bible/search?${params.toString()}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Search failed"))))
+        limit: 40,
+      })
         .then((data: BibleVerseSearchResult) => {
           if (!cancelled) {
             setSearchResult(data);
@@ -154,21 +190,14 @@ export function ProjectorBibleNavigator({
     const versions =
       bibleVersion === "en-ml" ? ["en-web", "ml-irvmal"] : [bibleVersion];
 
-    fetch(
-      `/api/bible/chapter?book=${encodeURIComponent(selectedBook.slug)}&chapter=${selectedChapter}&versions=${encodeURIComponent(versions.join(","))}`
-    )
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Fetch failed"))))
-      .then(
-        (data: {
-          translations?: Record<string, { verses: VerseEntry[] }>;
-        }) => {
-          if (cancelled) return;
-          const tr = data.translations || {};
-          setPrimaryVerses(tr[versions[0]]?.verses || []);
-          setSecondaryVerses(versions[1] ? tr[versions[1]]?.verses || [] : []);
-          setLoading(false);
-        }
-      )
+    fetchBibleChapterOfflineAware(selectedBook.slug, selectedChapter, versions)
+      .then((data) => {
+        if (cancelled) return;
+        const tr = data.translations || {};
+        setPrimaryVerses(tr[versions[0]]?.verses || []);
+        setSecondaryVerses(versions[1] ? tr[versions[1]]?.verses || [] : []);
+        setLoading(false);
+      })
       .catch(() => {
         if (!cancelled) {
           setError(
@@ -190,12 +219,16 @@ export function ProjectorBibleNavigator({
       ? "WEB · IRVMAL"
       : bibleVersion === "ml-irvmal"
         ? "IRVMAL"
-        : bibleVersion === "en-kjv"
-          ? "KJV"
-          : "WEB";
+        : bibleVersion === "ml-wp"
+          ? "ML-WP"
+          : bibleVersion === "en-kjv"
+            ? "KJV"
+            : "WEB";
 
   const chapterReference = `${
-    bibleVersion === "ml-irvmal" ? selectedBook.nameMl : selectedBook.nameEn
+    bibleVersion === "ml-irvmal" || bibleVersion === "ml-wp"
+      ? selectedBook.nameMl
+      : selectedBook.nameEn
   } ${selectedChapter}`;
 
   const secondaryMap = useMemo(() => {
@@ -241,7 +274,7 @@ export function ProjectorBibleNavigator({
   }
 
   function buildSingleHitSlidePatch(hit: BibleVerseSearchHit) {
-    const isMlOnly = bibleVersion === "ml-irvmal";
+    const isMlOnly = bibleVersion === "ml-irvmal" || bibleVersion === "ml-wp";
     const isEnOnly = bibleVersion === "en-web" || bibleVersion === "en-kjv";
     const ref = isMlOnly ? hit.referenceMl : hit.referenceEn;
     const primaryLine = isMlOnly
@@ -291,10 +324,20 @@ export function ProjectorBibleNavigator({
   return (
     <div
       data-testid="projector-bible-navigator"
-      className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+      className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
+        searchControlsHidden ? "gap-0" : "gap-2.5"
+      }`}
     >
       {/* Full-Bible Word, Manglish & Phrase Search Bar */}
-      <div className="shrink-0 space-y-1.5 rounded-xl border border-sky-500/25 bg-[#0d121b] p-2.5">
+      <div
+        data-testid="projector-bible-search-controls"
+        aria-hidden={searchControlsHidden || undefined}
+        className={`shrink-0 transition-all duration-200 ease-out ${
+          searchControlsHidden
+            ? "max-h-0 opacity-0 pointer-events-none overflow-hidden pb-0 border-b-0"
+            : "max-h-[260px] opacity-100 space-y-2 border-b border-slate-800/70 pb-2.5"
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search
@@ -303,6 +346,7 @@ export function ProjectorBibleNavigator({
             />
             <input
               type="text"
+              tabIndex={searchControlsHidden ? -1 : undefined}
               data-testid="projector-bible-verse-search"
               value={verseSearchQuery}
               onChange={(e) => setVerseSearchQuery(e.target.value)}
@@ -312,11 +356,12 @@ export function ProjectorBibleNavigator({
                   : "Search word (love), Manglish (sneham, daivam), partial phrase, or John 3:16..."
               }
               aria-label="Search full Bible verses in English, Malayalam, or Manglish"
-              className="w-full rounded-lg border border-slate-700 bg-[#121925] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              className="w-full rounded-lg border border-slate-700/80 bg-[#0b1018] pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
             />
             {verseSearchQuery && (
               <button
                 type="button"
+                tabIndex={searchControlsHidden ? -1 : undefined}
                 onClick={() => setVerseSearchQuery("")}
                 aria-label="Clear Bible verse search"
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-white cursor-pointer"
@@ -326,16 +371,17 @@ export function ProjectorBibleNavigator({
             )}
           </div>
 
-          <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#121925] p-0.5 gap-0.5">
+          <div className="inline-flex items-center rounded-lg border border-slate-800 bg-[#080c12] p-0.5 gap-0.5">
             {SCOPE_OPTIONS.map((sc) => (
               <button
                 key={sc.id}
                 type="button"
+                tabIndex={searchControlsHidden ? -1 : undefined}
                 onClick={() => setSearchScope(sc.id)}
-                className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
                   searchScope === sc.id
-                    ? "bg-sky-500 text-white"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-slate-800 text-white font-semibold"
+                    : "text-slate-400 hover:text-slate-200"
                 }`}
               >
                 {isMl ? sc.ml : sc.en}
@@ -347,7 +393,7 @@ export function ProjectorBibleNavigator({
         {/* Helpful Quick Manglish & English Starters */}
         {!isSearchActive && (
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="text-slate-400 mr-0.5">
+            <span className="text-slate-500 mr-0.5">
               {isMl ? "പെട്ടെന്ന് തിരയാൻ:" : "Try:"}
             </span>
             {QUICK_VERSE_SEARCH_SUGGESTIONS.map((s) => (
@@ -355,7 +401,7 @@ export function ProjectorBibleNavigator({
                 key={s.query}
                 type="button"
                 onClick={() => setVerseSearchQuery(s.query)}
-                className="rounded-md border border-slate-800 bg-[#121925] px-2 py-0.5 text-sky-200 hover:border-sky-400 hover:text-white cursor-pointer transition-colors"
+                className="rounded-md bg-[#0b1018] border border-slate-800/80 px-2 py-0.5 text-slate-300 hover:border-slate-600 hover:text-white cursor-pointer transition-colors"
               >
                 {isMl ? s.labelMl : s.labelEn}
               </button>
@@ -368,9 +414,18 @@ export function ProjectorBibleNavigator({
       {isSearchActive ? (
         <div
           data-testid="projector-bible-search-results"
-          className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
+          className={`flex-1 min-h-0 flex flex-col overflow-hidden ${
+            searchControlsHidden ? "gap-0" : "gap-2"
+          }`}
         >
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+          <div
+            aria-hidden={searchControlsHidden || undefined}
+            className={`shrink-0 flex flex-wrap items-center justify-between gap-2 px-1 text-xs transition-all duration-200 ease-out ${
+              searchControlsHidden
+                ? "max-h-0 opacity-0 pointer-events-none overflow-hidden"
+                : "max-h-[80px] opacity-100"
+            }`}
+          >
             <span className="font-semibold text-slate-200">
               {searchLoading
                 ? isMl
@@ -392,17 +447,24 @@ export function ProjectorBibleNavigator({
 
             <select
               aria-label="Projection language mode"
+              tabIndex={searchControlsHidden ? -1 : undefined}
               value={bibleVersion}
               onChange={(e) => setBibleVersion(e.target.value as BibleVersionChoice)}
               className="rounded-lg border border-slate-700 bg-[#0d121b] px-2.5 py-1 text-[11px] font-semibold text-slate-200 focus:border-sky-400 focus:outline-none"
             >
-              <option value="en-ml">Project: EN + ML Parallel</option>
               <option value="ml-irvmal">Project: Malayalam (IRVMAL)</option>
+              <option value="ml-wp">Project: Malayalam (Classic · ML-WP)</option>
+              <option value="en-ml">Project: EN + ML Parallel</option>
               <option value="en-web">Project: English (WEB)</option>
             </select>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2">
+          <div
+            ref={searchListRef}
+            onScroll={handleSearchResultsScroll}
+            data-testid="projector-bible-search-list"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-2"
+          >
             {searchLoading ? (
               <div className="flex items-center justify-center py-12 text-xs text-slate-400 gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
@@ -490,9 +552,9 @@ export function ProjectorBibleNavigator({
                           type="button"
                           data-testid={`bible-search-golive-${hit.verseKey}`}
                           onClick={() => handleProjectSearchHit(hit)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-300 cursor-pointer"
+                          className="group/live inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#141d2b] px-2.5 py-1 text-[11px] font-semibold text-slate-100 hover:border-amber-400 hover:bg-amber-400 hover:text-slate-950 cursor-pointer transition-colors"
                         >
-                          <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                          <Play className="h-3 w-3 fill-current text-amber-400 group-hover/live:text-slate-950" aria-hidden="true" />
                           <span>{isMl ? "ലൈവ്" : "Go Live"}</span>
                         </button>
                       </div>
@@ -628,9 +690,10 @@ export function ProjectorBibleNavigator({
                 onChange={(e) => setBibleVersion(e.target.value as BibleVersionChoice)}
                 className="flex-1 rounded-lg border border-slate-700 bg-[#0d121b] px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:border-sky-400 focus:outline-none"
               >
+                <option value="ml-irvmal">Malayalam (IRVMAL)</option>
+                <option value="ml-wp">Malayalam (Classic · ML-WP)</option>
                 <option value="en-ml">EN + ML Parallel</option>
                 <option value="en-web">English (WEB)</option>
-                <option value="ml-irvmal">Malayalam (IRVMAL)</option>
                 <option value="en-kjv">English (KJV)</option>
               </select>
 
@@ -646,9 +709,9 @@ export function ProjectorBibleNavigator({
           </div>
 
           {/* Chapter Action Header */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0d121b] px-3 py-2 text-xs">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 pb-2 text-xs">
             <div className="min-w-0">
-              <span className="font-bold text-white">{chapterReference}</span>
+              <span className="font-semibold text-white">{chapterReference}</span>
               <span className="ml-2 text-slate-400">
                 · {primaryVerses.length} {isMl ? "വാക്യങ്ങൾ" : "verses"} ({versionLabel})
               </span>
@@ -658,7 +721,7 @@ export function ProjectorBibleNavigator({
                 type="button"
                 onClick={handleQueueChapter}
                 disabled={loading || primaryVerses.length === 0}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:border-sky-400 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#0b1018] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-slate-500 disabled:opacity-40 cursor-pointer"
               >
                 <ListPlus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                 <span>{isMl ? "+ ക്രമം" : "+ Schedule"}</span>

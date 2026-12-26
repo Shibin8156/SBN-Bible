@@ -1,57 +1,167 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+
+const PWA_MANIFEST = {
+  id: '/',
+  name: 'SBN BIBLE',
+  short_name: 'SBN BIBLE',
+  description:
+    'Bilingual English and Malayalam Scripture reader, parallel study workspace, historical atlas, timeline, original-language lexicon, and source-grounded Study Mentor.',
+  theme_color: '#090b10',
+  background_color: '#090b10',
+  display: 'standalone' as const,
+  start_url: '/',
+  scope: '/',
+  icons: [
+    {
+      src: '/pwa-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-maskable-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ],
+};
+
+const DEV_NETWORK_FIRST_SW = `
+const DEV_FALLBACK_CACHE = 'sbn-dev-shell-fallback-v1';
+
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith('workbox-') || key.includes('precache'))
+          .map((key) => caches.delete(key))
+      );
+    } catch {}
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/api/')
+  ) {
+    return;
+  }
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => {
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            caches.open(DEV_FALLBACK_CACHE).then((cache) => cache.put('/', copy)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(async () => (await caches.match('/')) || Response.error())
+    );
+  }
+});
+`.trim();
+
+function devManifestPlugin() {
+  const manifestJson = JSON.stringify(PWA_MANIFEST);
+  return {
+    name: 'sbn-dev-manifest',
+    apply: 'serve' as const,
+    configureServer(server: {
+      middlewares: {
+        use: (
+          route: string,
+          handler: (
+            _req: unknown,
+            res: { setHeader: (k: string, v: string) => void; end: (body: string) => void }
+          ) => void
+        ) => void;
+      };
+    }) {
+      server.middlewares.use('/manifest.webmanifest', (_req, res) => {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.end(manifestJson);
+      });
+      const serveDevSw = (
+        _req: unknown,
+        res: { setHeader: (k: string, v: string) => void; end: (body: string) => void }
+      ) => {
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.setHeader('Service-Worker-Allowed', '/');
+        res.end(DEV_NETWORK_FIRST_SW);
+      };
+      server.middlewares.use('/sw.js', serveDevSw);
+      server.middlewares.use('/dev-sw.js', serveDevSw);
+    },
+    transformIndexHtml(html: string) {
+      if (html.includes('rel="manifest"')) return html;
+      return html.replace(
+        '</head>',
+        '  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />\n  </head>'
+      );
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      devManifestPlugin(),
       VitePWA({
+        injectRegister: false,
+        useCredentials: true,
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
-        manifest: {
-          id: '/',
-          name: 'SBN BIBLE',
-          short_name: 'SBN BIBLE',
-          description:
-            'Bilingual English and Malayalam Scripture reader, parallel study workspace, historical atlas, timeline, original-language lexicon, and source-grounded Study Mentor.',
-          theme_color: '#090b10',
-          background_color: '#090b10',
-          display: 'standalone',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
+        includeAssets: [
+          'favicon.ico',
+          'apple-touch-icon.png',
+          'icon.svg',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
+        manifest: PWA_MANIFEST,
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/manifest\.webmanifest$/, /^\/sw\.js$/, /^\/workbox-/],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname === '/api/bible/chapter',
@@ -68,13 +178,44 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: ({ url }) => url.pathname.startsWith('/src/assets/images/'),
+              urlPattern: ({ url }) => url.pathname === '/api/bible/search',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'sbn-bible-search-v1',
+                networkTimeoutSeconds: 4,
+                expiration: {
+                  maxEntries: 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/songs/'),
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'sbn-songs-api-v1',
+                expiration: {
+                  maxEntries: 500,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: ({ url }) =>
+                url.pathname.startsWith('/src/assets/images/') ||
+                url.pathname.startsWith('/assets/'),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'sbn-media-assets-v1',
                 expiration: {
-                  maxEntries: 60,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -109,18 +250,30 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/malayalam-fonts.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'malayalam-fonts-cdn',
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
-          navigateFallback: 'index.html',
+          enabled: false,
         },
       }),
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(configDir, '.'),
       },
     },
     server: {

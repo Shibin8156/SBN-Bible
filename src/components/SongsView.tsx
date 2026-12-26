@@ -2,29 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
-import {
-  ArrowDown,
-  ArrowUp,
-  Bookmark,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  ListMusic,
-  ListPlus,
-  Loader2,
-  Monitor,
-  Music,
-  Play,
-  RotateCcw,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
-import charKingDavidHarpImg from "../assets/images/char_king_david_harp_1794761048316.jpg";
+import { ChevronLeft, ChevronRight, Loader2, Music, Search } from "lucide-react";
+import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { WorshipProjectorStudio } from "./WorshipProjectorStudio";
-import { getSubtleEntrancePreset } from "../lib/entrance-motion";
+import { SongsSearchModal } from "./songs/SongsSearchModal";
+import { SongProjectPopover } from "./songs/SongProjectPopover";
+import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
+import {
+  fetchSongDetailOfflineAware,
+  fetchSongsCategoriesOfflineAware,
+  searchSongsOfflineAware,
+} from "../lib/local-api";
 import {
   addSongToSetlist,
   loadWorshipSetlist,
@@ -39,22 +27,19 @@ import {
   type SongsNavCounts,
   type SongsNavSection,
 } from "../lib/songs-nav";
+import { parseSongStanza } from "../lib/songs-stanza";
 import { useMalayalamFont } from "../hooks/useMalayalamFont";
-import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../lib/malayalam-font";
-import { findHighlightedParts, hasMalayalamChars } from "../lib/bible-search";
 
 interface Props {
   locale: Locale;
   activeSection?: SongsNavSection;
   onChangeSection?: (section: SongsNavSection) => void;
-  projectorLaunchNonce?: number;
+  searchOpenNonce?: number;
+  browseOpenNonce?: number;
   onCountsChange?: (counts: SongsNavCounts) => void;
 }
 
-type ScriptMode = "both" | "primary" | "secondary";
-
 const FAVORITES_STORAGE_KEY = "sbn_song_favorites_v1";
-const LETTERS = ["ALL", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""), "#"];
 const ARCHIVE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function loadSavedSongIds(): number[] {
@@ -74,7 +59,8 @@ export function SongsView({
   locale,
   activeSection = "all",
   onChangeSection,
-  projectorLaunchNonce = 0,
+  searchOpenNonce = 0,
+  browseOpenNonce = 0,
   onCountsChange,
 }: Props) {
   const isMl = locale === "ml";
@@ -104,10 +90,9 @@ export function SongsView({
   const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
   const [selectedSong, setSelectedSong] = useState<SongDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
-  const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(false);
 
-  const [scriptMode, setScriptMode] = useState<ScriptMode>("both");
-  const [fontSize, setFontSize] = useState<number>(18);
+  const [scriptMode, setScriptMode] = useState<ScriptMode>("primary");
+  const [fontSize, setFontSize] = useState<number>(21);
   const [copied, setCopied] = useState<boolean>(false);
   const [savedIds, setSavedIds] = useState<number[]>(() => loadSavedSongIds());
   const [worshipSetlist, setWorshipSetlist] = useState<SongSummary[]>(() => {
@@ -119,38 +104,68 @@ export function SongsView({
     }
     return filtered;
   });
-  const [showSetlistPanel, setShowSetlistPanel] = useState<boolean>(
-    () => deriveSongsNavUpdate(activeSection, "all").showSetlistPanel
-  );
+
+  // Clean overlays — lyrics stay completely uncluttered
+  const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(false);
+  const [settingsDrawerOpen, setSettingsDrawerOpen] = useState<boolean>(false);
 
   // Full Church Worship Projector Console
   const [projectorConsoleOpen, setProjectorConsoleOpen] = useState<boolean>(false);
   const [projectorStartSlide, setProjectorStartSlide] = useState<number>(0);
-  const [pendingProjectorOpen, setPendingProjectorOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const next = deriveSongsNavUpdate(activeSection, activeCategory);
     setActiveCategory(next.activeCategory);
     setSavedOnly(next.savedOnly);
-    setShowSetlistPanel(next.showSetlistPanel);
     if (activeSection !== "setlist") {
       setPage(1);
     }
   }, [activeSection]);
 
   useEffect(() => {
-    if (projectorLaunchNonce > 0) {
-      setProjectorStartSlide(0);
-      setPendingProjectorOpen(true);
+    if (searchOpenNonce > 0) {
+      setSettingsDrawerOpen(false);
+      setProjectMenuOpen(false);
+      setSearchModalOpen(true);
     }
-  }, [projectorLaunchNonce]);
+  }, [searchOpenNonce]);
 
   useEffect(() => {
-    if (pendingProjectorOpen && selectedSong) {
-      setProjectorConsoleOpen(true);
-      setPendingProjectorOpen(false);
+    if (browseOpenNonce > 0) {
+      setSettingsDrawerOpen(false);
+      setProjectMenuOpen(false);
+      setSearchModalOpen(true);
     }
-  }, [pendingProjectorOpen, selectedSong]);
+  }, [browseOpenNonce]);
+
+  // Global keyboard shortcut: Cmd/Ctrl+K or '/' opens song search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (projectorConsoleOpen) return;
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSettingsDrawerOpen(false);
+        setProjectMenuOpen(false);
+        setSearchModalOpen(true);
+      } else if (e.key === "/" && !inInput && !searchModalOpen) {
+        e.preventDefault();
+        setSettingsDrawerOpen(false);
+        setProjectMenuOpen(false);
+        setSearchModalOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [projectorConsoleOpen, searchModalOpen]);
 
   useEffect(() => {
     onCountsChange?.({
@@ -169,8 +184,7 @@ export function SongsView({
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/songs/categories?v=4936", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load song categories"))))
+    fetchSongsCategoriesOfflineAware()
       .then((data: { totalSongs?: number; categories?: SongCategoryInfo[] }) => {
         if (cancelled) return;
         setTotalArchiveCount(data.totalSongs || 0);
@@ -180,8 +194,12 @@ export function SongsView({
         if (!cancelled) {
           setListError(
             isMl
-              ? "ഗാന ശേഖരം ലഭ്യമാക്കുന്നതിൽ പിശക് സംഭവിച്ചു."
-              : "Could not load the song catalog."
+              ? typeof navigator !== "undefined" && !navigator.onLine
+                ? "ഓഫ്‌ലൈൻ ഗാനങ്ങൾ ലഭിക്കാൻ ലൈബ്രറിയിൽ ഡാറ്റ ഡൗൺലോഡ് ചെയ്യുക."
+                : "ഗാന ശേഖരം ലഭ്യമാക്കുന്നതിൽ പിശക് സംഭവിച്ചു."
+              : typeof navigator !== "undefined" && !navigator.onLine
+                ? "Connect once or download the offline pack in Library to browse all 4,936 songs offline."
+                : "Could not load the song catalog."
           );
         }
       });
@@ -195,17 +213,14 @@ export function SongsView({
     setListLoading(true);
     setListError(null);
 
-    const params = new URLSearchParams();
-    params.set("v", "4936");
-    params.set("category", activeCategory);
-    params.set("page", String(page));
-    params.set("limit", "40");
-    if (debouncedQuery) params.set("q", debouncedQuery);
-    if (activeLetter !== "ALL") params.set("letter", activeLetter);
-    if (savedOnly) params.set("ids", savedIds.join(","));
-
-    fetch(`/api/songs/search?${params.toString()}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Search request failed"))))
+    searchSongsOfflineAware({
+      category: activeCategory,
+      page,
+      limit: 40,
+      query: debouncedQuery || undefined,
+      letter: activeLetter !== "ALL" ? activeLetter : undefined,
+      ids: savedOnly ? savedIds : undefined,
+    })
       .then(
         (data: {
           total: number;
@@ -220,12 +235,7 @@ export function SongsView({
           setListLoading(false);
 
           if (data.items && data.items.length > 0) {
-            setSelectedSongId((prev) =>
-              prev && data.items.some((s) => s.id === prev) ? prev : data.items[0].id
-            );
-          } else if (savedOnly && savedIds.length === 0) {
-            setSelectedSongId(null);
-            setSelectedSong(null);
+            setSelectedSongId((prev) => prev ?? data.items[0].id);
           }
         }
       )
@@ -233,7 +243,13 @@ export function SongsView({
         if (!cancelled) {
           setListLoading(false);
           setListError(
-            isMl ? "ഗാനങ്ങൾ തിരയുന്നതിൽ പിശക്." : "Unable to load songs right now."
+            isMl
+              ? typeof navigator !== "undefined" && !navigator.onLine
+                ? "ഓഫ്‌ലൈൻ ഗാന ശേഖരം ലഭ്യമല്ല — ലൈബ്രറിയിൽ നിന്ന് ഡൗൺലോഡ് ചെയ്യുക."
+                : "ഗാനങ്ങൾ തിരയുന്നതിൽ പിശക്."
+              : typeof navigator !== "undefined" && !navigator.onLine
+                ? "Offline songs bundle not downloaded yet. Download it in Library."
+                : "Unable to load songs right now."
           );
         }
       });
@@ -248,11 +264,10 @@ export function SongsView({
     let cancelled = false;
     setDetailLoading(true);
 
-    fetch(`/api/songs/${selectedSongId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Failed to load song"))))
-      .then((data: { song: SongDetail }) => {
+    fetchSongDetailOfflineAware(selectedSongId)
+      .then((song: SongDetail) => {
         if (cancelled) return;
-        setSelectedSong(data.song);
+        setSelectedSong(song);
         setDetailLoading(false);
       })
       .catch(() => {
@@ -335,6 +350,16 @@ export function SongsView({
 
   const hasActiveFilters = Boolean(debouncedQuery || activeLetter !== "ALL" || savedOnly);
 
+  const currentSongIndex = useMemo(
+    () => items.findIndex((s) => s.id === selectedSongId),
+    [items, selectedSongId]
+  );
+  const prevSongItem = currentSongIndex > 0 ? items[currentSongIndex - 1] : null;
+  const nextSongItem =
+    currentSongIndex >= 0 && currentSongIndex < items.length - 1
+      ? items[currentSongIndex + 1]
+      : null;
+
   function handleResetFilters() {
     setSearchInput("");
     setDebouncedQuery("");
@@ -393,1089 +418,435 @@ export function SongsView({
       }
     : null;
 
+  const displayTitle = selectedSong
+    ? selectedSong.nativeTitle && selectedSong.nativeTitle !== selectedSong.title
+      ? selectedSong.nativeTitle
+      : selectedSong.title
+    : "";
+
+  const visibleStanzas = useMemo(() => {
+    if (!selectedSong) return [];
+    const list: Array<{ idx: number; primaryText: string; secondaryText: string }> = [];
+    for (let idx = 0; idx < slideCount; idx++) {
+      const primaryText = selectedSong.slides[idx]?.trim() || "";
+      const secondaryText = selectedSong.slidesSecondary[idx]?.trim() || "";
+      const showPrimary =
+        scriptMode === "both" || scriptMode === "primary" || !hasDualScript;
+      const showSecondary =
+        hasDualScript && (scriptMode === "both" || scriptMode === "secondary");
+
+      if ((!showPrimary || !primaryText) && (!showSecondary || !secondaryText)) {
+        continue;
+      }
+      list.push({
+        idx,
+        primaryText: showPrimary ? primaryText : "",
+        secondaryText: showSecondary ? secondaryText : "",
+      });
+    }
+    return list;
+  }, [selectedSong, slideCount, scriptMode, hasDualScript]);
+
   return (
-    <div className="mx-auto max-w-[1440px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5">
-      {/* SECTION 1: Architectural Worship Masthead (30% Powder Sky-Blue / Deep Navy), Collection Strip & A–Z Rail */}
-      <motion.section
-        aria-label={isMl ? "ഗാന തിരയൽ" : "Songs archive header"}
-        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: ARCHIVE_EASE }}
-        className="relative overflow-hidden rounded-[26px] border border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] text-[#0F213A] dark:text-[#F0F6FF] shadow-[0_18px_42px_-26px_rgba(15,33,58,0.20)] dark:shadow-[0_24px_60px_-26px_rgba(0,0,0,0.65)]"
+    <div className="relative min-h-[calc(100vh-56px)] overflow-x-clip">
+      {/* Subtle Ambient Architectural Sanctuary Arch & Acoustic Linework (Zero Text Clutter) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center overflow-hidden opacity-[0.38] dark:opacity-[0.22]"
       >
-        {/* Subtle Architectural Watermark Plate + Blue Scrim (30% Structural Surface) */}
-        <img
-          src={charKingDavidHarpImg}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-[0.12] dark:opacity-[0.18] saturate-50"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#E3ECF7] via-[#E3ECF7]/92 to-[#E3ECF7]/72 dark:from-[#13233B] dark:via-[#13233B]/92 dark:to-[#13233B]/68"
-        />
-        {/* 10% Royal Blue Accent Top Rule */}
-        <div
-          aria-hidden="true"
-          className="relative z-10 h-[2px] w-full bg-gradient-to-r from-transparent via-[#1D4ED8] to-transparent dark:via-[#38BDF8]"
-        />
+        <svg
+          viewBox="0 0 1200 800"
+          fill="none"
+          className="h-full w-full max-w-[1400px] text-[#1D4ED8]/10 dark:text-[#38BDF8]/12"
+        >
+          <path
+            d="M160 800V340C160 152 356 40 600 40C844 40 1040 152 1040 340V800"
+            stroke="currentColor"
+            strokeWidth="1"
+          />
+          <path
+            d="M220 800V356C220 198 390 92 600 92C810 92 980 198 980 356V800"
+            stroke="currentColor"
+            strokeWidth="0.75"
+            strokeDasharray="4 6"
+          />
+          <circle cx="600" cy="210" r="140" stroke="currentColor" strokeWidth="0.75" />
+          <path
+            d="M60 440C240 410 380 470 600 440C820 410 960 470 1140 440"
+            stroke="currentColor"
+            strokeWidth="0.75"
+          />
+          <path
+            d="M60 456C240 426 380 486 600 456C820 426 960 486 1140 456"
+            stroke="currentColor"
+            strokeWidth="0.6"
+          />
+        </svg>
+      </div>
 
-        <div className="relative z-10">
-          {/* Upper Masthead Split: Title + Search & Stage Actions */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-end px-4 py-4 sm:px-7 sm:py-6">
-            <div className="lg:col-span-6 space-y-1.5 sm:space-y-2 min-w-0">
-              <div className="flex items-center gap-3">
-                <span className="h-px w-8 bg-[#1D4ED8] dark:bg-[#38BDF8]" aria-hidden="true" />
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#1D4ED8] dark:text-[#38BDF8]">
-                  {isMl ? "SBN ആരാധനാ ഗാനശേഖരം" : "SBN Worship Songbook & Studio"}
-                </p>
-              </div>
-              <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#0F213A] dark:text-[#F0F6FF] tracking-tight leading-[1.08] text-balance">
-                {isMl ? "ക്രിസ്തീയ ഗാനങ്ങളും വരികളും" : "Worship & Sunday School Lyrics"}
-              </h1>
-              <p className="text-xs sm:text-sm text-[#445D7E] dark:text-[#9DB6D8] leading-relaxed tabular-nums">
-                {totalArchiveCount > 0
-                  ? isMl
-                    ? `${totalArchiveCount.toLocaleString()} ഗാനങ്ങൾ · മലയാളം, സൺഡേ സ്കൂൾ & ഇംഗ്ലീഷ് · സഭാ പ്രൊജക്ടർ`
-                    : `${totalArchiveCount.toLocaleString()} Curated Songs · Bilingual Lyrics & Church Projection`
-                  : isMl
-                    ? "ഗാന ശേഖരം തയ്യാറാക്കുന്നു..."
-                    : "Loading song database..."}
-              </p>
+      {/* Main Centered Editorial Lyrics Sanctuary */}
+      <div className="mx-auto max-w-4xl px-3 sm:px-6 lg:px-8 pt-4 sm:pt-7 pb-28 sm:pb-16">
+        <article
+          aria-label={isMl ? "ഗാനത്തിന്റെ വരികൾ" : "Song lyrics"}
+          className="relative rounded-[28px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#FFFFFF]/96 dark:bg-[#0D1829]/95 shadow-[0_26px_70px_-28px_rgba(15,33,58,0.20)] dark:shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+        >
+          {/* Visual Art Crown — Sunlit Arched Limestone Sanctuary with Song Title & Project Button Inside */}
+          <div className="relative min-h-[144px] sm:min-h-[192px] w-full bg-[#10213A] rounded-t-[28px]">
+            <div className="absolute inset-0 overflow-hidden rounded-t-[28px]">
+              <img
+                src={sanctuaryBackdropImg}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                loading="eager"
+                decoding="async"
+                className="h-full w-full object-cover object-center scale-[1.02] transition-transform duration-700"
+              />
+              {/* Measured atmospheric scrim ensuring crisp AA/AAA white text contrast */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081222]/90 via-[#0E203C]/55 to-[#0B1930]/35"
+              />
+              {/* Delicate geometric stave & arch vector overlay */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 800 120"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-0 h-full w-full text-white/15"
+              >
+                <path
+                  d="M0 84 Q 200 54, 400 84 T 800 84"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M0 94 Q 200 64, 400 94 T 800 94"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.75"
+                />
+              </svg>
+              {/* Bottom 10% accent hairline */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#60A5FA]/80 to-transparent"
+              />
             </div>
 
-            <div className="lg:col-span-6 flex flex-col gap-2.5 sm:gap-3">
-              {/* Integrated Search Bar (60% Dominant Surface inside 30% Structural Header) */}
-              <div className="relative w-full">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#1D4ED8]/75 dark:text-[#38BDF8]/80"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      setDebouncedQuery(searchInput.trim());
-                      setPage(1);
-                    }
-                  }}
-                  aria-label={
-                    isMl
-                      ? "ഗാനത്തിന്റെ പേര്, വരികൾ, അല്ലെങ്കിൽ രചയിതാവിനെ തിരയുക"
-                      : "Search song title, Malayalam, Manglish, or lyrics"
-                  }
-                  placeholder={
-                    isMl
-                      ? "പേര്, വരികൾ, അല്ലെങ്കിൽ Manglish തിരയുക..."
-                      : "Search title, Malayalam, Manglish, or lyrics..."
-                  }
-                  className="w-full rounded-xl border border-[#1E3A5F]/15 dark:border-[#93C5FD]/16 bg-[#FFFFFF] dark:bg-[#0D1829] pl-10 pr-9 py-2 sm:py-2.5 text-sm text-[#0F213A] dark:text-[#F0F6FF] placeholder:text-[#5B7597] dark:placeholder:text-[#7E99BC] focus:border-[#1D4ED8] dark:focus:border-[#38BDF8] focus:outline-none transition-colors"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchInput("")}
-                    aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear song search"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-full text-[#445D7E] dark:text-[#9DB6D8] hover:bg-[#1E3A5F]/8 dark:hover:bg-white/10 hover:text-[#0F213A] dark:hover:text-white cursor-pointer transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              {/* Quick Studio Toolbar Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextSaved = !savedOnly;
-                      setSavedOnly(nextSaved);
-                      setPage(1);
-                      onChangeSection?.(nextSaved ? "saved" : activeCategory);
-                    }}
-                    aria-pressed={savedOnly}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                      savedOnly
-                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120] shadow-xs"
-                        : "border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#F8FBFF]/85 dark:bg-white/[0.06] text-[#0F213A] dark:text-[#E2EEFD] hover:border-[#1D4ED8]/55 dark:hover:border-[#38BDF8]/55"
-                    }`}
-                  >
-                    <Bookmark className={`h-3.5 w-3.5 ${savedOnly ? "fill-current" : ""}`} aria-hidden="true" />
-                    <span className="tabular-nums">
-                      {isMl ? `സൂക്ഷിച്ചവ (${savedIds.length})` : `Saved (${savedIds.length})`}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-setlist-drawer-btn"
-                    onClick={() => {
-                      const nextOpen = !showSetlistPanel;
-                      setShowSetlistPanel(nextOpen);
-                      if (nextOpen) {
-                        onChangeSection?.("setlist");
-                      } else {
-                        onChangeSection?.(savedOnly ? "saved" : activeCategory);
-                      }
-                    }}
-                    aria-expanded={showSetlistPanel}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                      showSetlistPanel
-                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120] shadow-xs"
-                        : "border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#F8FBFF]/85 dark:bg-white/[0.06] text-[#0F213A] dark:text-[#E2EEFD] hover:border-[#1D4ED8]/55 dark:hover:border-[#38BDF8]/55"
-                    }`}
-                  >
-                    <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="tabular-nums">
-                      {isMl ? `ആരാധന ക്രമം (${worshipSetlist.length})` : `Setlist (${worshipSetlist.length})`}
-                    </span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <a
-                    href="/?projector=1"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#1D4ED8]/30 dark:border-[#38BDF8]/35 bg-[#1D4ED8]/[0.08] dark:bg-[#38BDF8]/[0.12] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#7DD3FC] hover:bg-[#1D4ED8] hover:text-white dark:hover:bg-[#38BDF8] dark:hover:text-[#071120] whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isMl ? "പ്രൊജക്ടർ സ്ക്രീൻ" : "Projector Output"}</span>
-                  </a>
-
-                  {selectedSong && slideCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenProjectorAtSlide(0)}
-                      className="lg:hidden inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#38BDF8] px-3 py-1.5 text-xs font-bold text-white dark:text-[#071120] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity shadow-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                      <span>{isMl ? "കൺസോൾ" : "Console"}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 4-Column Line-Divided Collection Selector Strip */}
-          <div
-            role="tablist"
-            aria-label={isMl ? "ഭാഷാ വിഭാഗങ്ങൾ" : "Song collections"}
-            className="grid grid-cols-2 sm:grid-cols-4 gap-px border-t border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 bg-[#1E3A5F]/12 dark:bg-[#93C5FD]/12"
-          >
-            {collectionTabs.map((tab) => {
-              const active = !savedOnly && activeCategory === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setSavedOnly(false);
-                    setActiveCategory(tab.id);
-                    setPage(1);
-                    onChangeSection?.(tab.id);
-                  }}
-                  className={`group relative flex items-center justify-between gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3 text-left cursor-pointer transition-colors ${
-                    active
-                      ? "bg-[#F8FBFF] dark:bg-[#192D4B] text-[#0F213A] dark:text-[#F0F6FF]"
-                      : "bg-[#DBE6F4] dark:bg-[#101D32] text-[#445D7E] dark:text-[#9DB6D8] hover:bg-[#E5EEF9] dark:hover:bg-[#152540] hover:text-[#0F213A] dark:hover:text-white"
+            {/* Song Title & Project Button inside the Sanctuary Image */}
+            <div className="relative z-20 flex min-h-[144px] sm:min-h-[192px] items-end justify-between gap-4 px-5 py-5 sm:px-10 sm:py-7">
+              {selectedSong ? (
+                <h1
+                  data-testid="song-active-title"
+                  className={`text-xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] ${
+                    selectedSong.category === "malayalam"
+                      ? "scripture-serif-ml"
+                      : "font-display"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <p
-                      className={`text-xs sm:text-sm font-semibold truncate ${
-                        active
-                          ? "text-[#1D4ED8] dark:text-[#38BDF8]"
-                          : "text-[#0F213A] dark:text-[#E2EEFD]"
-                      }`}
-                    >
-                      {tab.label}
-                    </p>
-                    <p className="text-[11px] text-[#5B7597] dark:text-[#7E99BC] truncate">
-                      {tab.subtitle}
-                    </p>
-                  </div>
-                  <span
-                    className={`font-mono-tabular text-xs sm:text-base font-bold tabular-nums shrink-0 ${
-                      active
-                        ? "text-[#1D4ED8] dark:text-[#38BDF8]"
-                        : "text-[#5B7597] dark:text-[#7E99BC] group-hover:text-[#0F213A] dark:group-hover:text-[#E2EEFD]"
-                    }`}
-                  >
-                    {tab.count.toLocaleString()}
-                  </span>
-                  {active && (
-                    <motion.span
-                      layoutId="songsHeroCollectionRule"
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0 }
-                          : { type: "spring", stiffness: 420, damping: 34 }
-                      }
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#1D4ED8] dark:bg-[#38BDF8]"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  {displayTitle}
+                </h1>
+              ) : (
+                <div />
+              )}
 
-          {/* Precision A–Z Index Rail */}
-          <div className="flex items-center justify-between gap-2 border-t border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 bg-[#D5E2F2] dark:bg-[#0D1829] px-4 sm:px-6 py-2">
-            <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
-              {LETTERS.map((l) => {
-                const active = activeLetter === l;
-                return (
-                  <button
-                    key={l}
-                    type="button"
-                    onClick={() => {
-                      setActiveLetter(l);
-                      setPage(1);
-                    }}
-                    className={`relative h-7 min-w-[28px] px-1.5 rounded-md text-[11px] font-mono-tabular font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      active
-                        ? "text-white dark:text-[#071120]"
-                        : "text-[#445D7E] dark:text-[#9DB6D8] hover:bg-[#1E3A5F]/8 dark:hover:bg-white/10 hover:text-[#0F213A] dark:hover:text-white"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="songsLetterHighlight"
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : { type: "spring", stiffness: 480, damping: 36 }
-                        }
-                        className="absolute inset-0 rounded-md bg-[#1D4ED8] dark:bg-[#38BDF8]"
-                      />
-                    )}
-                    <span className="relative z-10">{l === "ALL" ? "A–Z" : l}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#1E3A5F]/15 dark:border-[#93C5FD]/16 bg-[#F8FBFF] dark:bg-white/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[#0F213A] dark:text-[#E2EEFD] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>{isMl ? "പുനഃക്രമീകരിക്കുക" : "Reset"}</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </motion.section>
-
-      {/* SECTION 2: Animated Service Setlist Studio Drawer (30% Structural Container) */}
-      <AnimatePresence initial={false}>
-        {showSetlistPanel && (
-          <motion.section
-            aria-label={isMl ? "സഭാ ആരാധന ക്രമം" : "Church Service Setlist"}
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: ARCHIVE_EASE }}
-            className="rounded-[22px] border border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] p-4 sm:p-5 shadow-[0_14px_30px_-24px_rgba(15,33,58,0.22)] space-y-3.5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 pb-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="h-px w-5 bg-[#1D4ED8] dark:bg-[#38BDF8]" aria-hidden="true" />
-                  <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[#1D4ED8] dark:text-[#38BDF8]">
-                    {isMl ? "സഭാ ആരാധന ക്രമം (Service Setlist)" : "Church Service Setlist"}
-                  </h2>
-                </div>
-                <p className="text-xs text-[#445D7E] dark:text-[#9DB6D8]">
-                  {isMl
-                    ? "ആരാധനയ്ക്കിടെ പ്രൊജക്ടറിൽ തുടർച്ചയായി കാണിക്കാൻ ഗാനങ്ങൾ ക്രമീകരിക്കുക."
-                    : "Queue songs for today's service, adjust the worship order, or launch directly in the Projector Studio."}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedSongSummary && !isSelectedInSetlist && (
-                  <button
-                    type="button"
-                    onClick={() => handleAddSongSummaryToSetlist(selectedSongSummary)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3A5F]/15 dark:border-[#93C5FD]/16 bg-[#FFFFFF] dark:bg-[#0D1829] px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] cursor-pointer whitespace-nowrap transition-colors"
-                  >
-                    <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isMl ? "നിലവിലെ ഗാനം ചേർക്കുക" : "Add Current Song"}</span>
-                  </button>
-                )}
-                {worshipSetlist.length > 0 && selectedSong && (
-                  <button
-                    type="button"
-                    onClick={() => {
+              {selectedSong && (
+                <SongProjectPopover
+                  open={projectMenuOpen}
+                  onToggle={() => {
+                    setSettingsDrawerOpen(false);
+                    setProjectMenuOpen((v) => !v);
+                  }}
+                  onClose={() => setProjectMenuOpen(false)}
+                  locale={locale}
+                  slideCount={slideCount}
+                  onLaunchConsoleAtSlide={handleOpenProjectorAtSlide}
+                  selectedSongSummary={selectedSongSummary}
+                  isSelectedInSetlist={isSelectedInSetlist}
+                  onToggleCurrentInSetlist={() => {
+                    if (selectedSongSummary) {
+                      handleToggleSongSummaryInSetlist(selectedSongSummary);
+                    }
+                  }}
+                  worshipSetlist={worshipSetlist}
+                  onSelectSetlistSong={(summary) => setSelectedSongId(summary.id)}
+                  onMoveSetlist={handleMoveSetlist}
+                  onRemoveFromSetlist={handleRemoveFromSetlist}
+                  onProjectSetlist={() => {
+                    if (worshipSetlist.length > 0) {
                       setSelectedSongId(worshipSetlist[0].id);
                       handleOpenProjectorAtSlide(0);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#38BDF8] px-3 py-1.5 text-xs font-semibold text-white dark:text-[#071120] hover:opacity-90 cursor-pointer whitespace-nowrap transition-opacity"
-                  >
-                    <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isMl ? "ക്രമം പ്രൊജക്ട് ചെയ്യുക" : "Project Setlist"}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {worshipSetlist.length === 0 ? (
-              <p className="text-xs text-[#445D7E] dark:text-[#9DB6D8] py-1">
-                {isMl
-                  ? "സെറ്റ്‌ലിസ്റ്റിൽ ഗാനങ്ങളൊന്നുമില്ല. പട്ടികയിലുള്ള ഏതെങ്കിലും ഗാനത്തിലെ + ബട്ടൺ അമർത്തുക."
-                  : "Your setlist is empty. Click + on any song in the catalog or + Setlist in the lyrics folio to build your worship order."}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {worshipSetlist.map((s, idx) => {
-                  const isCurrent = selectedSongId === s.id;
-                  return (
-                    <motion.div
-                      key={s.id}
-                      layout={!prefersReducedMotion}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
-                        isCurrent
-                          ? "border-[#1D4ED8] bg-[#FFFFFF] dark:border-[#38BDF8] dark:bg-[#0D1829] shadow-xs"
-                          : "border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 bg-[#F8FBFF]/90 dark:bg-[#0F1C31]/90 hover:border-[#1D4ED8]/45 dark:hover:border-[#38BDF8]/45"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedSongId(s.id);
-                          setMobileShowDetail(true);
-                        }}
-                        className="min-w-0 flex-1 flex items-start gap-2.5 text-left cursor-pointer"
-                      >
-                        <span className="font-mono-tabular text-[11px] font-bold text-[#1D4ED8] dark:text-[#38BDF8] pt-0.5 tabular-nums shrink-0">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#0F213A] dark:text-[#F0F6FF]">
-                            {s.nativeTitle || s.title}
-                          </p>
-                          {s.nativeTitle && s.nativeTitle !== s.title && (
-                            <p className="truncate text-[11px] text-[#445D7E] dark:text-[#9DB6D8]">
-                              {s.title}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => handleMoveSetlist(s.id, "up")}
-                          aria-label={`Move ${s.title} up`}
-                          className="p-1.5 rounded-md text-[#445D7E] dark:text-[#9DB6D8] hover:bg-[#1E3A5F]/8 dark:hover:bg-white/10 hover:text-[#0F213A] dark:hover:text-white disabled:opacity-30 cursor-pointer transition-colors"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === worshipSetlist.length - 1}
-                          onClick={() => handleMoveSetlist(s.id, "down")}
-                          aria-label={`Move ${s.title} down`}
-                          className="p-1.5 rounded-md text-[#445D7E] dark:text-[#9DB6D8] hover:bg-[#1E3A5F]/8 dark:hover:bg-white/10 hover:text-[#0F213A] dark:hover:text-white disabled:opacity-30 cursor-pointer transition-colors"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveFromSetlist(s.id)}
-                          aria-label={`Remove ${s.title} from setlist`}
-                          className="p-1.5 rounded-md text-[#445D7E] dark:text-[#9DB6D8] hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition-colors"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
-          </motion.section>
-        )}
-      </AnimatePresence>
-
-      {/* SECTION 3: Architectural Two-Column Hymnal Catalog + Lyrics Folio (60% Dominant Canvas + 30% Rail) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-5 items-start">
-        {/* Left Rail: Hymnal Catalog Ledger */}
-        <section
-          aria-label={isMl ? "ഗാനങ്ങളുടെ പട്ടിക" : "Song catalog list"}
-          className={`${
-            mobileShowDetail ? "hidden lg:flex" : "flex"
-          } flex-col rounded-[24px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 bg-[#FAFBFD] dark:bg-[#0D1829] overflow-hidden shadow-[0_18px_40px_-26px_rgba(15,33,58,0.16)]`}
-        >
-          {/* 30% Structural Header Strip */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#E3ECF7] dark:bg-[#13233B] px-4 py-3 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-semibold text-[#0F213A] dark:text-[#F0F6FF] tabular-nums">
-                {listLoading
-                  ? isMl
-                    ? "തിരയുന്നു..."
-                    : "Searching..."
-                  : isMl
-                    ? `${totalMatches.toLocaleString()} ഗാനങ്ങൾ`
-                    : `${totalMatches.toLocaleString()} Matches`}
-              </span>
-              {savedOnly && (
-                <>
-                  <span aria-hidden="true" className="text-[#1D4ED8] dark:text-[#38BDF8]">·</span>
-                  <span className="font-medium text-[#1D4ED8] dark:text-[#38BDF8] truncate">
-                    {isMl ? "സൂക്ഷിച്ചവ" : "Saved"}
-                  </span>
-                </>
-              )}
-              {activeLetter !== "ALL" && (
-                <>
-                  <span aria-hidden="true" className="text-[#1D4ED8] dark:text-[#38BDF8]">·</span>
-                  <span className="font-mono-tabular font-semibold text-[#1D4ED8] dark:text-[#38BDF8]">
-                    {activeLetter}
-                  </span>
-                </>
+                    }
+                  }}
+                />
               )}
             </div>
-            <span className="font-mono-tabular text-[#445D7E] dark:text-[#9DB6D8] tabular-nums shrink-0">
-              {isMl ? `പേജ് ${page} / ${totalPages}` : `Page ${page} of ${totalPages}`}
-            </span>
           </div>
 
-          <div className="max-h-[68vh] overflow-y-auto divide-y divide-[#1E3A5F]/8 dark:divide-[#93C5FD]/10">
-            {listError ? (
-              <div className="p-6 text-center text-sm text-rose-700 dark:text-rose-300">
-                {listError}
-              </div>
-            ) : listLoading ? (
-              <div className="flex items-center justify-center gap-2 py-16 text-xs text-[#445D7E] dark:text-[#9DB6D8]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8] dark:text-[#38BDF8]" />
-                <span>{isMl ? "ഗാനങ്ങൾ ലഭ്യമാക്കുന്നു..." : "Loading songs..."}</span>
-              </div>
-            ) : items.length === 0 ? (
-              <div className="p-8 text-center space-y-3">
-                <Music className="h-7 w-7 mx-auto text-[#1D4ED8]/65 dark:text-[#38BDF8]/70" aria-hidden="true" />
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#0F213A] dark:text-[#F0F6FF]">
-                    {savedOnly
-                      ? isMl
-                        ? "സൂക്ഷിച്ച ഗാനങ്ങളൊന്നുമില്ല"
-                        : "No saved songs yet"
-                      : isMl
-                        ? "പൊരുത്തപ്പെടുന്ന ഗാനങ്ങൾ കണ്ടെത്തിയില്ല"
-                        : "No matching songs found"}
-                  </p>
-                  <p className="text-xs text-[#445D7E] dark:text-[#9DB6D8] max-w-xs mx-auto">
-                    {savedOnly
-                      ? isMl
-                        ? "ഏതെങ്കിലും ഗാനത്തിൽ ബുക്ക്മാർക്ക് ഐക്കൺ അമർത്തി ഇവിടെ സൂക്ഷിക്കുക."
-                        : "Tap the bookmark icon on any song to keep it ready for worship."
-                      : isMl
-                        ? "മറ്റൊരു പദമോ വിഭാഗമോ തിരഞ്ഞെടുത്ത് നോക്കുക."
-                        : "Try another title keyword, Malayalam script, or reset active filters."}
-                  </p>
-                </div>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3A5F]/15 dark:border-[#93C5FD]/16 bg-[#E3ECF7] dark:bg-white/8 px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] cursor-pointer transition-colors"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isMl ? "എല്ലാം കാണിക്കുക" : "Show All Songs"}</span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              items.map((item, idx) => {
-                const isSelected = selectedSongId === item.id;
-                const isSaved = savedIds.includes(item.id);
-                const inSetlist = worshipSetlist.some((s) => s.id === item.id);
-                const rowIndex = (page - 1) * 40 + idx + 1;
-
-                return (
-                  <div
-                    key={item.id}
-                    className="relative flex items-start justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-[#EDF3FB]/80 dark:hover:bg-white/[0.04]"
-                  >
-                    {isSelected && (
-                      <motion.div
-                        layoutId="songsCatalogActiveRow"
-                        transition={
-                          prefersReducedMotion
-                            ? { duration: 0 }
-                            : { type: "spring", stiffness: 460, damping: 38 }
-                        }
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-[#1D4ED8]/[0.07] dark:bg-[#38BDF8]/[0.13]"
-                      />
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedSongId(item.id);
-                        setMobileShowDetail(true);
-                      }}
-                      className="relative z-10 min-w-0 flex-1 flex items-start gap-3 text-left cursor-pointer"
-                    >
-                      <span
-                        className={`font-mono-tabular text-[11px] font-semibold pt-0.5 tabular-nums shrink-0 ${
-                          isSelected
-                            ? "text-[#1D4ED8] dark:text-[#38BDF8]"
-                            : "text-[#6D85A5] dark:text-[#6B85A8]"
-                        }`}
-                      >
-                        {String(rowIndex).padStart(2, "0")}
-                      </span>
-
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        {item.nativeTitle && item.nativeTitle !== item.title ? (
-                          <>
-                            <p
-                              className={`text-sm font-semibold leading-snug truncate ${
-                                isSelected
-                                  ? "text-[#1D4ED8] dark:text-[#7DD3FC]"
-                                  : "text-[#0F213A] dark:text-[#F0F6FF]"
-                              }`}
-                            >
-                              {item.nativeTitle}
-                            </p>
-                            <p className="text-xs font-medium text-[#445D7E] dark:text-[#9DB6D8] truncate">
-                              {item.title}
-                            </p>
-                          </>
-                        ) : (
-                          <p
-                            className={`text-sm font-semibold leading-snug truncate ${
-                              isSelected
-                                ? "text-[#1D4ED8] dark:text-[#7DD3FC]"
-                                : "text-[#0F213A] dark:text-[#F0F6FF]"
-                            }`}
-                          >
-                            {item.title}
-                          </p>
-                        )}
-                        {item.matchedLine && debouncedQuery && (
-                          <p className="text-[11px] text-[#1E3A5F] dark:text-[#BAE6FD] truncate scripture-ml">
-                            {findHighlightedParts(
-                              item.matchedLine,
-                              debouncedQuery,
-                              hasMalayalamChars(item.matchedLine) ? "ml" : "en"
-                            ).map((seg, segIdx) =>
-                              seg.highlight ? (
-                                <mark
-                                  key={segIdx}
-                                  className="rounded bg-[#1D4ED8]/15 dark:bg-[#38BDF8]/25 px-0.5 text-[#0F213A] dark:text-[#F0F9FF] font-semibold"
-                                >
-                                  {seg.text}
-                                </mark>
-                              ) : (
-                                <span key={segIdx}>{seg.text}</span>
-                              )
-                            )}
-                          </p>
-                        )}
-                        <p className="text-[11px] text-[#5B7597] dark:text-[#7E99BC] truncate tabular-nums">
-                          {isMl ? item.categoryLabelMl : item.categoryLabelEn}
-                          {item.key ? ` · Key ${item.key}` : ""}
-                          {item.author ? ` · ${item.author}` : ""}
-                          {` · ${item.slideCount} ${isMl ? "ഭാഗങ്ങൾ" : "slides"}`}
-                        </p>
-                      </div>
-                    </button>
-
-                    <div className="relative z-10 flex items-center gap-1 shrink-0 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleSaveSong(item.id)}
-                        aria-pressed={isSaved}
-                        aria-label={
-                          isSaved
-                            ? isMl
-                              ? `${item.title} ബുക്ക്മാർക്ക് നീക്കം ചെയ്യുക`
-                              : `Remove ${item.title} from saved`
-                            : isMl
-                              ? `${item.title} സൂക്ഷിക്കുക`
-                              : `Save ${item.title}`
-                        }
-                        title={isSaved ? "Saved" : "Save song"}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border cursor-pointer transition-colors ${
-                          isSaved
-                            ? "border-[#1D4ED8]/35 bg-[#1D4ED8]/12 text-[#1D4ED8] dark:border-[#38BDF8]/45 dark:bg-[#38BDF8]/18 dark:text-[#38BDF8]"
-                            : "border-transparent text-[#6D85A5] dark:text-[#7E99BC] hover:border-[#1E3A5F]/15 dark:hover:border-white/15 hover:text-[#0F213A] dark:hover:text-white"
-                        }`}
-                      >
-                        <Bookmark
-                          className={`h-3.5 w-3.5 ${isSaved ? "fill-current" : ""}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-
-                      <motion.button
-                        type="button"
-                        whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
-                        onClick={() => handleToggleSongSummaryInSetlist(item)}
-                        aria-pressed={inSetlist}
-                        aria-label={
-                          inSetlist
-                            ? isMl
-                              ? "സെറ്റ്‌ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യുക"
-                              : `Remove ${item.title} from worship setlist`
-                            : isMl
-                              ? "സെറ്റ്‌ലിസ്റ്റിലേക്ക് ചേർക്കുക"
-                              : `Add ${item.title} to worship setlist`
-                        }
-                        title={inSetlist ? "In Setlist" : "Add to Setlist"}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                          inSetlist
-                            ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120]"
-                            : "border-[#1E3A5F]/15 dark:border-[#93C5FD]/16 text-[#445D7E] dark:text-[#9DB6D8] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#0F213A] dark:hover:text-white"
-                        }`}
-                      >
-                        {inSetlist ? (
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                      </motion.button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Pagination Footer with 10% Accent Progress Rule */}
-          {totalPages > 1 && (
-            <div className="border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#E3ECF7] dark:bg-[#13233B]">
-              <div className="h-[2px] w-full bg-[#1E3A5F]/10 dark:bg-white/8 overflow-hidden">
-                <div
-                  className="h-full bg-[#1D4ED8] dark:bg-[#38BDF8] transition-transform duration-300 origin-left"
-                  style={{ transform: `scaleX(${Math.max(0.03, page / totalPages)})` }}
+          {/* Pure Lyrics Area with Middle Prev/Next Song Buttons */}
+          <div className="relative py-8 sm:py-12">
+            {detailLoading || (listLoading && !selectedSong) ? (
+              <div className="flex min-h-[42vh] items-center justify-center px-5">
+                <Loader2
+                  className="h-6 w-6 animate-spin text-[#1D4ED8] dark:text-[#38BDF8]"
+                  aria-label={isMl ? "ലോഡ് ചെയ്യുന്നു..." : "Loading lyrics"}
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <button
-                  type="button"
-                  disabled={page <= 1 || listLoading}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#FFFFFF] dark:bg-white/6 px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] disabled:opacity-40 cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isMl ? "മുമ്പത്തെ" : "Prev"}</span>
-                </button>
-                <span className="text-xs font-mono-tabular text-[#445D7E] dark:text-[#9DB6D8] tabular-nums">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  disabled={page >= totalPages || listLoading}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#FFFFFF] dark:bg-white/6 px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] disabled:opacity-40 cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <span>{isMl ? "അടുത്തത്" : "Next"}</span>
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Right Canvas: Editorial Lyrics Reading Folio (60% Dominant Reading Canvas) */}
-        <section
-          aria-label={isMl ? "ഗാനത്തിന്റെ വരികൾ" : "Song lyrics folio"}
-          className={`${
-            mobileShowDetail ? "block" : "hidden lg:block"
-          } overflow-hidden rounded-[24px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/12 bg-[#FFFFFF] dark:bg-[#0D1829] shadow-[0_20px_48px_-26px_rgba(15,33,58,0.18)] min-h-[520px]`}
-        >
-          {/* 10% Accent Architectural Top Line */}
-          <div
-            aria-hidden="true"
-            className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#1D4ED8] to-transparent dark:via-[#38BDF8]"
-          />
-
-          <div className="p-4 sm:p-7">
-            {/* Mobile Back to Catalog Button */}
-            <div className="lg:hidden mb-4 pb-3 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12">
-              <button
-                type="button"
-                onClick={() => setMobileShowDetail(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3A5F]/14 dark:border-[#93C5FD]/16 bg-[#E3ECF7] dark:bg-white/8 px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] cursor-pointer"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isMl ? "ഗാനങ്ങളുടെ പട്ടിക" : "All Songs"}</span>
-              </button>
-            </div>
-
-            {detailLoading ? (
-              <div className="flex items-center justify-center gap-2 py-24 text-sm text-[#445D7E] dark:text-[#9DB6D8]">
-                <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8] dark:text-[#38BDF8]" />
-                <span>{isMl ? "വരികൾ ലോഡ് ചെയ്യുന്നു..." : "Loading song lyrics..."}</span>
-              </div>
             ) : !selectedSong ? (
-              <div className="py-20 text-center space-y-2.5 text-[#445D7E] dark:text-[#9DB6D8]">
-                <Music className="h-8 w-8 mx-auto text-[#1D4ED8]/60 dark:text-[#38BDF8]/65" aria-hidden="true" />
-                <p className="text-sm font-semibold text-[#0F213A] dark:text-[#F0F6FF]">
-                  {isMl
-                    ? "വരികൾ വായിക്കാൻ ഒരു ഗാനം തിരഞ്ഞെടുക്കുക"
-                    : "Select a song from the catalog to read its lyrics"}
-                </p>
+              <div className="flex min-h-[42vh] flex-col items-center justify-center gap-4 px-5 text-center">
+                <Music
+                  className="h-8 w-8 text-[#1D4ED8]/60 dark:text-[#38BDF8]/65"
+                  aria-hidden="true"
+                />
+                {listError ? (
+                  <p className="text-sm text-rose-700 dark:text-rose-300 max-w-sm">
+                    {listError}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSearchModalOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] dark:bg-[#38BDF8] px-5 py-2.5 text-sm font-semibold text-white dark:text-[#071120] hover:opacity-90 cursor-pointer transition-opacity"
+                  >
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                    <span>{isMl ? "ഗാനം തിരയുക" : "Search Songs"}</span>
+                  </button>
+                )}
               </div>
             ) : (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={selectedSong.id}
-                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: ARCHIVE_EASE }}
-                  className="space-y-6"
-                >
-                  {/* Song Masthead & Unboxed Metadata */}
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#445D7E] dark:text-[#9DB6D8]">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-[#38BDF8]">
-                          {isMl ? selectedSong.categoryLabelMl : selectedSong.categoryLabelEn}
-                        </span>
-                        {selectedSong.key && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono-tabular font-medium text-[#0F213A] dark:text-[#F0F6FF]">
-                              Key {selectedSong.key}
-                            </span>
-                          </>
-                        )}
-                        {selectedSong.author && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{selectedSong.author}</span>
-                          </>
-                        )}
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono-tabular tabular-nums">
-                          {slideCount} {isMl ? "ഭാഗങ്ങൾ" : slideCount === 1 ? "Slide" : "Slides"}
-                        </span>
-                      </div>
-
-                      {selectedSong.youtubeUrl && (
-                        <a
-                          href={selectedSong.youtubeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline whitespace-nowrap"
-                        >
-                          <span>{isMl ? "YouTube-ൽ കേൾക്കുക" : "Listen on YouTube"}</span>
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.15rem] font-bold text-[#0F213A] dark:text-[#F0F6FF] tracking-tight leading-tight text-balance">
-                        {selectedSong.nativeTitle && selectedSong.nativeTitle !== selectedSong.title
-                          ? selectedSong.nativeTitle
-                          : selectedSong.title}
-                      </h2>
-                      {selectedSong.nativeTitle && selectedSong.nativeTitle !== selectedSong.title && (
-                        <p className="text-sm sm:text-base font-medium text-[#445D7E] dark:text-[#9DB6D8]">
-                          {selectedSong.title}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Hairline-Framed Action & Reading Bar (30% Structural Trays + 10% Primary CTA) */}
-                    <div className="border-y border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 py-3 flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {hasDualScript && (
-                          <div
-                            role="group"
-                            aria-label={isMl ? "ലിപി തിരഞ്ഞെടുക്കുക" : "Script display mode"}
-                            className="inline-flex items-center rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] p-0.5 text-xs font-semibold"
-                          >
-                            {(
-                              [
-                                { id: "both", en: "Side by Side", ml: "രണ്ടും" },
-                                { id: "primary", en: "Native", ml: "മലയാളം/ലിപി" },
-                                { id: "secondary", en: "Manglish", ml: "മംഗ്ലീഷ്" },
-                              ] as const
-                            ).map((m) => {
-                              const active = scriptMode === m.id;
-                              return (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  onClick={() => setScriptMode(m.id)}
-                                  className={`relative rounded-lg px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                                    active
-                                      ? "text-white dark:text-[#071120]"
-                                      : "text-[#445D7E] dark:text-[#9DB6D8] hover:text-[#0F213A] dark:hover:text-white"
-                                  }`}
-                                >
-                                  {active && (
-                                    <motion.span
-                                      layoutId="songsFolioScriptPill"
-                                      transition={
-                                        prefersReducedMotion
-                                          ? { duration: 0 }
-                                          : { type: "spring", stiffness: 460, damping: 36 }
-                                      }
-                                      className="absolute inset-0 rounded-lg bg-[#1D4ED8] dark:bg-[#38BDF8] shadow-xs"
-                                    />
-                                  )}
-                                  <span className="relative z-10">{isMl ? m.ml : m.en}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <div className="inline-flex items-center rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] p-0.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF]">
-                          <button
-                            type="button"
-                            onClick={() => setFontSize((f) => Math.max(15, f - 2))}
-                            aria-label="Decrease lyrics font size"
-                            className="rounded-lg px-2.5 py-1 hover:bg-[#FFFFFF] dark:hover:bg-white/10 cursor-pointer transition-colors"
-                          >
-                            A-
-                          </button>
-                          <span className="px-1.5 font-mono-tabular tabular-nums text-[11px] text-[#445D7E] dark:text-[#9DB6D8]">
-                            {fontSize}px
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setFontSize((f) => Math.min(28, f + 2))}
-                            aria-label="Increase lyrics font size"
-                            className="rounded-lg px-2.5 py-1 hover:bg-[#FFFFFF] dark:hover:bg-white/10 cursor-pointer transition-colors"
-                          >
-                            A+
-                          </button>
-                        </div>
-
-                        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] px-2.5 py-1 text-xs font-semibold text-[#445D7E] dark:text-[#9DB6D8]">
-                          <span className="text-[11px] text-[#5B7597] dark:text-[#7E99BC] whitespace-nowrap">
-                            {isMl ? "ഫോണ്ട്:" : "ML Font:"}
-                          </span>
-                          <select
-                            data-testid="songs-ml-font-select"
-                            aria-label={isMl ? "മലയാളം ഫോണ്ട്" : "Malayalam font"}
-                            value={malayalamFontId}
-                            onChange={(e) => setMalayalamFont(e.target.value as MalayalamFontId)}
-                            className="bg-transparent text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] focus:outline-none cursor-pointer"
-                          >
-                            {MALAYALAM_FONT_PRESETS.map((preset) => (
-                              <option
-                                key={preset.id}
-                                value={preset.id}
-                                className="bg-[#FFFFFF] text-[#0F213A] dark:bg-[#13233B] dark:text-[#F0F6FF]"
-                              >
-                                {isMl ? preset.labelMl : preset.labelEn}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {selectedSongSummary && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSongSummaryInSetlist(selectedSongSummary)}
-                            aria-pressed={isSelectedInSetlist}
-                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                              isSelectedInSetlist
-                                ? "border-[#1D4ED8]/45 bg-[#1D4ED8]/12 text-[#1D4ED8] dark:border-[#38BDF8]/45 dark:bg-[#38BDF8]/18 dark:text-[#38BDF8]"
-                                : "border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8]/50 dark:hover:border-[#38BDF8]/50"
-                            }`}
-                          >
-                            {isSelectedInSetlist ? (
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            <span>
-                              {isSelectedInSetlist
-                                ? isMl
-                                  ? "സെറ്റ്‌ലിസ്റ്റിലുണ്ട്"
-                                  : "In Setlist"
-                                : isMl
-                                  ? "+ സെറ്റ്‌ലിസ്റ്റ്"
-                                  : "+ Setlist"}
-                            </span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => toggleSaveSong(selectedSong.id)}
-                          aria-pressed={isSelectedSaved}
-                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                            isSelectedSaved
-                              ? "border-[#1D4ED8]/45 bg-[#1D4ED8]/12 text-[#1D4ED8] dark:border-[#38BDF8]/45 dark:bg-[#38BDF8]/18 dark:text-[#38BDF8]"
-                              : "border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8]/50 dark:hover:border-[#38BDF8]/50"
-                          }`}
-                        >
-                          <Bookmark
-                            className={`h-3.5 w-3.5 ${isSelectedSaved ? "fill-current" : ""}`}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {isSelectedSaved
-                              ? isMl
-                                ? "സൂക്ഷിച്ചു"
-                                : "Saved"
-                              : isMl
-                                ? "സൂക്ഷിക്കുക"
-                                : "Save"}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleCopyLyrics}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7] dark:bg-[#13233B] px-3 py-1.5 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8]/50 dark:hover:border-[#38BDF8]/50 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                        >
-                          {copied ? (
-                            <Check
-                              className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          <span>
-                            {copied ? (isMl ? "പകർത്തി" : "Copied") : isMl ? "പകർത്തുക" : "Copy"}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          data-testid="launch-projector-console-btn"
-                          onClick={() => handleOpenProjectorAtSlide(0)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] dark:bg-[#38BDF8] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#071120] hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer transition-opacity shadow-xs"
-                        >
-                          <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{isMl ? "പ്രൊജക്ടർ കൺസോൾ" : "Projector Console"}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Stanza-by-Stanza Architectural Flow */}
-                  <div className="space-y-5">
-                    {Array.from({ length: slideCount }, (_, idx) => {
-                      const primaryText = selectedSong.slides[idx]?.trim() || "";
-                      const secondaryText = selectedSong.slidesSecondary[idx]?.trim() || "";
-                      const showPrimary =
-                        scriptMode === "both" || scriptMode === "primary" || !hasDualScript;
-                      const showSecondary =
-                        hasDualScript && (scriptMode === "both" || scriptMode === "secondary");
-
-                      if (
-                        (!showPrimary || !primaryText) &&
-                        (!showSecondary || !secondaryText)
-                      ) {
-                        return null;
+              <div className="relative px-12 sm:px-20">
+                {/* Middle-Positioned Previous Song Button (<) */}
+                <div className="pointer-events-none absolute inset-y-2 left-1.5 sm:left-5 z-10 flex items-start">
+                  <button
+                    type="button"
+                    data-testid="song-prev-btn"
+                    disabled={!prevSongItem}
+                    onClick={() => {
+                      if (prevSongItem) {
+                        setSelectedSongId(prevSongItem.id);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
                       }
+                    }}
+                    aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
+                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                  >
+                    <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </button>
+                </div>
 
-                      const entrance = getSubtleEntrancePreset(prefersReducedMotion, {
-                        kind: "card",
-                        index: idx,
-                        maxStaggerIndex: 6,
-                      });
+                {/* Middle-Positioned Next Song Button (>) */}
+                <div className="pointer-events-none absolute inset-y-2 right-1.5 sm:right-5 z-10 flex items-start">
+                  <button
+                    type="button"
+                    data-testid="song-next-btn"
+                    disabled={!nextSongItem}
+                    onClick={() => {
+                      if (nextSongItem) {
+                        setSelectedSongId(nextSongItem.id);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }
+                    }}
+                    aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
+                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                  >
+                    <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </button>
+                </div>
 
-                      return (
-                        <motion.div
-                          key={`${selectedSong.id}-stanza-${idx}`}
-                          initial={entrance.initial}
-                          animate={entrance.animate}
-                          transition={entrance.transition}
-                          className="group space-y-2.5 pb-5 border-b border-[#1E3A5F]/8 dark:border-[#93C5FD]/10 last:border-b-0 last:pb-0"
-                        >
-                          {/* Numbered Hairline Rule + Direct Slide Project Trigger */}
-                          <div className="flex items-center gap-3">
-                            <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-[#38BDF8] tabular-nums">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className="h-px flex-1 bg-gradient-to-r from-[#1D4ED8]/25 via-[#1E3A5F]/10 to-transparent dark:from-[#38BDF8]/28 dark:via-[#93C5FD]/10"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleOpenProjectorAtSlide(idx)}
-                              aria-label={
-                                isMl
-                                  ? `ഭാഗം ${idx + 1} പ്രൊജക്ടറിൽ തുറക്കുക`
-                                  : `Project slide ${idx + 1}`
-                              }
-                              className="opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 inline-flex items-center gap-1 rounded-lg border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#E3ECF7]/90 dark:bg-white/6 px-2 py-0.5 text-[11px] font-medium text-[#445D7E] dark:text-[#9DB6D8] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] cursor-pointer transition-all"
-                            >
-                              <Monitor className="h-3 w-3 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
-                              <span>{isMl ? "പ്രൊജക്ട്" : "Project"}</span>
-                            </button>
-                          </div>
-
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={selectedSong.id}
+                    initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: ARCHIVE_EASE }}
+                    className="space-y-8 sm:space-y-10"
+                  >
+                    {/* Rhythmic Stanza Layout — Pure Lyrics Only */}
+                    <div
+                      data-testid="song-lyrics-body"
+                      className="space-y-7 sm:space-y-9"
+                    >
+                      {visibleStanzas.map((stanza, pos) => {
+                        const parsedPrimary = stanza.primaryText
+                          ? parseSongStanza(stanza.primaryText)
+                          : null;
+                        const parsedSecondary = stanza.secondaryText
+                          ? parseSongStanza(stanza.secondaryText)
+                          : null;
+                        return (
+                        <div key={`${selectedSong.id}-stanza-${stanza.idx}`} className="space-y-7 sm:space-y-9">
                           <div
-                            className={`grid gap-4 sm:gap-6 ${
-                              showPrimary && showSecondary && primaryText && secondaryText
+                            className={`grid gap-4 sm:gap-8 ${
+                              stanza.primaryText && stanza.secondaryText
                                 ? "grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#1E3A5F]/10 dark:md:divide-[#93C5FD]/12"
-                                : "grid-cols-1 max-w-2xl"
+                                : "grid-cols-1 max-w-2xl mx-auto"
                             }`}
                           >
-                            {showPrimary && primaryText && (
-                              <div
+                            {parsedPrimary && (
+                              <p
                                 style={{ fontSize: `${fontSize}px` }}
-                                className={`whitespace-pre-line leading-relaxed text-[#0F213A] dark:text-[#F0F6FF] ${
+                                className={`whitespace-pre-line leading-[1.9] text-[#0F213A] dark:text-[#F0F6FF] ${
                                   selectedSong.category === "malayalam"
                                     ? "scripture-serif-ml"
                                     : "font-serif-en"
                                 }`}
                               >
-                                {primaryText}
-                              </div>
+                                {parsedPrimary.stanzaNumber && (
+                                  <span className="font-sans font-semibold tabular-nums text-[#1D4ED8] dark:text-[#38BDF8]">
+                                    {parsedPrimary.stanzaNumber}.
+                                  </span>
+                                )}
+                                {parsedPrimary.stanzaNumber ? " " : ""}
+                                {parsedPrimary.body}
+                              </p>
                             )}
-                            {showSecondary && secondaryText && (
-                              <div
-                                style={{ fontSize: `${Math.max(15, fontSize - 1)}px` }}
-                                className={`whitespace-pre-line leading-relaxed font-sans text-[#3E5878] dark:text-[#BDD0E8] ${
-                                  showPrimary && primaryText ? "md:pl-6" : ""
+                            {parsedSecondary && (
+                              <p
+                                style={{ fontSize: `${Math.max(16, fontSize - 2)}px` }}
+                                className={`whitespace-pre-line leading-[1.9] font-sans text-[#3E5878] dark:text-[#BDD0E8] ${
+                                  stanza.primaryText ? "md:pl-8" : ""
                                 }`}
                               >
-                                {secondaryText}
-                              </div>
+                                {parsedSecondary.stanzaNumber && (
+                                  <span className="font-semibold tabular-nums text-[#1D4ED8] dark:text-[#38BDF8]">
+                                    {parsedSecondary.stanzaNumber}.
+                                  </span>
+                                )}
+                                {parsedSecondary.stanzaNumber ? " " : ""}
+                                {parsedSecondary.body}
+                              </p>
                             )}
                           </div>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
 
-                  {selectedSong.notes && (
-                    <p className="pt-3 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 text-xs text-[#445D7E] dark:text-[#9DB6D8]">
-                      {selectedSong.notes}
-                    </p>
-                  )}
-                </motion.div>
-              </AnimatePresence>
+                          {/* Minimalist Bespoke Geometric Lyre/Diamond Flourish Divider */}
+                          {pos < visibleStanzas.length - 1 && (
+                            <div className="flex items-center gap-3 pt-1 max-w-2xl mx-auto" aria-hidden="true">
+                              <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#1E3A5F]/12 to-[#1E3A5F]/12 dark:via-[#93C5FD]/14 dark:to-[#93C5FD]/14" />
+                              <svg
+                                viewBox="0 0 24 12"
+                                className="h-3 w-6 text-[#1D4ED8]/45 dark:text-[#38BDF8]/50 shrink-0"
+                              >
+                                <path
+                                  d="M2 6h6l4-4 4 4h6M8 6l4 4 4-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                              <span className="h-px flex-1 bg-gradient-to-l from-transparent via-[#1E3A5F]/12 to-[#1E3A5F]/12 dark:via-[#93C5FD]/14 dark:to-[#93C5FD]/14" />
+                            </div>
+                          )}
+                        </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
             )}
           </div>
-        </section>
+        </article>
       </div>
+
+      {/* Single Settings Button on the Right Side of the Screen */}
+      <SongsSettingsDrawer
+        open={settingsDrawerOpen}
+        onOpen={() => {
+          setProjectMenuOpen(false);
+          setSettingsDrawerOpen(true);
+        }}
+        onClose={() => setSettingsDrawerOpen(false)}
+        locale={locale}
+        selectedSong={selectedSong}
+        slideCount={slideCount}
+        hasDualScript={hasDualScript}
+        scriptMode={scriptMode}
+        onChangeScriptMode={setScriptMode}
+        fontSize={fontSize}
+        onChangeFontSize={setFontSize}
+        malayalamFontId={malayalamFontId}
+        onChangeMalayalamFont={setMalayalamFont}
+        isSelectedSaved={isSelectedSaved}
+        onToggleSaveCurrent={() => {
+          if (selectedSong) toggleSaveSong(selectedSong.id);
+        }}
+        copied={copied}
+        onCopyLyrics={handleCopyLyrics}
+        onOpenSearch={() => setSearchModalOpen(true)}
+        collectionTabs={collectionTabs}
+        activeCategory={activeCategory}
+        savedOnly={savedOnly}
+        onSelectCategory={(cat) => {
+          setSavedOnly(false);
+          setActiveCategory(cat);
+          setPage(1);
+          onChangeSection?.(cat);
+        }}
+        onToggleSavedOnly={() => {
+          const nextSaved = !savedOnly;
+          setSavedOnly(nextSaved);
+          setPage(1);
+          onChangeSection?.(nextSaved ? "saved" : activeCategory);
+        }}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+      />
+
+      {/* Search & Browse Modal (triggered from Navigation Bar Search Button) */}
+      <SongsSearchModal
+        open={searchModalOpen}
+        locale={locale}
+        searchInput={searchInput}
+        onSearchInputChange={setSearchInput}
+        onSubmitSearch={(val) => {
+          setDebouncedQuery(val);
+          setPage(1);
+        }}
+        debouncedQuery={debouncedQuery}
+        activeCategory={activeCategory}
+        onSelectCategory={(cat) => {
+          setSavedOnly(false);
+          setActiveCategory(cat);
+          setPage(1);
+          onChangeSection?.(cat);
+        }}
+        savedOnly={savedOnly}
+        onToggleSavedOnly={() => {
+          const nextSaved = !savedOnly;
+          setSavedOnly(nextSaved);
+          setPage(1);
+          onChangeSection?.(nextSaved ? "saved" : activeCategory);
+        }}
+        savedCount={savedIds.length}
+        collectionTabs={collectionTabs}
+        activeLetter={activeLetter}
+        onSelectLetter={(letter) => {
+          setActiveLetter(letter);
+          setPage(1);
+        }}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        listLoading={listLoading}
+        listError={listError}
+        items={items}
+        totalMatches={totalMatches}
+        page={page}
+        totalPages={totalPages}
+        onChangePage={setPage}
+        selectedSongId={selectedSongId}
+        savedIds={savedIds}
+        onToggleSaveSong={toggleSaveSong}
+        onSelectSong={(summary) => {
+          setSelectedSongId(summary.id);
+          setSearchModalOpen(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onClose={() => setSearchModalOpen(false)}
+      />
 
       {/* Full Church Worship Projector Operator Console */}
       {projectorConsoleOpen && selectedSong && slideCount > 0 && (

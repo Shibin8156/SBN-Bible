@@ -156,6 +156,37 @@ export const TRANSLATIONS: TranslationMeta[] = [
     copyrightNotice:
       "Malayalam Bible (Satyavedapusthakam 1910 Contemporary Orthography). Open / Public Domain heritage text.",
   },
+  {
+    id: "ml-wp",
+    code: "ML-WP",
+    languageCode: "ml",
+    fullName: "Malayalam Bible — Classic Edition (Wordproject / Bible-Database)",
+    nativeName: "മലയാളം ബൈബിൾ (ക്ലാസിക് / Bible-Database)",
+    licenseType: "GNU GPL v3 (Open)",
+    copyrightNotice:
+      "Malayalam Bible Database (66 books, 31,105 verses). Extracted from Wordproject® via godlytalias/Bible-Database. Licensed under GNU GPL v3.",
+  },
+  {
+    id: "ml-fbi",
+    code: "ML-FBI",
+    languageCode: "ml",
+    fullName: "Malayalam Open Bible (FreeBiblesIndia)",
+    nativeName: "മലയാളം ഓപ്പൺ ബൈബിൾ (FreeBiblesIndia)",
+    licenseType: "CC BY-SA 4.0",
+    copyrightNotice:
+      "Malayalam Open Bible. © FreeBiblesIndia (malayalambible.info). Licensed under CC BY-SA 4.0.",
+  },
+  {
+    id: "ml-bsi",
+    code: "BSI-MSV",
+    languageCode: "ml",
+    fullName: "Malayalam Standard Version (BSI)",
+    nativeName: "മലയാളം സ്റ്റാൻഡേർഡ് വേർഷൻ (BSI — Malayalam Standard Version)",
+    licenseType: "BSI Copyright · License / Import",
+    copyrightNotice:
+      "The Holy Bible in Malayalam (Malayalam Standard Version / Revised OV). © The Bible Society of India. All rights reserved. Requires authorized BSI / API.Bible license or personal licensed import.",
+    requiresLicenseOrImport: true,
+  },
 ];
 
 export function findBookBySlugOrQuery(input: string): CanonBook | undefined {

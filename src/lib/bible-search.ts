@@ -591,31 +591,114 @@ export function parseBibleVerseQueryRef(
   };
 }
 
+export function hasExactWord(hay: string, tok: string): boolean {
+  const len = tok.length;
+  if (!hay || len === 0 || hay.length < len) return false;
+  let idx = hay.indexOf(tok);
+  while (idx !== -1) {
+    const beforeOk = idx === 0 || hay.charCodeAt(idx - 1) === 32;
+    const afterIdx = idx + len;
+    const afterOk = afterIdx === hay.length || hay.charCodeAt(afterIdx) === 32;
+    if (beforeOk && afterOk) return true;
+    idx = hay.indexOf(tok, idx + 1);
+  }
+  return false;
+}
+
+export function hasWordPrefix(hay: string, prefix: string): boolean {
+  const len = prefix.length;
+  if (!hay || len === 0 || hay.length < len) return false;
+  let idx = hay.indexOf(prefix);
+  while (idx !== -1) {
+    if (idx === 0 || hay.charCodeAt(idx - 1) === 32) return true;
+    idx = hay.indexOf(prefix, idx + 1);
+  }
+  return false;
+}
+
+export function containsIgnoringSpaces(hay: string, needleNoSpaces: string): boolean {
+  const nLen = needleNoSpaces.length;
+  if (!hay || nLen === 0 || hay.length < nLen) return false;
+  const firstChar = needleNoSpaces[0];
+  let start = hay.indexOf(firstChar);
+  while (start !== -1) {
+    let hi = start;
+    let ni = 0;
+    while (hi < hay.length && ni < nLen) {
+      const hc = hay.charCodeAt(hi);
+      if (hc === 32) {
+        hi++;
+        continue;
+      }
+      if (hc !== needleNoSpaces.charCodeAt(ni)) break;
+      hi++;
+      ni++;
+    }
+    if (ni === nLen) return true;
+    start = hay.indexOf(firstChar, start + 1);
+  }
+  return false;
+}
+
+export function hasFuzzyWordMatch(hay: string, tok: string, maxDist: number): boolean {
+  if (!hay || tok.length < 5) return false;
+  const firstChar = tok[0];
+  const minLen = tok.length - maxDist;
+  const maxLen = tok.length + maxDist;
+  let idx = hay.indexOf(firstChar);
+  while (idx !== -1) {
+    if (idx === 0 || hay.charCodeAt(idx - 1) === 32) {
+      let end = hay.indexOf(" ", idx);
+      if (end === -1) end = hay.length;
+      const wLen = end - idx;
+      if (wLen >= minLen && wLen <= maxLen) {
+        if (withinEditDistance(hay.slice(idx, end), tok, maxDist)) return true;
+      }
+    }
+    idx = hay.indexOf(firstChar, idx + 1);
+  }
+  return false;
+}
+
 interface IndexedBibleVerse {
-  bookId: string;
-  bookSlug: string;
-  bookNameEn: string;
-  bookNameMl: string;
-  testament: "OT" | "NT";
-  category: string;
+  book: CanonBook;
   chapter: number;
   verse: number;
-  verseKey: string;
   textEn: string;
   textMl: string;
-  enLower: string;
   enClean: string;
-  enWords: string[];
   mlNorm: string;
-  mlNoSpaces: string;
   mlPhonetic: string;
-  mlPhoneticWords: string[];
-  mlPhoneticNoSpaces: string;
 }
 
 export interface BibleSearchIndex {
   verses: IndexedBibleVerse[];
-  chaptersByKey: Map<string, { en: VerseEntry[]; ml: VerseEntry[] }>;
+  chapterVerseIndices: Map<string, number[]>;
+}
+
+export function getChapterVersesFromIndex(
+  index: BibleSearchIndex,
+  translationId: "en-web" | "ml-irvmal",
+  bookId: string,
+  chapter: number
+): VerseEntry[] | null {
+  const indices = index.chapterVerseIndices.get(`${bookId}:${chapter}`);
+  if (!indices || indices.length === 0) return null;
+
+  const isMl = translationId === "ml-irvmal";
+  const out: VerseEntry[] = [];
+  for (let i = 0; i < indices.length; i++) {
+    const v = index.verses[indices[i]];
+    const text = isMl ? v.textMl : v.textEn;
+    if (text) {
+      out.push({
+        verse: v.verse,
+        verseKey: `${v.book.id}.${v.chapter}.${v.verse}`,
+        text,
+      });
+    }
+  }
+  return out.length > 0 ? out : null;
 }
 
 export function buildBibleSearchIndex(
@@ -628,57 +711,42 @@ export function buildBibleSearchIndex(
   }
 
   const verses: IndexedBibleVerse[] = [];
-  const chaptersByKey = new Map<string, { en: VerseEntry[]; ml: VerseEntry[] }>();
+  const chapterVerseIndices = new Map<string, number[]>();
 
   for (const row of rows) {
-    const [bookId, chapter, verse, textEn, textMl] = row;
+    const [bookId, chapter, verse, rawEn, rawMl] = row;
     const book = bookById.get(bookId);
     if (!book) continue;
 
-    const mlNorm = normalizeMalayalamSearchText(textMl || "");
+    const textEn = rawEn || "";
+    const textMl = rawMl || "";
+    const mlNormRaw = normalizeMalayalamSearchText(textMl);
+    const mlNorm = mlNormRaw === textMl ? textMl : mlNormRaw;
     const mlPhonetic = malayalamToPhonetic(mlNorm);
-    const mlPhoneticWords = mlPhonetic ? mlPhonetic.split(" ") : [];
-    const enClean = cleanLatinSearchText(textEn || "");
-    const enWords = enClean ? enClean.split(" ") : [];
-    const verseKey = `${bookId}.${chapter}.${verse}`;
+    const enClean = cleanLatinSearchText(textEn);
 
+    const idx = verses.length;
     verses.push({
-      bookId,
-      bookSlug: book.slug,
-      bookNameEn: book.nameEn,
-      bookNameMl: book.nameMl,
-      testament: book.testament,
-      category: book.category,
+      book,
       chapter,
       verse,
-      verseKey,
-      textEn: textEn || "",
-      textMl: textMl || "",
-      enLower: (textEn || "").toLowerCase(),
+      textEn,
+      textMl,
       enClean,
-      enWords,
       mlNorm,
-      mlNoSpaces: mlNorm.replace(/\s+/g, ""),
       mlPhonetic,
-      mlPhoneticWords,
-      mlPhoneticNoSpaces: mlPhonetic.replace(/\s+/g, ""),
     });
 
     const chKey = `${bookId}:${chapter}`;
-    let chBucket = chaptersByKey.get(chKey);
-    if (!chBucket) {
-      chBucket = { en: [], ml: [] };
-      chaptersByKey.set(chKey, chBucket);
+    let bucket = chapterVerseIndices.get(chKey);
+    if (!bucket) {
+      bucket = [];
+      chapterVerseIndices.set(chKey, bucket);
     }
-    if (textEn) {
-      chBucket.en.push({ verse, verseKey, text: textEn });
-    }
-    if (textMl) {
-      chBucket.ml.push({ verse, verseKey, text: textMl });
-    }
+    bucket.push(idx);
   }
 
-  return { verses, chaptersByKey };
+  return { verses, chapterVerseIndices };
 }
 
 function matchesScope(
@@ -686,18 +754,18 @@ function matchesScope(
   scope: BibleSearchScope,
   bookSlug?: string
 ): boolean {
-  if (bookSlug && bookSlug !== "all" && v.bookSlug !== bookSlug) {
+  if (bookSlug && bookSlug !== "all" && v.book.slug !== bookSlug) {
     return false;
   }
   switch (scope) {
     case "ot":
-      return v.testament === "OT";
+      return v.book.testament === "OT";
     case "nt":
-      return v.testament === "NT";
+      return v.book.testament === "NT";
     case "gospels":
-      return v.category === "gospels";
+      return v.book.category === "gospels";
     case "wisdom":
-      return v.category === "poetry_wisdom";
+      return v.book.category === "poetry_wisdom";
     case "all":
     default:
       return true;
@@ -732,27 +800,18 @@ const BIBLE_EN_EQUIVALENTS: Record<string, string[]> = {
 };
 
 function matchesEnglishWordOrEquiv(
-  words: string[],
+  enClean: string,
   tok: string,
   allowFuzzy: boolean
 ): "exact" | "equiv" | null {
-  for (const w of words) {
-    if (w === tok || w.startsWith(tok)) return "exact";
-    if (
-      allowFuzzy &&
-      tok.length >= 5 &&
-      w[0] === tok[0] &&
-      withinEditDistance(w, tok, tok.length >= 7 ? 2 : 1)
-    ) {
-      return "exact";
-    }
+  if (hasWordPrefix(enClean, tok)) return "exact";
+  if (allowFuzzy && tok.length >= 5 && hasFuzzyWordMatch(enClean, tok, tok.length >= 7 ? 2 : 1)) {
+    return "exact";
   }
   const eqs = BIBLE_EN_EQUIVALENTS[tok];
   if (eqs) {
     for (const eq of eqs) {
-      for (const w of words) {
-        if (w === eq || w.startsWith(eq)) return "equiv";
-      }
+      if (hasWordPrefix(enClean, eq)) return "equiv";
     }
   }
   return null;
@@ -793,7 +852,7 @@ export function searchBibleVerses(
   if (parsedRef) {
     const refHits: BibleVerseSearchHit[] = [];
     for (const v of index.verses) {
-      if (v.bookId !== parsedRef.book.id || v.chapter !== parsedRef.chapter) continue;
+      if (v.book.id !== parsedRef.book.id || v.chapter !== parsedRef.chapter) continue;
       if (
         parsedRef.verseStart !== undefined &&
         (v.verse < parsedRef.verseStart ||
@@ -802,17 +861,17 @@ export function searchBibleVerses(
         continue;
       }
       refHits.push({
-        bookId: v.bookId,
-        bookSlug: v.bookSlug,
-        bookNameEn: v.bookNameEn,
-        bookNameMl: v.bookNameMl,
-        testament: v.testament,
-        category: v.category,
+        bookId: v.book.id,
+        bookSlug: v.book.slug,
+        bookNameEn: v.book.nameEn,
+        bookNameMl: v.book.nameMl,
+        testament: v.book.testament,
+        category: v.book.category,
         chapter: v.chapter,
         verse: v.verse,
-        verseKey: v.verseKey,
-        referenceEn: `${v.bookNameEn} ${v.chapter}:${v.verse}`,
-        referenceMl: `${v.bookNameMl} ${v.chapter}:${v.verse}`,
+        verseKey: `${v.book.id}.${v.chapter}.${v.verse}`,
+        referenceEn: `${v.book.nameEn} ${v.chapter}:${v.verse}`,
+        referenceMl: `${v.book.nameMl} ${v.chapter}:${v.verse}`,
         textEn: v.textEn,
         textMl: v.textMl,
         matchType: "ref",
@@ -872,8 +931,8 @@ export function searchBibleVerses(
       if (item.mlRoot && v.mlNorm.includes(item.mlRoot)) return true;
       return item.phStems.some(
         ({ token, stems }) =>
-          v.mlPhoneticWords.some((w) => w.startsWith(token)) ||
-          stems.some((st) => v.mlPhoneticWords.some((w) => w.startsWith(st)))
+          hasWordPrefix(v.mlPhonetic, token) ||
+          stems.some((st) => hasWordPrefix(v.mlPhonetic, st))
       );
     };
 
@@ -890,7 +949,7 @@ export function searchBibleVerses(
         ) {
           score += 50;
         }
-      } else if (mlNoSpaces.length >= 4 && v.mlNoSpaces.includes(mlNoSpaces)) {
+      } else if (mlNoSpaces.length >= 4 && containsIgnoringSpaces(v.mlNorm, mlNoSpaces)) {
         // Handles compound vs spaced Malayalam (e.g., "യേശു രാജൻ" vs "യേശുരാജൻ")
         score += 170;
       } else if (mlTokens.every((t) => v.mlNorm.includes(t))) {
@@ -915,17 +974,17 @@ export function searchBibleVerses(
       }
 
       hits.push({
-        bookId: v.bookId,
-        bookSlug: v.bookSlug,
-        bookNameEn: v.bookNameEn,
-        bookNameMl: v.bookNameMl,
-        testament: v.testament,
-        category: v.category,
+        bookId: v.book.id,
+        bookSlug: v.book.slug,
+        bookNameEn: v.book.nameEn,
+        bookNameMl: v.book.nameMl,
+        testament: v.book.testament,
+        category: v.book.category,
         chapter: v.chapter,
         verse: v.verse,
-        verseKey: v.verseKey,
-        referenceEn: `${v.bookNameEn} ${v.chapter}:${v.verse}`,
-        referenceMl: `${v.bookNameMl} ${v.chapter}:${v.verse}`,
+        verseKey: `${v.book.id}.${v.chapter}.${v.verse}`,
+        referenceEn: `${v.book.nameEn} ${v.chapter}:${v.verse}`,
+        referenceMl: `${v.book.nameMl} ${v.chapter}:${v.verse}`,
         textEn: v.textEn,
         textMl: v.textMl,
         matchType: "ml",
@@ -966,14 +1025,15 @@ export function searchBibleVerses(
       if (enTokens.length > 0 && v.enClean) {
         if (wholeCleanPhraseRe?.test(v.enClean)) {
           enScore += enTokens.length > 1 ? 305 : 210;
-          const matchCount = v.enWords.filter((w) => enTokens.includes(w)).length;
+          const enWords = v.enClean.split(" ");
+          const matchCount = enWords.filter((w) => enTokens.includes(w)).length;
           enScore += Math.min(30, Math.max(0, matchCount - 1) * 10);
-          enScore += Math.max(0, 16 - Math.floor(v.enWords.length / 2));
+          enScore += Math.max(0, 16 - Math.floor(enWords.length / 2));
         } else if (v.enClean.includes(enCleanQuery)) {
           enScore += 155;
-        } else if (enTokens.every((t) => v.enWords.includes(t))) {
+        } else if (enTokens.every((t) => hasExactWord(v.enClean, t))) {
           enScore += 170;
-        } else if (enTokens.every((t) => v.enWords.some((w) => w.startsWith(t)))) {
+        } else if (enTokens.every((t) => hasWordPrefix(v.enClean, t))) {
           enScore += 115;
         } else if (
           enTokens.length === 1 &&
@@ -984,11 +1044,7 @@ export function searchBibleVerses(
         } else if (
           enTokens.length === 1 &&
           enTokens[0].length >= 5 &&
-          v.enWords.some(
-            (w) =>
-              w[0] === enTokens[0][0] &&
-              withinEditDistance(w, enTokens[0], enTokens[0].length >= 7 ? 2 : 1)
-          )
+          hasFuzzyWordMatch(v.enClean, enTokens[0], enTokens[0].length >= 7 ? 2 : 1)
         ) {
           enScore += 70;
         } else if (enContentTokens.length >= 2) {
@@ -1000,7 +1056,7 @@ export function searchBibleVerses(
           for (const tok of enContentTokens) {
             const wgt = tok.length >= 6 ? 2 : 1;
             totalWeight += wgt;
-            const res = matchesEnglishWordOrEquiv(v.enWords, tok, true);
+            const res = matchesEnglishWordOrEquiv(v.enClean, tok, true);
             if (res) {
               matched++;
               matchedWeight += res === "exact" ? wgt : wgt * 0.85;
@@ -1010,9 +1066,12 @@ export function searchBibleVerses(
           if (matched >= enMinPartial && exactContent >= 1) {
             let bonus = 0;
             for (const t of enTokens) {
-              if (v.enWords.includes(t)) bonus += 2;
+              if (hasExactWord(v.enClean, t)) bonus += 2;
             }
-            if (enTokens[0] && v.enWords[0] === enTokens[0]) {
+            if (
+              enTokens[0] &&
+              (v.enClean === enTokens[0] || v.enClean.startsWith(`${enTokens[0]} `))
+            ) {
               bonus += 8;
             }
             enScore += Math.round(52 + (matchedWeight / Math.max(1, totalWeight)) * 75 + bonus);
@@ -1023,42 +1082,41 @@ export function searchBibleVerses(
       let mgScore = 0;
       if (phoneticTokens.length > 0 && v.mlPhonetic) {
         if (phoneticQuery.length >= 3 && v.mlPhonetic.includes(phoneticQuery)) {
-          const exactWordMatch = phoneticTokens.every((t) => v.mlPhoneticWords.includes(t));
+          const exactWordMatch = phoneticTokens.every((t) => hasExactWord(v.mlPhonetic, t));
           if (exactWordMatch) {
             mgScore += phoneticTokens.length > 1 ? 285 : 220;
-            const matchCount = v.mlPhoneticWords.filter(
+            const mlPhoneticWords = v.mlPhonetic.split(" ");
+            const matchCount = mlPhoneticWords.filter(
               (w) =>
                 phoneticTokens.includes(w) ||
                 phoneticTokenStems.some((ps) => ps.stems.some((st) => w.startsWith(st)))
             ).length;
             mgScore += Math.min(30, Math.max(0, matchCount - 1) * 10);
-            mgScore += Math.max(0, 16 - Math.floor(v.mlPhoneticWords.length / 2));
+            mgScore += Math.max(0, 16 - Math.floor(mlPhoneticWords.length / 2));
           } else {
             mgScore += 155;
           }
         } else if (
           phoneticNoSpaces.length >= 5 &&
-          v.mlPhoneticNoSpaces.includes(phoneticNoSpaces)
+          containsIgnoringSpaces(v.mlPhonetic, phoneticNoSpaces)
         ) {
           mgScore += 175;
-        } else if (phoneticTokens.every((t) => v.mlPhoneticWords.some((w) => w.startsWith(t)))) {
+        } else if (phoneticTokens.every((t) => hasWordPrefix(v.mlPhonetic, t))) {
           mgScore += 145;
-        } else if (phoneticTokens.every((t) => v.mlPhoneticWords.some((w) => w.includes(t)))) {
+        } else if (phoneticTokens.every((t) => v.mlPhonetic.includes(t))) {
           mgScore += 110;
         } else if (
           phoneticTokenStems.every(
             ({ token, stems }) =>
-              v.mlPhoneticWords.some((w) => w.startsWith(token)) ||
-              stems.some((st) => v.mlPhoneticWords.some((w) => w.startsWith(st)))
+              hasWordPrefix(v.mlPhonetic, token) ||
+              stems.some((st) => hasWordPrefix(v.mlPhonetic, st))
           )
         ) {
           mgScore += 85;
         } else if (
           phoneticTokens.length === 1 &&
           phoneticTokens[0].length >= 5 &&
-          v.mlPhoneticWords.some(
-            (w) => w[0] === phoneticTokens[0][0] && withinEditDistance(w, phoneticTokens[0], 1)
-          )
+          hasFuzzyWordMatch(v.mlPhonetic, phoneticTokens[0], 1)
         ) {
           mgScore += 70;
         } else if (phoneticContentTokens.length >= 3) {
@@ -1070,14 +1128,11 @@ export function searchBibleVerses(
             const wgt = token.length >= 6 ? 2 : 1;
             totalWeight += wgt;
             if (
-              v.mlPhoneticWords.some(
-                (w) =>
-                  w.startsWith(token) ||
-                  (token.length >= 4 && w.includes(token)) ||
-                  stems.some((st) => w.startsWith(st)) ||
-                  (token.length >= 5 && w[0] === token[0] && withinEditDistance(w, token, 1))
-              ) ||
-              (token.length >= 6 && v.mlPhoneticNoSpaces.includes(token))
+              hasWordPrefix(v.mlPhonetic, token) ||
+              (token.length >= 4 && v.mlPhonetic.includes(token)) ||
+              stems.some((st) => hasWordPrefix(v.mlPhonetic, st)) ||
+              (token.length >= 5 && hasFuzzyWordMatch(v.mlPhonetic, token, 1)) ||
+              (token.length >= 6 && containsIgnoringSpaces(v.mlPhonetic, token))
             ) {
               matched++;
               matchedWeight += wgt;
@@ -1095,17 +1150,17 @@ export function searchBibleVerses(
       const bestScore = Math.max(enScore, mgScore) + (enScore > 0 && mgScore > 0 ? 30 : 0);
 
       hits.push({
-        bookId: v.bookId,
-        bookSlug: v.bookSlug,
-        bookNameEn: v.bookNameEn,
-        bookNameMl: v.bookNameMl,
-        testament: v.testament,
-        category: v.category,
+        bookId: v.book.id,
+        bookSlug: v.book.slug,
+        bookNameEn: v.book.nameEn,
+        bookNameMl: v.book.nameMl,
+        testament: v.book.testament,
+        category: v.book.category,
         chapter: v.chapter,
         verse: v.verse,
-        verseKey: v.verseKey,
-        referenceEn: `${v.bookNameEn} ${v.chapter}:${v.verse}`,
-        referenceMl: `${v.bookNameMl} ${v.chapter}:${v.verse}`,
+        verseKey: `${v.book.id}.${v.chapter}.${v.verse}`,
+        referenceEn: `${v.book.nameEn} ${v.chapter}:${v.verse}`,
+        referenceMl: `${v.book.nameMl} ${v.chapter}:${v.verse}`,
         textEn: v.textEn,
         textMl: v.textMl,
         matchType,

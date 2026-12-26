@@ -3,26 +3,68 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
 import type { ReturnPassageContext } from "./types/measurements";
 import { UI_COPY } from "./data/i18n";
+import { CANON_66, TRANSLATIONS } from "./data/canon";
+import { offlineDb } from "./lib/offline-db";
+import {
+  DEFAULT_PRIMARY_TRANSLATION_ID,
+  DEFAULT_READING_BOOK_SLUG,
+  DEFAULT_READING_CHAPTER,
+  LAST_READING_STATE_STORAGE_KEY,
+  loadLastReadingState,
+  normalizeLastReadingState,
+  saveLastReadingState,
+} from "./lib/reader-helpers";
 import { AppHeader } from "./components/AppHeader";
 import { HomeView } from "./components/HomeView";
-import { BibleReaderView } from "./components/BibleReaderView";
-import { StudyMentorView } from "./components/StudyMentorView";
-import { ExploreView } from "./components/ExploreView";
-import { BibleAtlasView } from "./components/BibleAtlasView";
-import { BiblicalMeasurementsView } from "./components/BiblicalMeasurementsView";
-import { SacredSanctuary3DView } from "./components/SacredSanctuary3DView";
-import { SongsView } from "./components/SongsView";
-import { ProjectorScreen } from "./components/ProjectorScreen";
-import { LibraryView } from "./components/LibraryView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+
+const BibleReaderView = lazy(() =>
+  import("./components/BibleReaderView").then((m) => ({ default: m.BibleReaderView }))
+);
+const StudyMentorView = lazy(() =>
+  import("./components/StudyMentorView").then((m) => ({ default: m.StudyMentorView }))
+);
+const ExploreView = lazy(() =>
+  import("./components/ExploreView").then((m) => ({ default: m.ExploreView }))
+);
+const BibleAtlasView = lazy(() =>
+  import("./components/BibleAtlasView").then((m) => ({ default: m.BibleAtlasView }))
+);
+const BiblicalMeasurementsView = lazy(() =>
+  import("./components/BiblicalMeasurementsView").then((m) => ({
+    default: m.BiblicalMeasurementsView,
+  }))
+);
+const SacredSanctuary3DView = lazy(() =>
+  import("./components/SacredSanctuary3DView").then((m) => ({ default: m.SacredSanctuary3DView }))
+);
+const SongsView = lazy(() =>
+  import("./components/SongsView").then((m) => ({ default: m.SongsView }))
+);
+const ProjectorScreen = lazy(() =>
+  import("./components/ProjectorScreen").then((m) => ({ default: m.ProjectorScreen }))
+);
+const LibraryView = lazy(() =>
+  import("./components/LibraryView").then((m) => ({ default: m.LibraryView }))
+);
 import type { SongsNavCounts, SongsNavSection } from "./lib/songs-nav";
 import { loadWorshipSetlist } from "./lib/projector-sync";
 import { useMalayalamFont } from "./hooks/useMalayalamFont";
+import {
+  getThemeColorHex,
+  getToggledThemePreference,
+  parseThemePreference,
+  resolveEffectiveTheme,
+  THEME_STORAGE_KEY,
+  type ThemePreference,
+} from "./lib/theme-helpers";
+
+const VALID_TRANSLATION_IDS = new Set(TRANSLATIONS.map((t) => t.id));
 
 function getInitialSongsCounts(): SongsNavCounts {
   try {
@@ -46,18 +88,42 @@ export default function App() {
     new URLSearchParams(window.location.search).get("projector") === "1";
 
   const [locale, setLocale] = useState<Locale>("en");
-  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
+    try {
+      return parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY));
+    } catch {
+      return "system";
+    }
+  });
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      : false
+  );
+  const theme: ThemeMode = resolveEffectiveTheme(themePreference, systemPrefersDark);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
-  // Reader location
-  const [readerBookSlug, setReaderBookSlug] = useState("john");
-  const [readerChapter, setReaderChapter] = useState(4);
+  // Reader location (restored synchronously from last saved reading state — never resets to John 4)
+  const [initialReading] = useState(() =>
+    loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS)
+  );
+  const [readerBookSlug, setReaderBookSlug] = useState(
+    () => initialReading?.bookSlug || DEFAULT_READING_BOOK_SLUG
+  );
+  const [readerChapter, setReaderChapter] = useState(
+    () => initialReading?.chapter || DEFAULT_READING_CHAPTER
+  );
   const [highlightVerse, setHighlightVerse] = useState<number | undefined>(undefined);
+  const [resumeVerse, setResumeVerse] = useState<number | undefined>(
+    () => (initialReading && initialReading.verse > 1 ? initialReading.verse : undefined)
+  );
 
   // Study Mentor prefill
   const [studyRef, setStudyRef] = useState("JHN.4.14");
-  const [studyTranslation, setStudyTranslation] = useState("en-web");
+  const [studyTranslation, setStudyTranslation] = useState(
+    () => initialReading?.primaryId || DEFAULT_PRIMARY_TRANSLATION_ID
+  );
 
   // Explore & Atlas cross-linked profile state
   const [exploreSection, setExploreSection] = useState<ExploreSection>("books");
@@ -69,18 +135,61 @@ export default function App() {
   const [measurementReturnPassage, setMeasurementReturnPassage] =
     useState<ReturnPassageContext | null>(null);
 
-  // Songs pillar navigation & projector trigger
-  const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("all");
-  const [songsProjectorNonce, setSongsProjectorNonce] = useState(0);
+  // Songs pillar navigation & search overlay trigger
+  const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("malayalam");
+  const [songsSearchNonce, setSongsSearchNonce] = useState(0);
+  const [songsBrowseNonce, setSongsBrowseNonce] = useState(0);
   const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
+  const [readerChromeHidden, setReaderChromeHidden] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== "bible") {
+      setReaderChromeHidden(false);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
   useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = (e?: MediaQueryListEvent) => {
+      setSystemPrefersDark(e ? e.matches : mq.matches);
+    };
+    sync();
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", sync);
+      return () => mq.removeEventListener("change", sync);
+    }
+    mq.addListener(sync);
+    return () => mq.removeListener(sync);
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (themePreference === "system") {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+      }
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+  }, [themePreference]);
+
+  useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute("content", getThemeColorHex(theme, activeTab));
+    }
+  }, [theme, activeTab]);
+
+  function handleToggleTheme() {
+    setThemePreference(getToggledThemePreference(theme, systemPrefersDark));
+  }
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -88,17 +197,67 @@ export default function App() {
     return () => window.removeEventListener("gmp-quota-exceeded", onQuotaExceeded);
   }, []);
 
+  useEffect(() => {
+    // Hydrate once from IndexedDB if localStorage had no saved reading position yet
+    if (initialReading) return;
+    let cancelled = false;
+    offlineDb.readingPosition
+      .get("last_position")
+      .then((pos) => {
+        if (cancelled || !pos) return;
+        const normalized = normalizeLastReadingState(pos, CANON_66, VALID_TRANSLATION_IDS);
+        if (!normalized) return;
+        saveLastReadingState(normalized, CANON_66, VALID_TRANSLATION_IDS);
+        setReaderBookSlug(normalized.bookSlug);
+        setReaderChapter(normalized.chapter);
+        setResumeVerse(normalized.verse > 1 ? normalized.verse : undefined);
+        setStudyTranslation(normalized.primaryId);
+      })
+      .catch(() => {
+        // Ignore IndexedDB unavailability
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialReading]);
+
+  useEffect(() => {
+    // Keep reading position synchronized across multiple open tabs
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== LAST_READING_STATE_STORAGE_KEY || !e.newValue) return;
+      const latest = loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS);
+      if (!latest) return;
+      setStudyTranslation(latest.primaryId);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   function handleOpenBible(bookSlug: string, chapter: number, verse?: number) {
     setReaderBookSlug(bookSlug);
     setReaderChapter(chapter);
     setHighlightVerse(verse);
+    setResumeVerse(undefined);
     setActiveTab("bible");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function handleOpenStudy(refOrTopic: string, translation = "en-web") {
+  function handleOpenBibleTab() {
+    const saved = loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS);
+    if (saved) {
+      setReaderBookSlug(saved.bookSlug);
+      setReaderChapter(saved.chapter);
+      setHighlightVerse(undefined);
+      setResumeVerse(saved.verse > 1 ? saved.verse : undefined);
+      setStudyTranslation(saved.primaryId);
+    }
+    setActiveTab("bible");
+  }
+
+  function handleOpenStudy(refOrTopic: string, translation?: string) {
     setStudyRef(refOrTopic);
-    setStudyTranslation(translation);
+    const saved = loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS);
+    setStudyTranslation(translation || saved?.primaryId || DEFAULT_PRIMARY_TRANSLATION_ID);
     setActiveTab("study");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -157,7 +316,11 @@ export default function App() {
   }
 
   if (isProjectorWindow) {
-    return <ProjectorScreen standalone />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-black" />}>
+        <ProjectorScreen standalone />
+      </Suspense>
+    );
   }
 
   return (
@@ -165,30 +328,34 @@ export default function App() {
       className={`min-h-screen flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
         activeTab === "songs"
           ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
-          : "bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25"
+          : activeTab === "bible"
+            ? "bg-white dark:bg-black text-black dark:text-white selection:bg-[#9a743b]/25"
+            : "bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25"
       }`}
     >
-      {/* Ambient Architectural Washes — Cool Blue Mist for Songs, Warm Travertine for Bible */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      >
-        {activeTab === "songs" ? (
-          <>
-            <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#D8E7F8]/55 dark:bg-[#14294A]/35 blur-[110px]" />
-            <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#BFDBFE]/35 dark:bg-[#1D4ED8]/14 blur-[120px]" />
-            <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#DCE9F9]/50 dark:bg-[#0F2342]/35 blur-[115px]" />
-            <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#93C5FD]/25 dark:bg-[#2563EB]/12 blur-[120px]" />
-          </>
-        ) : (
-          <>
-            <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#dfd5c5]/45 dark:bg-[#2e261d]/30 blur-[110px]" />
-            <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#c7a46b]/18 dark:bg-[#9a743b]/12 blur-[120px]" />
-            <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#e6dccb]/45 dark:bg-[#28221b]/25 blur-[115px]" />
-            <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#c7a46b]/16 dark:bg-[#9a743b]/10 blur-[120px]" />
-          </>
-        )}
-      </div>
+      {/* Ambient Architectural Washes — Cool Blue Mist for Songs, Clean True White/Black for Bible, Warm Travertine elsewhere */}
+      {activeTab !== "bible" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        >
+          {activeTab === "songs" ? (
+            <>
+              <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#D8E7F8]/55 dark:bg-[#14294A]/35 blur-[110px]" />
+              <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#BFDBFE]/35 dark:bg-[#1D4ED8]/14 blur-[120px]" />
+              <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#DCE9F9]/50 dark:bg-[#0F2342]/35 blur-[115px]" />
+              <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#93C5FD]/25 dark:bg-[#2563EB]/12 blur-[120px]" />
+            </>
+          ) : (
+            <>
+              <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#dfd5c5]/45 dark:bg-[#2e261d]/30 blur-[110px]" />
+              <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#c7a46b]/18 dark:bg-[#9a743b]/12 blur-[120px]" />
+              <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#e6dccb]/45 dark:bg-[#28221b]/25 blur-[115px]" />
+              <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#c7a46b]/16 dark:bg-[#9a743b]/10 blur-[120px]" />
+            </>
+          )}
+        </div>
+      )}
 
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -213,19 +380,29 @@ export default function App() {
         activeTab={activeTab}
         songsSection={songsNavSection}
         songsCounts={songsCounts}
-        onNavigate={(tab) => setActiveTab(tab)}
+        onNavigate={(tab) => {
+          if (tab === "bible") {
+            handleOpenBibleTab();
+          } else {
+            setActiveTab(tab);
+          }
+        }}
         onSelectSongsSection={(section) => {
+          const alreadyInSongs = activeTab === "songs";
           setSongsNavSection(section);
           setActiveTab("songs");
+          if (alreadyInSongs) {
+            setSongsBrowseNonce((n) => n + 1);
+          }
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
-        onOpenSongsProjector={() => {
+        onOpenSongsSearch={() => {
           setActiveTab("songs");
-          setSongsProjectorNonce((n) => n + 1);
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          setSongsSearchNonce((n) => n + 1);
         }}
         onToggleLocale={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
-        onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+        onToggleTheme={handleToggleTheme}
+        chromeHidden={activeTab === "bible" && readerChromeHidden}
       />
 
       <main className="flex-1 pb-4 md:pb-6">
@@ -237,115 +414,128 @@ export default function App() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
-            {activeTab === "home" && (
-              <HomeView
-                locale={locale}
-                onOpenBible={handleOpenBible}
-                onOpenStudy={(ref) => handleOpenStudy(ref)}
-                onNavigateTab={setActiveTab}
-                onOpenExplore={(section) => {
-                  setExploreSection(section);
-                  setActiveTab("explore");
-                }}
-                onOpenCharacter={handleOpenCharacterProfile}
-                onOpenPlace={handleOpenPlaceOnAtlas}
-                onSearchGlobal={handleSearchGlobal}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div className="flex min-h-[55vh] items-center justify-center">
+                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#c7a46b]/30 border-t-[#c7a46b]" />
+                </div>
+              }
+            >
+              {activeTab === "home" && (
+                <HomeView
+                  locale={locale}
+                  onOpenBible={handleOpenBible}
+                  onResumeBible={handleOpenBibleTab}
+                  onOpenStudy={(ref) => handleOpenStudy(ref)}
+                  onNavigateTab={setActiveTab}
+                  onOpenExplore={(section) => {
+                    setExploreSection(section);
+                    setActiveTab("explore");
+                  }}
+                  onOpenCharacter={handleOpenCharacterProfile}
+                  onOpenPlace={handleOpenPlaceOnAtlas}
+                  onSearchGlobal={handleSearchGlobal}
+                />
+              )}
 
-            {activeTab === "bible" && (
-              <BibleReaderView
-                locale={locale}
-                theme={theme}
-                onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-                bookSlug={readerBookSlug}
-                chapter={readerChapter}
-                highlightVerse={highlightVerse}
-                onChangeLocation={(b, c, v) => handleOpenBible(b, c, v)}
-                onOpenStudyMentor={(keys, trans) => handleOpenStudy(keys.join(","), trans)}
-                onOpenOriginalLang={handleOpenOriginalLang}
-                onOpenCrossRefs={handleOpenCrossRefs}
-                onOpenCharacterProfile={handleOpenCharacterProfile}
-                onOpenPlaceProfile={handleOpenPlaceProfile}
-                onOpenAtlasPlace={handleOpenPlaceOnAtlas}
-                onOpenMeasurementProfile={handleOpenMeasurementProfile}
-                onOpenPatterns={() => {
-                  setExploreSection("patterns");
-                  setActiveTab("explore");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-              />
-            )}
+              {activeTab === "bible" && (
+                <BibleReaderView
+                  locale={locale}
+                  theme={theme}
+                  onToggleTheme={handleToggleTheme}
+                  bookSlug={readerBookSlug}
+                  chapter={readerChapter}
+                  highlightVerse={highlightVerse}
+                  resumeVerse={resumeVerse}
+                  onChangeLocation={(b, c, v) => handleOpenBible(b, c, v)}
+                  onTranslationChange={(tId) => setStudyTranslation(tId)}
+                  onOpenStudyMentor={(keys, trans) => handleOpenStudy(keys.join(","), trans)}
+                  onOpenOriginalLang={handleOpenOriginalLang}
+                  onOpenCrossRefs={handleOpenCrossRefs}
+                  onOpenCharacterProfile={handleOpenCharacterProfile}
+                  onOpenPlaceProfile={handleOpenPlaceProfile}
+                  onOpenAtlasPlace={handleOpenPlaceOnAtlas}
+                  onOpenMeasurementProfile={handleOpenMeasurementProfile}
+                  onOpenPatterns={() => {
+                    setExploreSection("patterns");
+                    setActiveTab("explore");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  onChromeHiddenChange={setReaderChromeHidden}
+                />
+              )}
 
-            {activeTab === "study" && (
-              <StudyMentorView
-                locale={locale}
-                initialRef={studyRef}
-                initialTranslation={studyTranslation}
-                onOpenBibleRef={handleOpenBible}
-              />
-            )}
+              {activeTab === "study" && (
+                <StudyMentorView
+                  locale={locale}
+                  initialRef={studyRef}
+                  initialTranslation={studyTranslation}
+                  onOpenBibleRef={handleOpenBible}
+                />
+              )}
 
-            {activeTab === "songs" && (
-              <SongsView
-                locale={locale}
-                activeSection={songsNavSection}
-                onChangeSection={setSongsNavSection}
-                projectorLaunchNonce={songsProjectorNonce}
-                onCountsChange={setSongsCounts}
-              />
-            )}
+              {activeTab === "songs" && (
+                <SongsView
+                  locale={locale}
+                  activeSection={songsNavSection}
+                  onChangeSection={setSongsNavSection}
+                  searchOpenNonce={songsSearchNonce}
+                  browseOpenNonce={songsBrowseNonce}
+                  onCountsChange={setSongsCounts}
+                />
+              )}
 
-            {activeTab === "explore" && (
-              <ExploreView
-                locale={locale}
-                activeSection={exploreSection}
-                onChangeSection={setExploreSection}
-                initialVerseKey={exploreVerseKey}
-                selectedCharId={exploreCharId}
-                onSelectCharId={setExploreCharId}
-                selectedPlaceId={explorePlaceId}
-                onSelectPlaceId={setExplorePlaceId}
-                initialSearchQuery={globalSearchQuery}
-                onOpenBibleRef={handleOpenBible}
-                onOpenStudyMentor={(ref) => handleOpenStudy(ref)}
-                onOpenAtlasPlace={handleOpenPlaceOnAtlas}
-              />
-            )}
+              {activeTab === "explore" && (
+                <ExploreView
+                  locale={locale}
+                  activeSection={exploreSection}
+                  onChangeSection={setExploreSection}
+                  initialVerseKey={exploreVerseKey}
+                  selectedCharId={exploreCharId}
+                  onSelectCharId={setExploreCharId}
+                  selectedPlaceId={explorePlaceId}
+                  onSelectPlaceId={setExplorePlaceId}
+                  initialSearchQuery={globalSearchQuery}
+                  onOpenBibleRef={handleOpenBible}
+                  onOpenStudyMentor={(ref) => handleOpenStudy(ref)}
+                  onOpenAtlasPlace={handleOpenPlaceOnAtlas}
+                />
+              )}
 
-            {activeTab === "atlas" && (
-              <BibleAtlasView
-                locale={locale}
-                selectedPlaceId={explorePlaceId}
-                onSelectPlaceId={setExplorePlaceId}
-                onOpenBibleRef={handleOpenBible}
-                onOpenCharacterProfile={handleOpenCharacterProfile}
-                onOpenStudyMentor={(ref) => handleOpenStudy(ref)}
-              />
-            )}
+              {activeTab === "atlas" && (
+                <BibleAtlasView
+                  locale={locale}
+                  selectedPlaceId={explorePlaceId}
+                  onSelectPlaceId={setExplorePlaceId}
+                  onOpenBibleRef={handleOpenBible}
+                  onOpenCharacterProfile={handleOpenCharacterProfile}
+                  onOpenStudyMentor={(ref) => handleOpenStudy(ref)}
+                />
+              )}
 
-            {activeTab === "measurements" && (
-              <BiblicalMeasurementsView
-                locale={locale}
-                selectedUnitId={selectedMeasurementId}
-                onSelectUnitId={setSelectedMeasurementId}
-                returnPassage={measurementReturnPassage}
-                onClearReturnPassage={() => setMeasurementReturnPassage(null)}
-                onOpenBibleRef={handleOpenBible}
-              />
-            )}
+              {activeTab === "measurements" && (
+                <BiblicalMeasurementsView
+                  locale={locale}
+                  selectedUnitId={selectedMeasurementId}
+                  onSelectUnitId={setSelectedMeasurementId}
+                  returnPassage={measurementReturnPassage}
+                  onClearReturnPassage={() => setMeasurementReturnPassage(null)}
+                  onOpenBibleRef={handleOpenBible}
+                />
+              )}
 
-            {activeTab === "sanctuary3d" && (
-              <SacredSanctuary3DView
-                locale={locale}
-                onExit={() => setActiveTab("home")}
-                onOpenBibleRef={handleOpenBible}
-              />
-            )}
+              {activeTab === "sanctuary3d" && (
+                <SacredSanctuary3DView
+                  locale={locale}
+                  onExit={() => setActiveTab("home")}
+                  onOpenBibleRef={handleOpenBible}
+                />
+              )}
 
-            {activeTab === "library" && (
-              <LibraryView locale={locale} onOpenBibleRef={handleOpenBible} />
-            )}
+              {activeTab === "library" && (
+                <LibraryView locale={locale} onOpenBibleRef={handleOpenBible} />
+              )}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>
@@ -362,10 +552,10 @@ export default function App() {
           <div className="flex items-center gap-3 sm:gap-4">
             <button
               type="button"
-              onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+              onClick={handleToggleTheme}
               className="hover:text-white cursor-pointer transition-colors font-medium"
             >
-              {theme === "light" ? "Obsidian Espresso" : "Travertine Light"}
+              {theme === "light" ? "Dark Mode" : "Light Mode"}
             </button>
             <button
               type="button"

@@ -4,6 +4,7 @@ import type { CanonBook, Locale, StudyResult } from "../types/bible";
 import { CANON_66, TRANSLATIONS, findBookBySlugOrQuery } from "../data/canon";
 import { UI_COPY } from "../data/i18n";
 import { offlineDb } from "../lib/offline-db";
+import { fetchBibleChapterOfflineAware } from "../lib/local-api";
 import { CURATED_CHAPTERS } from "../data/scripture-corpus";
 import { createPersistentAiCache } from "../lib/ai-study-cache";
 import { consumeNdjsonOrJson } from "../lib/ndjson-stream";
@@ -54,7 +55,7 @@ const studyClientCache = createPersistentAiCache<StudyResult>("study-mentor-v2",
 export function StudyMentorView({
   locale,
   initialRef = "JHN.4.14",
-  initialTranslation = "en-web",
+  initialTranslation = "ml-irvmal",
 }: Props) {
   const copy = UI_COPY[locale].study;
 
@@ -194,30 +195,13 @@ export function StudyMentorView({
           setChapterVersesLoading(false);
           return;
         }
-        const resp = await fetch(
-          `/api/bible/chapter?book=${encodeURIComponent(selectedBook.slug)}&chapter=${selectedChapter}&versions=en-web`
+        const data = await fetchBibleChapterOfflineAware(
+          selectedBook.slug,
+          selectedChapter,
+          ["en-web"]
         );
-        if (!resp.ok || cancelled) {
-          if (!cancelled) {
-            setChapterVerseCount(fallbackCount);
-            setChapterVersesLoading(false);
-          }
-          return;
-        }
-        const data = (await resp.json()) as {
-          translations?: Record<string, { verses?: { verse: number; verseKey: string; text: string; sectionHeading?: string }[] }>;
-        };
+        if (cancelled) return;
         const verses = data.translations?.["en-web"]?.verses;
-        if (verses && verses.length > 0) {
-          await offlineDb.cachedChapters.put({
-            id: cacheKey,
-            translationId: "en-web",
-            bookId: selectedBook.id,
-            chapter: selectedChapter,
-            verses,
-            cachedAt: Date.now(),
-          });
-        }
         const count = verses?.length;
         if (!cancelled) {
           setChapterVerseCount(count && count > 0 ? count : fallbackCount);
@@ -371,6 +355,14 @@ export function StudyMentorView({
             // Optional optimization only
           }
         }
+      }
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error(
+          locale === "ml"
+            ? "പുതിയ AI പഠനം തയ്യാറാക്കാൻ ഇന്റർനെറ്റ് കണക്ഷൻ ആവശ്യമാണ്. സംരക്ഷിച്ച പഠനങ്ങൾ ലൈബ്രറിയിൽ ഓഫ്‌ലൈനിൽ ലഭ്യമാണ്."
+            : "Generating a new AI study requires an internet connection. Your saved studies are available offline in Library."
+        );
       }
 
       const resp = await fetch("/api/study/generate", {
@@ -1188,14 +1180,14 @@ export function StudyMentorView({
                 className="h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-2.5 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92] cursor-pointer"
               >
                 <optgroup label="English Editions">
-                  {TRANSLATIONS.filter((t) => t.languageCode === "en").map((t) => (
+                  {TRANSLATIONS.filter((t) => t.languageCode === "en" && !t.requiresLicenseOrImport).map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.code} — {t.fullName}
                     </option>
                   ))}
                 </optgroup>
                 <optgroup label="Malayalam Editions (മലയാളം)">
-                  {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
+                  {TRANSLATIONS.filter((t) => t.languageCode === "ml" && !t.requiresLicenseOrImport).map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.code} — {t.nativeName}
                     </option>

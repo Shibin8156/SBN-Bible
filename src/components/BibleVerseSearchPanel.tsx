@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type UIEvent } from "react";
 import { BookOpen, GraduationCap, Loader2, Search, X } from "lucide-react";
 import type { Locale } from "../types/bible";
 import {
@@ -7,6 +7,12 @@ import {
   type BibleSearchScope,
   type BibleVerseSearchResult,
 } from "../lib/bible-search";
+import {
+  INITIAL_SCROLL_HIDE_STATE,
+  nextScrollHideState,
+  type ScrollHideState,
+} from "../lib/scroll-hide";
+import { searchBibleOfflineAware } from "../lib/local-api";
 
 interface BibleVerseSearchPanelProps {
   locale: Locale;
@@ -40,6 +46,36 @@ export function BibleVerseSearchPanel({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<BibleVerseSearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scrollHide, setScrollHide] = useState<ScrollHideState>(
+    INITIAL_SCROLL_HIDE_STATE
+  );
+  const resultsScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const hasActiveQuery = query.trim().length >= 2;
+  const hasScrollableResults = Boolean(
+    compact && hasActiveQuery && !loading && !error && result && result.items.length > 0
+  );
+
+  useEffect(() => {
+    setScrollHide(INITIAL_SCROLL_HIDE_STATE);
+    if (resultsScrollRef.current) {
+      resultsScrollRef.current.scrollTop = 0;
+    }
+  }, [query, scope]);
+
+  function handleResultsScroll(e: UIEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    setScrollHide((prev) =>
+      nextScrollHideState({
+        state: prev,
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        enabled: hasScrollableResults,
+        nowMs: performance.now(),
+      })
+    );
+  }
 
   useEffect(() => {
     const clean = query.trim();
@@ -55,13 +91,11 @@ export function BibleVerseSearchPanel({
     setError(null);
 
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({
-        q: clean,
+      searchBibleOfflineAware({
+        query: clean,
         scope,
-        limit: compact ? "24" : "45",
-      });
-      fetch(`/api/bible/search?${params.toString()}`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Search failed"))))
+        limit: compact ? 24 : 45,
+      })
         .then((data: BibleVerseSearchResult) => {
           if (!cancelled) {
             setResult(data);
@@ -72,8 +106,12 @@ export function BibleVerseSearchPanel({
           if (!cancelled) {
             setError(
               isMl
-                ? "വാക്യങ്ങൾ തിരയാൻ കഴിഞ്ഞില്ല."
-                : "Could not load search results right now."
+                ? typeof navigator !== "undefined" && !navigator.onLine
+                  ? "ഓഫ്‌ലൈൻ തിരയലിനായി ബൈബിൾ ഡാറ്റ ആദ്യം ഡൗൺലോഡ് ചെയ്യുക."
+                  : "വാക്യങ്ങൾ തിരയാൻ കഴിഞ്ഞില്ല."
+                : typeof navigator !== "undefined" && !navigator.onLine
+                  ? "Download the offline Bible pack in Library to search offline."
+                  : "Could not load search results right now."
             );
             setLoading(false);
           }
@@ -86,110 +124,128 @@ export function BibleVerseSearchPanel({
     };
   }, [query, scope, compact, isMl]);
 
+  const controlsHidden = hasScrollableResults && scrollHide.hidden;
+
   return (
-    <div className="space-y-3" data-testid="bible-verse-search-panel">
-      {/* Search Bar + Scope Segmented Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        <div className="relative flex-1 group">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6b6257] dark:text-[#a99f92] group-focus-within:text-[#9a743b] dark:group-focus-within:text-[#d4b47b] transition-colors"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            autoFocus={autoFocus}
-            data-testid="bible-verse-search-input"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={
-              isMl
-                ? "വാക്ക്, മംഗ്ലീഷ് (sneham, daivam), പകുതി വാക്ക്, അല്ലെങ്കിൽ John 3:16 തിരയുക..."
-                : "Search word (love), Manglish (sneham, daivam), partial phrase, or John 3:16..."
-            }
-            aria-label={
-              isMl
-                ? "ബൈബിൾ വാക്യങ്ങൾ തിരയുക"
-                : "Search Bible verses in English, Malayalam, or Manglish"
-            }
-            className="w-full rounded-xl border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] pl-10 pr-9 py-2.5 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => onQueryChange("")}
-              aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear Bible search"}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+    <div data-testid="bible-verse-search-panel">
+      {/* Collapsible Search Options Header (hides on scroll down in compact drawer) */}
+      <div
+        data-testid="bible-verse-search-controls"
+        aria-hidden={controlsHidden || undefined}
+        className={`transition-all duration-200 ease-out ${
+          controlsHidden
+            ? "max-h-0 opacity-0 pointer-events-none overflow-hidden pb-0"
+            : "max-h-[420px] opacity-100 pb-3 space-y-2.5"
+        }`}
+      >
+        {/* Search Bar + Scope Segmented Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative flex-1 group">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6b6257] dark:text-[#a99f92] group-focus-within:text-[#9a743b] dark:group-focus-within:text-[#d4b47b] transition-colors"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              autoFocus={autoFocus}
+              tabIndex={controlsHidden ? -1 : undefined}
+              data-testid="bible-verse-search-input"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              placeholder={
+                isMl
+                  ? "വാക്ക്, മംഗ്ലീഷ് (sneham, daivam), പകുതി വാക്ക്, അല്ലെങ്കിൽ John 3:16 തിരയുക..."
+                  : "Search word (love), Manglish (sneham, daivam), partial phrase, or John 3:16..."
+              }
+              aria-label={
+                isMl
+                  ? "ബൈബിൾ വാക്യങ്ങൾ തിരയുക"
+                  : "Search Bible verses in English, Malayalam, or Manglish"
+              }
+              className="w-full rounded-xl border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] pl-10 pr-9 py-2.5 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                tabIndex={controlsHidden ? -1 : undefined}
+                onClick={() => onQueryChange("")}
+                aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear Bible search"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
-        <div
-          role="group"
-          aria-label={isMl ? "ബൈബിൾ വിഭാഗം" : "Testament filter"}
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-white/5 p-1 shrink-0"
-        >
-          {SCOPE_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setScope(t.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                scope === t.id
-                  ? "bg-[#1b1815] text-[#faf7f2] dark:bg-[#f4efe6] dark:text-[#12100e]"
-                  : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white"
-              }`}
-            >
-              {isMl ? t.ml : t.en}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Quick Manglish / English Starters */}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-[#6b6257] dark:text-[#a99f92] mr-1">
-          {isMl ? "ഉദാഹരണങ്ങൾ:" : "Try Manglish or English:"}
-        </span>
-        {QUICK_VERSE_SEARCH_SUGGESTIONS.map((s) => (
-          <button
-            key={s.query}
-            type="button"
-            onClick={() => onQueryChange(s.query)}
-            className="rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] px-2.5 py-1 text-xs font-medium text-[#4c3718] dark:text-[#ebd8b5] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+          <div
+            role="group"
+            aria-label={isMl ? "ബൈബിൾ വിഭാഗം" : "Testament filter"}
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-white/5 p-1 shrink-0"
           >
-            {isMl ? s.labelMl : s.labelEn}
-          </button>
-        ))}
-      </div>
-
-      {/* Status Header */}
-      {query.trim().length >= 2 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#574f46] dark:text-[#c7bfb4]">
-          <span>
-            {loading
-              ? isMl
-                ? "66 പുസ്തകങ്ങളിലും തിരയുന്നു..."
-                : "Searching all 66 books (English & Malayalam)..."
-              : result
-                ? isMl
-                  ? `${result.total} വാക്യങ്ങൾ കണ്ടെത്തി`
-                  : `${result.total} matching verses across all 66 books`
-                : ""}
-          </span>
-          {result && result.total > 0 && result.detectedMode === "latin" && (
-            <span className="text-[#7d5721] dark:text-[#d4b47b]">
-              {isMl
-                ? "English + Manglish (സ്നേഹം / love) രണ്ടിലും തിരഞ്ഞു"
-                : "Matched across English & Malayalam Manglish phonetics"}
-            </span>
-          )}
+            {SCOPE_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                tabIndex={controlsHidden ? -1 : undefined}
+                onClick={() => setScope(t.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  scope === t.id
+                    ? "bg-[#1b1815] text-[#faf7f2] dark:bg-[#f4efe6] dark:text-[#12100e]"
+                    : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white"
+                }`}
+              >
+                {isMl ? t.ml : t.en}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
+
+        {/* Quick Manglish / English Starters (shown before entering a search) */}
+        {!hasActiveQuery && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-[#6b6257] dark:text-[#a99f92] mr-1">
+              {isMl ? "ഉദാഹരണങ്ങൾ:" : "Try Manglish or English:"}
+            </span>
+            {QUICK_VERSE_SEARCH_SUGGESTIONS.map((s) => (
+              <button
+                key={s.query}
+                type="button"
+                onClick={() => onQueryChange(s.query)}
+                className="rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] px-2.5 py-1 text-xs font-medium text-[#4c3718] dark:text-[#ebd8b5] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+              >
+                {isMl ? s.labelMl : s.labelEn}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Status Header */}
+        {hasActiveQuery && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+            <span>
+              {loading
+                ? isMl
+                  ? "66 പുസ്തകങ്ങളിലും തിരയുന്നു..."
+                  : "Searching all 66 books (English & Malayalam)..."
+                : result
+                  ? isMl
+                    ? `${result.total} വാക്യങ്ങൾ കണ്ടെത്തി`
+                    : `${result.total} matching verses across all 66 books`
+                  : ""}
+            </span>
+            {result && result.total > 0 && result.detectedMode === "latin" && (
+              <span className="text-[#7d5721] dark:text-[#d4b47b]">
+                {isMl
+                  ? "English + Manglish (സ്നേഹം / love) രണ്ടിലും തിരഞ്ഞു"
+                  : "Matched across English & Malayalam Manglish phonetics"}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Results List */}
-      {query.trim().length < 2 ? (
+      {!hasActiveQuery ? (
         <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
           {isMl
             ? "തിരഞ്ഞു തുടങ്ങാൻ കുറഞ്ഞത് 2 അക്ഷരങ്ങളെങ്കിലും നൽകുക (ഉദാ: sneham, love, സ്നേഹം, nalla idayan)."
@@ -210,8 +266,13 @@ export function BibleVerseSearchPanel({
         </p>
       ) : (
         <div
-          className={`space-y-2.5 ${
-            compact ? "max-h-[46vh] overflow-y-auto pr-1" : ""
+          ref={resultsScrollRef}
+          onScroll={handleResultsScroll}
+          data-testid="bible-verse-search-results-list"
+          className={`space-y-2.5 transition-[max-height] duration-200 ease-out ${
+            compact
+              ? `${controlsHidden ? "max-h-[68vh]" : "max-h-[46vh]"} overflow-y-auto overscroll-contain pr-1`
+              : ""
           }`}
         >
           {result.items.map((hit) => {

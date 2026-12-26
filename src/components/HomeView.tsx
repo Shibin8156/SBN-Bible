@@ -2,8 +2,15 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import type { ExploreSection, Locale, NavTab } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
-import { offlineDb, type ReadingPositionRecord } from "../lib/offline-db";
-import { CANON_66 } from "../data/canon";
+import { offlineDb } from "../lib/offline-db";
+import { CANON_66, TRANSLATIONS } from "../data/canon";
+import {
+  formatResumeReadingLabel,
+  LAST_READING_STATE_STORAGE_KEY,
+  loadLastReadingState,
+  normalizeLastReadingState,
+  type LastReadingState,
+} from "../lib/reader-helpers";
 import {
   CHARACTERS_DATA,
   PLACES_DATA,
@@ -42,6 +49,7 @@ import charKingDavidHarpImg from "../assets/images/char_king_david_harp_17947610
 interface Props {
   locale: Locale;
   onOpenBible: (bookSlug: string, chapter: number, verse?: number) => void;
+  onResumeBible?: () => void;
   onOpenStudy: (refOrTopic: string) => void;
   onNavigateTab: (tab: NavTab) => void;
   onOpenExplore: (section: ExploreSection) => void;
@@ -64,9 +72,12 @@ const QUICK_BOOK_JUMPS = [
 const ARCHIVE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const VIEWPORT_REVEAL = { once: true, amount: 0.08 } as const;
 
+const VALID_TRANSLATION_IDS = new Set(TRANSLATIONS.map((t) => t.id));
+
 export function HomeView({
   locale,
   onOpenBible,
+  onResumeBible,
   onOpenStudy,
   onNavigateTab,
   onOpenExplore,
@@ -76,15 +87,42 @@ export function HomeView({
 }: Props) {
   const copy = UI_COPY[locale].home;
   const [searchInput, setSearchInput] = useState("");
-  const [lastPos, setLastPos] = useState<ReadingPositionRecord | null>(null);
+  const [lastReading, setLastReading] = useState<LastReadingState | null>(() =>
+    loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS)
+  );
   const [dailyVerseOffset, setDailyVerseOffset] = useState(0);
   const [dateSeed, setDateSeed] = useState(() => getDateSeedKey());
   const [showcaseTab, setShowcaseTab] = useState<DarkShowcaseTab>("characters");
 
   useEffect(() => {
-    offlineDb.readingPosition.get("last_position").then((pos) => {
-      if (pos) setLastPos(pos);
-    });
+    let cancelled = false;
+    offlineDb.readingPosition
+      .get("last_position")
+      .then((pos) => {
+        if (cancelled || !pos) return;
+        const normalized = normalizeLastReadingState(pos, CANON_66, VALID_TRANSLATION_IDS);
+        if (!normalized) return;
+        setLastReading((prev) =>
+          !prev || normalized.updatedAt > prev.updatedAt ? normalized : prev
+        );
+      })
+      .catch(() => {
+        // Ignore IndexedDB unavailability
+      });
+    const onSync = () => {
+      const latest = loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS);
+      if (latest) setLastReading(latest);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LAST_READING_STATE_STORAGE_KEY) onSync();
+    };
+    window.addEventListener("focus", onSync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onSync);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,7 +143,26 @@ export function HomeView({
     return () => window.clearTimeout(timer);
   }, [dateSeed]);
 
-  const lastBook = lastPos ? CANON_66.find((b) => b.slug === lastPos.bookSlug) : undefined;
+  const lastBook = lastReading
+    ? CANON_66.find((b) => b.slug === lastReading.bookSlug)
+    : undefined;
+  const lastPrimaryMeta = lastReading
+    ? TRANSLATIONS.find((t) => t.id === lastReading.primaryId)
+    : undefined;
+  const lastCompareMeta = lastReading?.compareId
+    ? TRANSLATIONS.find((t) => t.id === lastReading.compareId)
+    : undefined;
+  const resumeButtonLabel =
+    lastBook && lastReading
+      ? formatResumeReadingLabel({
+          bookName: locale === "ml" ? lastBook.nameMl : lastBook.nameEn,
+          chapter: lastReading.chapter,
+          verse: lastReading.verse,
+          primaryCode: lastPrimaryMeta?.code,
+          compareCode: lastCompareMeta?.code,
+          prefix: copy.continueReading,
+        })
+      : copy.primaryCta;
   const activeDailyVerse = getDailyVerseEntry(new Date(`${dateSeed}T12:00:00`), dailyVerseOffset);
 
   const featuredCharacters = ["david", "samaritan-woman", "paul", "moses"]
@@ -149,11 +206,20 @@ export function HomeView({
       num: "01",
       titleEn: "Read Bible",
       titleMl: "ബൈബിൾ വായന",
-      subtitleEn: "66 Books · EN & ML Side by Side",
-      subtitleMl: "66 പുസ്തകങ്ങൾ · മലയാളവും ഇംഗ്ലീഷും",
+      subtitleEn:
+        lastBook && lastReading
+          ? `${lastBook.nameEn} ${lastReading.chapter}${lastPrimaryMeta ? ` · ${lastPrimaryMeta.code}` : ""}`
+          : "66 Books · EN & ML Side by Side",
+      subtitleMl:
+        lastBook && lastReading
+          ? `${lastBook.nameMl} ${lastReading.chapter}${lastPrimaryMeta ? ` · ${lastPrimaryMeta.code}` : ""}`
+          : "66 പുസ്തകങ്ങൾ · മലയാളവും ഇംഗ്ലീഷും",
       imageUrl: heroScrollImg,
       imageAlt: "Ancient parchment scroll and bilingual study manuscript",
-      onClick: () => onOpenBible(lastPos?.bookSlug || "john", lastPos?.chapter || 4),
+      onClick: () =>
+        onResumeBible
+          ? onResumeBible()
+          : onOpenBible(lastReading?.bookSlug || "john", lastReading?.chapter || 4),
     },
     {
       num: "02",
@@ -198,7 +264,7 @@ export function HomeView({
       {/* Interactive 66-Book Curved Big Bible Archive — Positioned at Top */}
       <CurvedBibleArchiveHero
         locale={locale}
-        initialBookSlug={lastPos?.bookSlug}
+        initialBookSlug={lastReading?.bookSlug}
         onOpenBible={onOpenBible}
         onOpenStudy={onOpenStudy}
       />
@@ -239,14 +305,14 @@ export function HomeView({
               <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/80 dark:bg-white/6 p-1 max-w-full">
                 <button
                   type="button"
-                  onClick={() => onOpenBible(lastPos?.bookSlug || "john", lastPos?.chapter || 4)}
+                  onClick={() =>
+                    onResumeBible
+                      ? onResumeBible()
+                      : onOpenBible(lastReading?.bookSlug || "john", lastReading?.chapter || 4)
+                  }
                   className="inline-flex max-w-full items-center gap-2 rounded-xl bg-[#1b1815] dark:bg-[#f3efe8] pl-4 pr-1.5 py-1.5 text-xs sm:text-sm font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                 >
-                  <span className="truncate">
-                    {lastBook
-                      ? `${copy.continueReading}: ${locale === "ml" ? lastBook.nameMl : lastBook.nameEn} ${lastPos?.chapter}`
-                      : copy.primaryCta}
-                  </span>
+                  <span className="truncate">{resumeButtonLabel}</span>
                   <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#f3efe8] dark:bg-[#1b1815] text-[#1b1815] dark:text-[#f3efe8]">
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
@@ -288,6 +354,8 @@ export function HomeView({
                     <img
                       src={c.imageUrl}
                       alt={c.nameEn}
+                      loading="eager"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
@@ -318,6 +386,9 @@ export function HomeView({
               <img
                 src={heroSanctuaryPavilionImg}
                 alt="Sunlit travertine limestone and warm cedar biblical sanctuary pavilion"
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
@@ -342,11 +413,15 @@ export function HomeView({
                   <img
                     src={topicPassoverImg}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="h-11 w-11 rounded-xl object-cover"
                   />
                   <img
                     src={patternScrollImg}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="hidden sm:block h-11 w-11 rounded-xl object-cover"
                   />
                 </div>
@@ -385,6 +460,8 @@ export function HomeView({
             src={charKingDavidHarpImg}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 transition-transform duration-700 ease-out group-hover:scale-105"
           />
@@ -510,6 +587,8 @@ export function HomeView({
                 <img
                   src={item.imageUrl}
                   alt={item.imageAlt}
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                 />
@@ -640,6 +719,8 @@ export function HomeView({
                     <img
                       src={char.imageUrl}
                       alt={char.imageAltEn}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -671,6 +752,8 @@ export function HomeView({
                     <img
                       src={place.imageUrl}
                       alt={place.imageAltEn}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -702,6 +785,8 @@ export function HomeView({
                     <img
                       src={imageUrl}
                       alt={imageAlt}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -735,6 +820,8 @@ export function HomeView({
                     <img
                       src={plate.imageUrl}
                       alt={plate.titleEn}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
@@ -773,6 +860,8 @@ export function HomeView({
               <img
                 src={editorialStudyCourtyardImg}
                 alt="Sunlit travertine study room opening onto ancient olive trees"
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
               />
@@ -905,6 +994,8 @@ export function HomeView({
           src={templeReconImg}
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-luminosity"
         />
         <div

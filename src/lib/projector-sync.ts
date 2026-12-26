@@ -768,15 +768,17 @@ export function publishProjectorState(state: ProjectorState, roomId?: string): v
     }
   }
   const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
-  try {
-    void fetch("/api/projector/state", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room: activeRoom, state }),
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    // Offline fallback remains active via localStorage + BroadcastChannel
+  if (typeof navigator === "undefined" || navigator.onLine) {
+    try {
+      void fetch("/api/projector/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room: activeRoom, state }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // Offline fallback remains active via localStorage + BroadcastChannel
+    }
   }
 }
 
@@ -831,7 +833,10 @@ export function subscribeProjectorState(
 
   let es: EventSource | null = null;
   const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
-  if (typeof EventSource !== "undefined") {
+  const connectStream = () => {
+    if (typeof EventSource === "undefined") return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    if (es) return;
     try {
       es = new EventSource(`/api/projector/stream?room=${encodeURIComponent(activeRoom)}`);
       es.onopen = () => {
@@ -853,9 +858,21 @@ export function subscribeProjectorState(
     } catch {
       es = null;
     }
-  }
+  };
+  const disconnectStream = () => {
+    if (es) {
+      es.close();
+      es = null;
+    }
+  };
+  connectStream();
+  window.addEventListener("online", connectStream);
+  window.addEventListener("offline", disconnectStream);
 
   return () => {
+    window.removeEventListener("online", connectStream);
+    window.removeEventListener("offline", disconnectStream);
+    disconnectStream();
     window.removeEventListener("storage", onStorage);
     if (bc) {
       bc.close();

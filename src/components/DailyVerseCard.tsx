@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, BookOpen, Calendar, Download, Languages, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import type { Locale, VerseEntry } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
 import { getDailyVerseEntry, getDateSeedKey, type DailyVerseSeed } from "../data/daily-verses";
 import { offlineDb } from "../lib/offline-db";
+import { fetchBibleChapterOfflineAware } from "../lib/local-api";
 import { getMalayalamFontPreset, readStoredMalayalamFontId } from "../lib/malayalam-font";
 
 import wallpaperShepherdValley from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
@@ -92,16 +93,27 @@ export function DailyVerseCard({
   const [liveTextEn, setLiveTextEn] = useState<string>(entry.fallbackEn);
   const [liveTextMl, setLiveTextMl] = useState<string>(entry.fallbackMl);
   const [wallpaperIdx, setWallpaperIdx] = useState<number>(0);
-  const [verseLocale, setVerseLocale] = useState<Locale>(locale);
+  const [loadedWallpaperIndices, setLoadedWallpaperIndices] = useState<number[]>([0]);
+  const [verseLocale, setVerseLocale] = useState<Locale>("ml");
+  const prevLocaleRef = useRef<Locale>(locale);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
-    setVerseLocale(locale);
+    if (prevLocaleRef.current !== locale) {
+      prevLocaleRef.current = locale;
+      setVerseLocale(locale);
+    }
   }, [locale]);
 
   useEffect(() => {
-    setWallpaperIdx(Math.abs(offset) % VERSE_WALLPAPERS.length);
+    const nextIdx = Math.abs(offset) % VERSE_WALLPAPERS.length;
+    setWallpaperIdx(nextIdx);
+    setLoadedWallpaperIndices((prev) => (prev.includes(nextIdx) ? prev : [...prev, nextIdx]));
   }, [offset]);
+
+  useEffect(() => {
+    setLoadedWallpaperIndices((prev) => (prev.includes(wallpaperIdx) ? prev : [...prev, wallpaperIdx]));
+  }, [wallpaperIdx]);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,7 +125,7 @@ export function DailyVerseCard({
       try {
         const [cachedEn, cachedMl] = await Promise.all([
           offlineDb.cachedChapters.get(`en-web:${entry.bookId}:${entry.chapter}`),
-          offlineDb.cachedChapters.get(`ml-irvmal:${entry.bookId}:${entry.chapter}`),
+          offlineDb.cachedChapters.get(`ml-wp:${entry.bookId}:${entry.chapter}`),
         ]);
 
         if (!cancelled) {
@@ -123,18 +135,15 @@ export function DailyVerseCard({
           if (vMl?.text) setLiveTextMl(vMl.text);
         }
 
-        const resp = await fetch(
-          `/api/bible/chapter?book=${encodeURIComponent(entry.bookSlug)}&chapter=${entry.chapter}&versions=en-web,ml-irvmal`
+        const data = await fetchBibleChapterOfflineAware(
+          entry.bookSlug,
+          entry.chapter,
+          ["en-web", "ml-wp"]
         );
-        if (!resp.ok || cancelled) return;
-
-        const data = (await resp.json()) as {
-          translations?: Record<string, { verses?: VerseEntry[] }>;
-        };
         if (cancelled || !data.translations) return;
 
         const enList = data.translations["en-web"]?.verses || [];
-        const mlList = data.translations["ml-irvmal"]?.verses || [];
+        const mlList = data.translations["ml-wp"]?.verses || [];
 
         const fetchedEn = enList.find((v) => v.verse === entry.verse);
         const fetchedMl = mlList.find((v) => v.verse === entry.verse);
@@ -154,8 +163,8 @@ export function DailyVerseCard({
         }
         if (mlList.length > 0) {
           await offlineDb.cachedChapters.put({
-            id: `ml-irvmal:${entry.bookId}:${entry.chapter}`,
-            translationId: "ml-irvmal",
+            id: `ml-wp:${entry.bookId}:${entry.chapter}`,
+            translationId: "ml-wp",
             bookId: entry.bookId,
             chapter: entry.chapter,
             verses: mlList,
@@ -331,24 +340,28 @@ export function DailyVerseCard({
         onMouseLeave={() => setParallax({ x: 0, y: 0 })}
         className="relative min-h-[230px] sm:min-h-[270px] flex flex-col justify-between p-4 sm:p-7 md:p-8 overflow-hidden bg-[#1b1815]"
       >
-        {VERSE_WALLPAPERS.map((wp, idx) => (
-          <img
-            key={wp.id}
-            src={wp.src}
-            alt={wp.altEn}
-            referrerPolicy="no-referrer"
-            style={
-              idx === wallpaperIdx
-                ? {
-                    transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.045)`,
-                  }
-                : undefined
-            }
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-out ${
-              idx === wallpaperIdx ? "opacity-100" : "opacity-0 scale-100"
-            }`}
-          />
-        ))}
+        {VERSE_WALLPAPERS.map((wp, idx) =>
+          idx === wallpaperIdx || loadedWallpaperIndices.includes(idx) ? (
+            <img
+              key={wp.id}
+              src={wp.src}
+              alt={wp.altEn}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              style={
+                idx === wallpaperIdx
+                  ? {
+                      transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.045)`,
+                    }
+                  : undefined
+              }
+              className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-700 ease-out ${
+                idx === wallpaperIdx ? "opacity-100" : "opacity-0 scale-100"
+              }`}
+            />
+          ) : null
+        )}
 
         <div
           aria-hidden="true"
@@ -411,7 +424,7 @@ export function DailyVerseCard({
           </div>
 
           <span className="font-mono-tabular text-[11px] uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-            {verseLocale === "ml" ? "ML · IRV" : "EN · WEB"}
+            {verseLocale === "ml" ? "ML-WP" : "EN · WEB"}
           </span>
         </div>
 

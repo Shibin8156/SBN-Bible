@@ -139,6 +139,13 @@ export function PatternsConnectionsView({
     const timeoutId = window.setTimeout(() => controller.abort(), 50000);
 
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error(
+          locale === "ml"
+            ? "പുതിയ AI പഠനം തയ്യാറാക്കാൻ ഇന്റർനെറ്റ് കണക്ഷൻ ആവശ്യമാണ്. സംരക്ഷിച്ച പഠനങ്ങൾ ഓഫ്‌ലൈനിൽ ലഭ്യമാണ്."
+            : "Generating new AI pattern research requires internet. Saved studies remain available offline."
+        );
+      }
       const res = await fetch("/api/patterns/generate", {
         method: "POST",
         headers: {

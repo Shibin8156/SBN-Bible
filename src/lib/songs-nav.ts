@@ -22,7 +22,7 @@ export interface SongsNavCounts {
 }
 
 export interface SongsDesktopNavItem {
-  id: SongsNavSection | "projector";
+  id: SongsNavSection | "search";
   label: string;
 }
 
@@ -141,21 +141,12 @@ export function getSongsDesktopNavItems(
       ? `Saved (${counts.savedCount})`
       : "Saved";
 
-  const setlistLabel = isMl
-    ? counts.setlistCount > 0
-      ? `ക്രമം (${counts.setlistCount})`
-      : "ആരാധന ക്രമം"
-    : counts.setlistCount > 0
-      ? `Setlist (${counts.setlistCount})`
-      : "Setlist";
-
   return [
     { id: "all", label: isMl ? "എല്ലാം" : "All Songs" },
     { id: "malayalam", label: isMl ? "മലയാളം" : "Malayalam" },
     { id: "sunday-school", label: isMl ? "സൺഡേ സ്കൂൾ" : "Sunday School" },
     { id: "english", label: isMl ? "ഇംഗ്ലീഷ്" : "English" },
     { id: "saved", label: savedLabel },
-    { id: "setlist", label: setlistLabel },
-    { id: "projector", label: isMl ? "പ്രൊജക്ടർ" : "Projector" },
+    { id: "search", label: isMl ? "തിരയുക" : "Search" },
   ];
 }

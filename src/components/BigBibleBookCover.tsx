@@ -1,5 +1,228 @@
+import { useEffect, useState } from "react";
 import type { Locale } from "../types/bible";
 import type { ArchiveBookEntry, ArchiveMotif } from "../data/canon-archive";
+import torahCoverImg from "../assets/images/book_cover_torah_1798186813722.jpg";
+import historyCoverImg from "../assets/images/book_cover_history_1798186814129.jpg";
+import wisdomCoverImg from "../assets/images/book_cover_wisdom_1798186815348.jpg";
+import prophetsCoverImg from "../assets/images/book_cover_prophets_1798186815127.jpg";
+import gospelsCoverImg from "../assets/images/book_cover_gospels_1798186816949.jpg";
+import epistlesCoverImg from "../assets/images/book_cover_epistles_1798186817071.jpg";
+import ntMatthewCoverImg from "../assets/images/nt_matthew_cover_1798188027720.jpg";
+import ntMarkCoverImg from "../assets/images/nt_mark_cover_1798188031731.jpg";
+import ntLukeCoverImg from "../assets/images/nt_luke_cover_1798188030913.jpg";
+import ntJohnCoverImg from "../assets/images/nt_john_cover_1798188031108.jpg";
+import ntActsCoverImg from "../assets/images/nt_acts_cover_1798188032831.jpg";
+import ntRevelationCoverImg from "../assets/images/nt_revelation_cover_1798188032322.jpg";
+import ntRomansImg from "../assets/images/explore_roman_epistle_1795367767822.jpg";
+import nt1CorinthiansImg from "../assets/images/projector_cross_light_1796440009727.jpg";
+import nt2CorinthiansImg from "../assets/images/artifact_dead_sea_jar_1794744526341.jpg";
+import ntGalatiansImg from "../assets/images/pattern_covenant_scroll_1794939188746.jpg";
+import ntEphesiansImg from "../assets/images/place_ephesus_mediterranean_1794761050834.jpg";
+import ntPhilippiansImg from "../assets/images/explore_grace_chalice_light_1795367767310.jpg";
+import ntColossiansImg from "../assets/images/projector_night_sky_1796440009311.jpg";
+import nt1ThessaloniansImg from "../assets/images/jude_enoch_glory_1796722101828.jpg";
+import nt2ThessaloniansImg from "../assets/images/jude_wandering_stars_1796722102263.jpg";
+import nt1TimothyImg from "../assets/images/explore_synagogue_bimah_1795367767739.jpg";
+import nt2TimothyImg from "../assets/images/hero_scroll_manuscript_1794744524575.jpg";
+import ntTitusImg from "../assets/images/verse_wallpaper_olive_sanctuary_1794923876521.jpg";
+import ntPhilemonImg from "../assets/images/topic_passover_table_1794939188635.jpg";
+import ntHebrewsImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
+import ntJamesImg from "../assets/images/measurement_scales_cubit_1794939189743.jpg";
+import nt1PeterImg from "../assets/images/place_jerusalem_courtyard_1794744525484.jpg";
+import nt2PeterImg from "../assets/images/topic_sabbath_lamps_1795368634194.jpg";
+import nt1JohnImg from "../assets/images/verse_wallpaper_jerusalem_light_1794923876350.jpg";
+import nt2JohnImg from "../assets/images/topic_galilean_wedding_1795368636457.jpg";
+import nt3JohnImg from "../assets/images/topic_ancient_hospitality_1795368635239.jpg";
+import ntJudeImg from "../assets/images/jude_contend_faith_1796722100876.jpg";
+import otGenesisCoverImg from "../assets/images/ot_genesis_cover_1798189326629.jpg";
+import otExodusCoverImg from "../assets/images/ot_exodus_cover_1798189322709.jpg";
+import otPsalmsCoverImg from "../assets/images/ot_psalms_cover_1798189326906.jpg";
+import otIsaiahCoverImg from "../assets/images/ot_isaiah_cover_1798189326757.jpg";
+import otDanielCoverImg from "../assets/images/ot_daniel_cover_1798189329128.jpg";
+import otJonahCoverImg from "../assets/images/ot_jonah_cover_1798189328666.jpg";
+import otLeviticusImg from "../assets/images/topic_mikveh_steps_1795368636451.jpg";
+import otNumbersImg from "../assets/images/gallery_bronze_serpent_staff_1794945018846.jpg";
+import otDeuteronomyImg from "../assets/images/char_patriarch_desert_1794761048526.jpg";
+import otRuthImg from "../assets/images/measure_vessels_plate_1795188291570.jpg";
+import ot1SamuelImg from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
+import ot2SamuelImg from "../assets/images/char_king_david_harp_1794761048316.jpg";
+import ot2KingsImg from "../assets/images/gallery_babel_ziggurat_1794945021791.jpg";
+import otEzraImg from "../assets/images/explore_languages_lexicon_1795367767810.jpg";
+import otProverbsImg from "../assets/images/editorial_study_courtyard_1795017538699.jpg";
+import otEcclesiastesImg from "../assets/images/timeline_stone_sundial_1794939189623.jpg";
+import otLamentationsImg from "../assets/images/jude_ancient_warnings_1796722104093.jpg";
+import otEzekielImg from "../assets/images/gallery_dead_sea_qumran_1794945019031.jpg";
+import otJoelImg from "../assets/images/place_sea_galilee_1794761050377.jpg";
+import otObadiahImg from "../assets/images/hero_sanctuary_pavilion_1795017538054.jpg";
+import otNahumImg from "../assets/images/measure_coins_plate_1795188290349.jpg";
+import otZephaniahImg from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
+
+// Pre-baked micro leather/linen grain SVG tile (cached once by browser, 0 per-frame filter cost)
+const LEATHER_GRAIN_URI =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='l'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23l)' opacity='0.55'/%3E%3C/svg%3E\")";
+
+interface BookCoverPlate {
+  src: string;
+  position: string;
+  scale: number;
+}
+
+const ALL_PLATE_SRCS = [
+  torahCoverImg,
+  historyCoverImg,
+  wisdomCoverImg,
+  prophetsCoverImg,
+  gospelsCoverImg,
+  epistlesCoverImg,
+];
+
+const BOOK_COVER_PLATES: Record<string, BookCoverPlate> = {
+  "PENTATEUCH · TORAH": {
+    src: torahCoverImg,
+    position: "50% 42%",
+    scale: 1.04,
+  },
+  "HISTORICAL BOOKS": {
+    src: historyCoverImg,
+    position: "50% 50%",
+    scale: 1.06,
+  },
+  "POETRY & WISDOM": {
+    src: wisdomCoverImg,
+    position: "50% 48%",
+    scale: 1.06,
+  },
+  "MAJOR PROPHETS": {
+    src: prophetsCoverImg,
+    position: "50% 45%",
+    scale: 1.06,
+  },
+  "THE TWELVE PROPHETS": {
+    src: prophetsCoverImg,
+    position: "55% 42%",
+    scale: 1.1,
+  },
+  "THE FOUR GOSPELS": {
+    src: gospelsCoverImg,
+    position: "50% 55%",
+    scale: 1.05,
+  },
+  "APOSTOLIC HISTORY": {
+    src: gospelsCoverImg,
+    position: "58% 50%",
+    scale: 1.12,
+  },
+  "PAULINE EPISTLES": {
+    src: epistlesCoverImg,
+    position: "50% 50%",
+    scale: 1.04,
+  },
+  "GENERAL EPISTLES": {
+    src: epistlesCoverImg,
+    position: "50% 48%",
+    scale: 1.06,
+  },
+  "APOCALYPTIC PROPHECY": {
+    src: epistlesCoverImg,
+    position: "50% 48%",
+    scale: 1.04,
+  },
+};
+
+const BOOK_SPECIFIC_COVER_PLATES: Record<string, BookCoverPlate> = {
+  // Old Testament — Pentateuch (Torah)
+  GEN: { src: otGenesisCoverImg, position: "50% 48%", scale: 1.24 },
+  EXO: { src: otExodusCoverImg, position: "50% 48%", scale: 1.04 },
+  LEV: { src: otLeviticusImg, position: "50% 52%", scale: 1.04 },
+  NUM: { src: otNumbersImg, position: "50% 44%", scale: 1.04 },
+  DEU: { src: otDeuteronomyImg, position: "52% 48%", scale: 1.18 },
+  // Old Testament — Historical Books
+  JOS: { src: torahCoverImg, position: "50% 42%", scale: 1.04 },
+  JDG: { src: nt2ThessaloniansImg, position: "42% 55%", scale: 1.06 },
+  RUT: { src: otRuthImg, position: "48% 54%", scale: 1.05 },
+  "1SA": { src: ot1SamuelImg, position: "52% 52%", scale: 1.04 },
+  "2SA": { src: ot2SamuelImg, position: "50% 54%", scale: 1.05 },
+  "1KI": { src: prophetsCoverImg, position: "50% 52%", scale: 1.04 },
+  "2KI": { src: ot2KingsImg, position: "50% 48%", scale: 1.14 },
+  "1CH": { src: ntGalatiansImg, position: "44% 50%", scale: 1.06 },
+  "2CH": { src: ntHebrewsImg, position: "48% 42%", scale: 1.06 },
+  EZR: { src: otEzraImg, position: "36% 52%", scale: 1.08 },
+  NEH: { src: historyCoverImg, position: "50% 48%", scale: 1.04 },
+  EST: { src: ntRomansImg, position: "42% 48%", scale: 1.08 },
+  // Old Testament — Poetry & Wisdom
+  JOB: { src: nt1ThessaloniansImg, position: "44% 38%", scale: 1.06 },
+  PSA: { src: otPsalmsCoverImg, position: "50% 50%", scale: 1.04 },
+  PRO: { src: otProverbsImg, position: "52% 48%", scale: 1.04 },
+  ECC: { src: otEcclesiastesImg, position: "50% 50%", scale: 1.05 },
+  SNG: { src: wisdomCoverImg, position: "50% 52%", scale: 1.04 },
+  // Old Testament — Major Prophets
+  ISA: { src: otIsaiahCoverImg, position: "50% 50%", scale: 1.04 },
+  JER: { src: nt2CorinthiansImg, position: "58% 50%", scale: 1.06 },
+  LAM: { src: otLamentationsImg, position: "62% 52%", scale: 1.06 },
+  EZK: { src: otEzekielImg, position: "56% 48%", scale: 1.04 },
+  DAN: { src: otDanielCoverImg, position: "52% 54%", scale: 1.14 },
+  // Old Testament — Minor Prophets
+  HOS: { src: ntPhilemonImg, position: "38% 52%", scale: 1.06 },
+  JOL: { src: otJoelImg, position: "58% 48%", scale: 1.06 },
+  AMO: { src: ntJamesImg, position: "42% 48%", scale: 1.06 },
+  OBA: { src: otObadiahImg, position: "50% 48%", scale: 1.04 },
+  JON: { src: otJonahCoverImg, position: "50% 48%", scale: 1.04 },
+  MIC: { src: ntTitusImg, position: "40% 52%", scale: 1.06 },
+  NAM: { src: otNahumImg, position: "54% 52%", scale: 1.06 },
+  HAB: { src: epistlesCoverImg, position: "50% 48%", scale: 1.04 },
+  ZEP: { src: otZephaniahImg, position: "62% 38%", scale: 1.14 },
+  HAG: { src: nt1TimothyImg, position: "50% 44%", scale: 1.08 },
+  ZEC: { src: nt2PeterImg, position: "48% 58%", scale: 1.06 },
+  MAL: { src: nt1JohnImg, position: "58% 42%", scale: 1.06 },
+  // New Testament — The Four Gospels & Acts (bespoke fine-art oil paintings)
+  MAT: { src: ntMatthewCoverImg, position: "50% 42%", scale: 1.04 },
+  MRK: { src: ntMarkCoverImg, position: "50% 50%", scale: 1.04 },
+  LUK: { src: ntLukeCoverImg, position: "50% 52%", scale: 1.04 },
+  JHN: { src: ntJohnCoverImg, position: "50% 48%", scale: 1.04 },
+  ACT: { src: ntActsCoverImg, position: "50% 46%", scale: 1.04 },
+  // Pauline Epistles
+  ROM: { src: ntRomansImg, position: "52% 52%", scale: 1.06 },
+  "1CO": { src: nt1CorinthiansImg, position: "50% 48%", scale: 1.05 },
+  "2CO": { src: nt2CorinthiansImg, position: "36% 48%", scale: 1.05 },
+  GAL: { src: ntGalatiansImg, position: "52% 52%", scale: 1.04 },
+  EPH: { src: ntEphesiansImg, position: "68% 45%", scale: 1.06 },
+  PHP: { src: ntPhilippiansImg, position: "48% 58%", scale: 1.06 },
+  COL: { src: ntColossiansImg, position: "48% 38%", scale: 1.04 },
+  "1TH": { src: nt1ThessaloniansImg, position: "56% 42%", scale: 1.04 },
+  "2TH": { src: nt2ThessaloniansImg, position: "52% 42%", scale: 1.05 },
+  "1TI": { src: nt1TimothyImg, position: "50% 50%", scale: 1.04 },
+  "2TI": { src: nt2TimothyImg, position: "48% 55%", scale: 1.04 },
+  TIT: { src: ntTitusImg, position: "50% 48%", scale: 1.04 },
+  PHM: { src: ntPhilemonImg, position: "52% 52%", scale: 1.04 },
+  // General Epistles & Revelation
+  HEB: { src: ntHebrewsImg, position: "56% 36%", scale: 1.08 },
+  JAS: { src: ntJamesImg, position: "50% 45%", scale: 1.06 },
+  "1PE": { src: nt1PeterImg, position: "54% 48%", scale: 1.04 },
+  "2PE": { src: nt2PeterImg, position: "42% 62%", scale: 1.04 },
+  "1JN": { src: nt1JohnImg, position: "50% 45%", scale: 1.06 },
+  "2JN": { src: nt2JohnImg, position: "66% 52%", scale: 1.05 },
+  "3JN": { src: nt3JohnImg, position: "42% 58%", scale: 1.04 },
+  JUD: { src: ntJudeImg, position: "58% 42%", scale: 1.06 },
+  REV: { src: ntRevelationCoverImg, position: "50% 46%", scale: 1.04 },
+};
+
+function getBookCoverPlate(book: ArchiveBookEntry): {
+  plate: BookCoverPlate;
+  isBookSpecific: boolean;
+} {
+  const specific = BOOK_SPECIFIC_COVER_PLATES[book.id];
+  if (specific) {
+    return { plate: specific, isBookSpecific: true };
+  }
+  return {
+    plate: BOOK_COVER_PLATES[book.divisionEn] ?? {
+      src: torahCoverImg,
+      position: "50% 45%",
+      scale: 1.05,
+    },
+    isBookSpecific: false,
+  };
+}
 
 function renderMotifEmblem(
   motif: ArchiveMotif,
@@ -938,6 +1161,8 @@ function MotifArtwork({
   cream = "#FAF5EB",
   gold = "#CFA349",
   idPrefix = "m",
+  medallion = false,
+  nestedRect,
 }: {
   motif: ArchiveMotif;
   accent: string;
@@ -945,14 +1170,20 @@ function MotifArtwork({
   cream?: string;
   gold?: string;
   idPrefix?: string;
+  medallion?: boolean;
+  nestedRect?: { x: number; y: number; width: number; height: number };
 }) {
   const gradId = `${idPrefix}-wash`;
   const goldGradId = `${idPrefix}-gold`;
 
   return (
     <svg
-      viewBox="0 0 240 280"
-      className="h-full w-full"
+      x={nestedRect?.x}
+      y={nestedRect?.y}
+      width={nestedRect?.width}
+      height={nestedRect?.height}
+      viewBox={medallion ? "24 36 192 192" : "0 0 240 280"}
+      className={nestedRect ? undefined : "h-full w-full"}
       shapeRendering="geometricPrecision"
       aria-hidden="true"
     >
@@ -972,37 +1203,41 @@ function MotifArtwork({
       {/* Fine cotton rag engraving paper */}
       <rect x="0" y="0" width="240" height="280" fill={`url(#${gradId})`} />
 
-      {/* Micro double hairline border with beveled corners */}
-      <rect
-        x="10"
-        y="10"
-        width="220"
-        height="260"
-        fill="none"
-        stroke={ink}
-        strokeWidth="1"
-        strokeOpacity="0.24"
-      />
-      <rect
-        x="16"
-        y="16"
-        width="208"
-        height="248"
-        fill="none"
-        stroke={`url(#${goldGradId})`}
-        strokeWidth="1.2"
-        strokeOpacity="0.72"
-      />
+      {!medallion && (
+        <>
+          {/* Micro double hairline border with beveled corners */}
+          <rect
+            x="10"
+            y="10"
+            width="220"
+            height="260"
+            fill="none"
+            stroke={ink}
+            strokeWidth="1"
+            strokeOpacity="0.24"
+          />
+          <rect
+            x="16"
+            y="16"
+            width="208"
+            height="248"
+            fill="none"
+            stroke={`url(#${goldGradId})`}
+            strokeWidth="1.2"
+            strokeOpacity="0.72"
+          />
 
-      {/* Corner rosette pips */}
-      {[
-        [16, 16],
-        [224, 16],
-        [16, 264],
-        [224, 264],
-      ].map(([cx, cy], idx) => (
-        <circle key={idx} cx={cx} cy={cy} r="2.6" fill={accent} />
-      ))}
+          {/* Corner rosette pips */}
+          {[
+            [16, 16],
+            [224, 16],
+            [16, 264],
+            [224, 264],
+          ].map(([cx, cy], idx) => (
+            <circle key={idx} cx={cx} cy={cy} r="2.6" fill={accent} />
+          ))}
+        </>
+      )}
 
       {renderMotifEmblem(motif, accent, ink, cream, gold, goldGradId)}
     </svg>
@@ -1010,7 +1245,7 @@ function MotifArtwork({
 }
 
 /**
- * Spine view rendered for flanking 66 books along the curved archival shelf
+ * Heirloom leather-bound spine rendered for all 66 flanking books along the curved archival shelf.
  */
 export function BibleSpineFace({
   book,
@@ -1023,51 +1258,92 @@ export function BibleSpineFace({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[2px] border border-black/35 px-[3px] py-2 select-none"
+      className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[2px] border border-black/45 px-[3px] py-2 select-none"
       style={{
-        background: `linear-gradient(90deg, rgba(0,0,0,0.42) 0%, ${book.spineTint} 16%, ${book.spineTint} 50%, ${book.spineTint} 84%, rgba(0,0,0,0.34) 100%)`,
+        background: `linear-gradient(90deg, rgba(6,5,4,0.62) 0%, color-mix(in srgb, ${book.spineTint} 88%, #0d0a08 12%) 15%, color-mix(in srgb, ${book.spineTint} 92%, #f4e3bd 8%) 34%, ${book.spineTint} 56%, color-mix(in srgb, ${book.spineTint} 78%, #090705 22%) 86%, rgba(4,3,2,0.72) 100%)`,
         boxShadow:
-          "inset 1px 0 0 rgba(255,255,255,0.22), inset -1px 0 0 rgba(0,0,0,0.4), inset 0 2px 3px rgba(255,255,255,0.12)",
+          "inset 1px 0 0 rgba(255,244,214,0.22), inset -1.5px 0 0 rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,239,198,0.14), inset 0 -3px 5px rgba(0,0,0,0.45)",
       }}
     >
-      {/* Top raised gold-tooled spine hub bands */}
-      <div className="w-full space-y-[3px]">
-        <div className="h-[2.5px] w-full bg-gradient-to-r from-[#8E6A20] via-[#F0D68A] to-[#8E6A20]" />
-        <div className="text-center font-archive-sans text-[8.5px] font-bold tracking-[0.06em] text-[#FAF3E3] tabular-nums">
+      {/* Tactile leather grain overlay */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-soft-light"
+        style={{ backgroundImage: LEATHER_GRAIN_URI }}
+      />
+
+      {/* Top curved sheen & raised gold cord hubs */}
+      <div className="relative z-10 w-full space-y-[3px]">
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full rounded-full"
+          style={{
+            background: "linear-gradient(90deg, #5e4414 0%, #f1d68b 38%, #c99d43 72%, #4a350f 100%)",
+            boxShadow: "0 1px 1px rgba(0,0,0,0.55)",
+          }}
+        />
+        <div className="text-center font-archive-sans text-[8px] font-semibold tracking-[0.08em] text-[#FBF2DC] tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]">
           {numStr}
         </div>
-        <div className="h-[1px] w-full bg-[#F0D68A]/40" />
+        <div
+          aria-hidden="true"
+          className="h-[1px] w-full opacity-75"
+          style={{
+            background: "linear-gradient(90deg, transparent 0%, #e7c97a 50%, transparent 100%)",
+          }}
+        />
       </div>
 
-      {/* Vertical crisp serif book title */}
-      <div className="flex flex-1 items-center justify-center overflow-hidden py-1">
+      {/* Subtle recessed title cartouche with embossed vertical serif title */}
+      <div className="relative z-10 my-1 flex flex-1 w-[82%] items-center justify-center overflow-hidden rounded-[1px] border-y border-[#E7C97A]/28 bg-black/18 py-1.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]">
         <span
-          className="font-archive-serif text-[11px] font-semibold tracking-[0.12em] uppercase text-[#FFF9ED] whitespace-nowrap"
+          className="font-archive-serif text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[#FFF8E8] whitespace-nowrap"
           style={{
             writingMode: "vertical-rl",
             transform: "rotate(180deg)",
-            textShadow: "0 1px 1px rgba(0,0,0,0.65)",
+            textShadow: "0 1px 1.5px rgba(0,0,0,0.75)",
           }}
         >
           {locale === "ml" ? book.nameMl : book.nameEn}
         </span>
       </div>
 
-      {/* Bottom hub band + Testament crest */}
-      <div className="w-full space-y-1 flex flex-col items-center">
-        <div className="h-[1.5px] w-full bg-gradient-to-r from-[#8E6A20] via-[#F0D68A] to-[#8E6A20]" />
-        <span className="font-archive-sans text-[6.5px] font-semibold tracking-[0.14em] uppercase text-[#F5EFE2]/75">
-          SBN
-        </span>
-        <span className="border border-[#F0D68A]/65 bg-black/25 px-1 py-[0.5px] font-archive-sans text-[6.5px] font-bold tracking-[0.08em] text-[#FFF9ED]">
+      {/* Bottom raised cord hub & clean unboxed testament colophon */}
+      <div className="relative z-10 w-full space-y-[3px] flex flex-col items-center">
+        <div
+          aria-hidden="true"
+          className="h-[1px] w-full opacity-70"
+          style={{
+            background: "linear-gradient(90deg, transparent 0%, #e7c97a 50%, transparent 100%)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full rounded-full"
+          style={{
+            background: "linear-gradient(90deg, #5e4414 0%, #f1d68b 38%, #c99d43 72%, #4a350f 100%)",
+            boxShadow: "0 1px 1px rgba(0,0,0,0.55)",
+          }}
+        />
+        <span className="pt-[1px] font-archive-sans text-[7px] font-semibold tracking-[0.16em] text-[#F5E6BE]/90 drop-shadow-[0_1px_1px_rgba(0,0,0,0.7)]">
           {book.testament}
         </span>
       </div>
 
+      {/* Left/right French-groove edge shadow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-[3px] w-[1px] bg-black/28"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-[3px] w-[1px] bg-white/10"
+      />
+
       {/* Compositor-only distance darkening layer */}
       <div
         aria-hidden="true"
-        className="spine-shade pointer-events-none absolute inset-0 bg-[#0C0B0A]"
+        className="spine-shade pointer-events-none absolute inset-0 bg-[#090807]"
         style={{ opacity: 0 }}
       />
     </div>
@@ -1075,158 +1351,250 @@ export function BibleSpineFace({
 }
 
 /**
- * Centerpiece BIG BIBLE — ultra-detailed 4K hardcover leather/cloth volume with
- * metallic gold filigree corners, book-colored spine & binding bands, crystal-clear
- * book title plaque, and smooth 3D opening animation revealing a 2-page spread.
+ * Centerpiece BIG BIBLE — museum-grade fine-art cloth/leather hardcover featuring
+ * division-matched classical oil painting plates, blind-tooled gold-foil borders,
+ * raised leather spine hinge, gilded fore-edge page stack, and each book's unique
+ * engraved crest seal.
  */
 export function BigBibleCenterFace({
   book,
   locale,
-  onInspectSheet,
+  onPrimaryAction,
+  tapMode = "read",
 }: {
   book: ArchiveBookEntry;
   locale: Locale;
-  onInspectSheet: () => void;
+  onPrimaryAction: () => void;
+  tapMode?: "read" | "overview";
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
   const numStr = String(book.bookNumber).padStart(2, "0");
   const titleText = locale === "ml" ? book.nameMl : book.nameEn;
+  const { plate, isBookSpecific } = getBookCoverPlate(book);
+  const imgFailed = failedSrc === plate.src;
+  const shiftX = isBookSpecific ? 0 : ((book.bookNumber * 7) % 11) - 5;
+  const shiftY = isBookSpecific ? 0 : ((book.bookNumber * 5) % 9) - 4;
+  const [baseX, baseY] = plate.position.split(" ").map((p) => parseFloat(p) || 50);
+  const variedPosition = isBookSpecific
+    ? plate.position
+    : `${Math.max(32, Math.min(68, baseX + shiftX))}% ${Math.max(28, Math.min(68, baseY + shiftY))}%`;
+  const variedScale = isBookSpecific
+    ? plate.scale
+    : Number((plate.scale + (book.bookNumber % 3) * 0.03).toFixed(2));
 
   return (
-    <div className="relative h-full w-full select-none">
-      {/* Outer Big Bible Binding & Gilded Page Block */}
+    <div
+      data-no-drag="true"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPrimaryAction();
+      }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          onPrimaryAction();
+        }
+      }}
+      title={
+        tapMode === "read"
+          ? locale === "ml"
+            ? `${book.nameMl} വായിക്കാൻ തൊടുക`
+            : `Tap to read ${book.nameEn}`
+          : locale === "ml"
+          ? `${book.nameMl} വിവരങ്ങൾ കാണാൻ തൊടുക`
+          : `Tap to open ${book.nameEn} overview`
+      }
+      aria-label={
+        tapMode === "read"
+          ? locale === "ml"
+            ? `${book.nameMl} വായിക്കുക`
+            : `Read ${book.nameEn}`
+          : locale === "ml"
+          ? `${book.nameMl} വിവരങ്ങൾ തുറക്കുക`
+          : `Open ${book.nameEn} overview`
+      }
+      className="group relative h-full w-full select-none cursor-pointer rounded-[5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2d689]"
+    >
+      {/* Outer Hardcover Board & Gilded Page Block */}
       <div
-        className="relative h-full w-full rounded-[4px]"
+        className="pointer-events-none relative h-full w-full rounded-[5px]"
         style={{
-          background: "#FAF5EA",
-          border: `2px solid ${book.spineTint}`,
+          background: "#191512",
+          border: `1.5px solid color-mix(in srgb, ${book.spineTint} 72%, #18130f 28%)`,
           boxShadow:
-            "0 28px 52px -16px rgba(10,10,12,0.52), 0 8px 18px -6px rgba(10,10,12,0.28)",
+            "0 30px 58px -16px rgba(10,8,6,0.62), 0 10px 22px -6px rgba(10,8,6,0.34)",
           transformStyle: "preserve-3d",
         }}
       >
         {/* Right & bottom gilded deckle fore-edge page layers */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[3px] bottom-[3px] right-[-7px] w-[7px] rounded-r-[3px]"
+          className="pointer-events-none absolute top-[4px] bottom-[4px] right-[-8px] w-[8px] rounded-r-[3px]"
           style={{
             background:
-              "repeating-linear-gradient(to right, #F6EFE0 0px, #CFA349 1.2px, #FBF6EC 2.4px)",
-            borderTop: "1px solid rgba(35,28,18,0.5)",
-            borderBottom: "1px solid rgba(35,28,18,0.5)",
-            borderRight: "1.5px solid rgba(35,28,18,0.65)",
+              "repeating-linear-gradient(to right, #efe5cf 0px, #cfa148 1.25px, #fbf6ea 2.5px)",
+            borderTop: "1px solid rgba(28,22,14,0.65)",
+            borderBottom: "1px solid rgba(28,22,14,0.65)",
+            borderRight: "1.5px solid rgba(28,22,14,0.72)",
+            boxShadow: "inset 1px 0 3px rgba(0,0,0,0.22)",
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[4px] right-[-4px] -bottom-[5px] h-[5px] rounded-b-[2px]"
+          className="pointer-events-none absolute left-[6px] right-[-5px] -bottom-[5px] h-[5px] rounded-b-[2px]"
           style={{
             background:
-              "repeating-linear-gradient(to bottom, #F4ECE0 0px, #C6983C 1.2px, #FAF5EB 2.4px)",
-            borderLeft: "1px solid rgba(35,28,18,0.45)",
-            borderRight: "1px solid rgba(35,28,18,0.55)",
-            borderBottom: "1px solid rgba(35,28,18,0.65)",
+              "repeating-linear-gradient(to bottom, #ece0c8 0px, #c49539 1.2px, #faf4e6 2.4px)",
+            borderLeft: "1px solid rgba(28,22,14,0.5)",
+            borderRight: "1px solid rgba(28,22,14,0.58)",
+            borderBottom: "1px solid rgba(28,22,14,0.7)",
           }}
         />
 
-        {/* Woven crimson/gold satin bookmark ribbon hanging cleanly beneath */}
+        {/* Woven satin bookmark ribbon hanging cleanly beneath */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[28%] -bottom-[18px] w-[10px] h-[22px] z-0 drop-shadow-sm"
+          className="pointer-events-none absolute left-[24%] -bottom-[19px] w-[11px] h-[23px] z-0 drop-shadow-[0_3px_4px_rgba(0,0,0,0.35)]"
           style={{
-            background: `linear-gradient(90deg, ${book.plateAccent} 0%, #DFB85C 50%, ${book.spineTint} 100%)`,
-            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%)",
+            background: `linear-gradient(90deg, color-mix(in srgb, ${book.plateAccent} 80%, #1a0f0a 20%) 0%, ${book.plateAccent} 45%, #e3be68 78%, ${book.spineTint} 100%)`,
+            clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%)",
           }}
         />
 
-        {/* FRONT HARDCOVER BOARD (Always closed at center; clicking opens book details) */}
+        {/* FRONT HARDCOVER BOARD */}
         <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onInspectSheet();
-          }}
-          className="absolute inset-0 rounded-[3px] overflow-hidden cursor-pointer"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]"
           style={{
-            background: `linear-gradient(145deg, ${book.spineTint} 0%, #141210 115%)`,
+            background: `linear-gradient(155deg, ${book.spineTint} 0%, #18130f 100%)`,
             boxShadow:
-              "inset 7px 0 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.22), inset -2px 0 6px rgba(0,0,0,0.3)",
+              "inset 10px 0 18px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,244,214,0.28), inset -2px 0 8px rgba(0,0,0,0.38)",
+            transform: "translateZ(2px)",
           }}
         >
-          {/* Fine double gold-foil inner border */}
+          {/* Full-bleed Classical Fine-Art Cover Painting */}
+          {!imgFailed && (
+            <img
+              src={plate.src}
+              alt={`${book.nameEn} cover illustration`}
+              referrerPolicy="no-referrer"
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
+              onError={() => setFailedSrc(plate.src)}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:brightness-[1.06]"
+              style={{
+                objectPosition: variedPosition,
+                transform: `scale(${variedScale})`,
+              }}
+            />
+          )}
+
+          {/* Subtle per-book canonical color wash so all 66 books retain distinct identity */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[6px] rounded-[2px] border border-[#DFB85C]/65"
+            className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-color"
+            style={{ backgroundColor: book.spineTint }}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-[10px] rounded-[1px] border border-[#DFB85C]/30"
+            className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-soft-light"
+            style={{ backgroundImage: LEATHER_GRAIN_URI }}
           />
 
-          {/* Metallic brass/gold filigree corner brackets */}
-          <div aria-hidden="true" className="pointer-events-none absolute top-[6px] left-[6px] h-3 w-3 border-t-2 border-l-2 border-[#F2D98D]" />
-          <div aria-hidden="true" className="pointer-events-none absolute top-[6px] right-[6px] h-3 w-3 border-t-2 border-r-2 border-[#F2D98D]" />
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-[6px] left-[6px] h-3 w-3 border-b-2 border-l-2 border-[#F2D98D]" />
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-[6px] right-[6px] h-3 w-3 border-b-2 border-r-2 border-[#F2D98D]" />
-
-          {/* Left spine rib creases */}
+          {/* Measured Top & Bottom Editorial Scrims for razor-sharp serif legibility */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 bottom-0 left-0 w-[10px] border-r border-black/35 bg-gradient-to-r from-black/40 via-white/10 to-black/15"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(to bottom, rgba(10,8,6,0.78) 0%, rgba(10,8,6,0.34) 18%, rgba(10,8,6,0.0) 38%, rgba(10,8,6,0.18) 62%, rgba(10,8,6,0.82) 83%, rgba(8,6,5,0.95) 100%)",
+            }}
           />
 
-          <div className="relative flex h-full w-full flex-col justify-between p-3.5 pl-4 sm:p-4 sm:pl-5 text-[#FFF9ED]">
-            {/* Top Header Band: Holy Bible Seal + Book Count */}
-            <div className="flex items-center justify-between text-[7px] font-archive-sans font-bold tracking-[0.18em] uppercase text-[#F2D98D]">
-              <span>HOLY SCRIPTURE</span>
-              <span className="border border-[#F2D98D]/50 bg-black/30 px-1.5 py-[1px] tabular-nums text-[#FFF9ED]">
-                {numStr} / 66
-              </span>
+          {/* Left raised leather spine hinge crease & soft ambient sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-[13px]"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(6,5,4,0.72) 0%, rgba(255,244,214,0.16) 44%, rgba(0,0,0,0.42) 78%, rgba(255,244,214,0.12) 92%, transparent 100%)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-[12px] w-[1px] bg-[#f1d68b]/30"
+          />
+
+          {/* Fine brushed gold-foil double hairline frame */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[8px] left-[16px] rounded-[2px] border border-[#ebd089]/58"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[12px] left-[20px] rounded-[1px] border border-[#ebd089]/24"
+          />
+
+          {/* Delicate corner rosette pips */}
+          <div aria-hidden="true" className="pointer-events-none absolute top-[6.5px] left-[14.5px] h-[3.5px] w-[3.5px] rounded-full bg-[#f4dc95]" />
+          <div aria-hidden="true" className="pointer-events-none absolute top-[6.5px] right-[6.5px] h-[3.5px] w-[3.5px] rounded-full bg-[#f4dc95]" />
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-[6.5px] left-[14.5px] h-[3.5px] w-[3.5px] rounded-full bg-[#f4dc95]" />
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-[6.5px] right-[6.5px] h-[3.5px] w-[3.5px] rounded-full bg-[#f4dc95]" />
+
+          {/* Diagonal subtle glass/foil specular glint across the front board */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.14] group-hover:opacity-[0.22] transition-opacity duration-300"
+            style={{
+              background:
+                "linear-gradient(125deg, rgba(255,248,225,0.48) 0%, rgba(255,248,225,0) 32%, rgba(255,248,225,0) 100%)",
+            }}
+          />
+
+          {/* Foreground Editorial Cover Typography & Unique Book Seal */}
+          <div className="relative z-10 flex h-full w-full flex-col justify-between p-4 pl-[28px] pr-[18px] text-[#fff8e8]">
+            {/* Top Quiet Colophon Line */}
+            <div className="flex items-start justify-between gap-2 pt-0.5">
+              <div className="min-w-0">
+                <p className="font-archive-sans text-[7px] font-semibold tracking-[0.2em] uppercase text-[#f4dc95]/95 truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                  {locale === "ml" ? book.divisionMl : book.divisionEn}
+                </p>
+                <p className="mt-[2px] font-archive-sans text-[6.5px] font-semibold tracking-[0.16em] uppercase text-[#faf1dd]/90 tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
+                  {numStr} · 66 <span aria-hidden="true">/</span> {book.romanNum}
+                </p>
+              </div>
             </div>
 
-            {/* Crisp High-Contrast Cotton Plaque with 4K Book Name + Original Script */}
-            <div className="my-1 rounded-[2px] border border-[#DFB85C]/75 bg-[#FAF5EA] px-2.5 py-2 text-[#141414] shadow-[0_2px_8px_rgba(0,0,0,0.32)]">
-              <div className="flex items-center justify-between gap-1">
-                <span
-                  className="font-archive-sans text-[6.5px] font-bold uppercase tracking-[0.15em]"
-                  style={{ color: book.plateAccent }}
-                >
-                  {locale === "ml" ? book.divisionMl : book.divisionEn}
-                </span>
-                <span className="font-archive-sans text-[6.5px] font-bold text-[#6D6A63] tabular-nums">
-                  {book.romanNum}
-                </span>
-              </div>
+            {/* Bottom Title Lockup floating cleanly on the dark oil-painting scrim */}
+            <div className="space-y-1 pb-0.5">
+              <div
+                aria-hidden="true"
+                className="h-[1px] w-10"
+                style={{
+                  background: "linear-gradient(90deg, #f2d689 0%, rgba(242,214,137,0.12) 100%)",
+                }}
+              />
               <h3
-                className={`mt-0.5 font-archive-serif font-bold leading-[1.06] tracking-[-0.015em] text-[#141414] truncate ${
+                className={`font-archive-serif font-bold leading-[1.04] tracking-[-0.015em] text-[#fff9ec] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] truncate ${
                   locale === "ml"
-                    ? "scripture-serif-ml text-[15px] sm:text-[17px]"
-                    : "text-[18px] sm:text-[21px]"
+                    ? "scripture-serif-ml text-[18px] sm:text-[21px]"
+                    : "text-[24px] sm:text-[27px]"
                 }`}
               >
                 {titleText}
               </h3>
-              <p className="mt-0.5 font-archive-sans text-[7.5px] font-medium tracking-[0.06em] text-[#57524A] truncate">
+              <p className="font-archive-sans text-[8px] sm:text-[8.5px] font-medium tracking-[0.06em] text-[#f3e7ce]/88 truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                 {book.originalTitle} · {locale === "ml" ? book.nameEn : book.nameMl}
               </p>
-            </div>
-
-            {/* Central Duotone Archival Engraving Medallion */}
-            <div className="my-1 flex-1 min-h-0 overflow-hidden rounded-[2px] border border-[#DFB85C]/70 shadow-inner">
-              <MotifArtwork
-                motif={book.motif}
-                accent={book.plateAccent}
-                idPrefix={`cover-${book.id}`}
-              />
-            </div>
-
-            {/* Footer Plaque: Era / Chapters / Accent Color Swatch */}
-            <div className="flex items-center justify-between pt-1 text-[7px] font-archive-sans font-semibold uppercase tracking-[0.14em] text-[#F2D98D]">
-              <span className="truncate">
-                {book.chapterCount} CH · {book.testament} · {book.eraLabel}
-              </span>
-              <span
-                className="ml-1.5 inline-block h-2 w-2 shrink-0 rounded-full border border-[#F2D98D]"
-                style={{ backgroundColor: book.plateAccent }}
-              />
+              <div className="flex items-center justify-between pt-1.5 text-[7px] font-archive-sans font-semibold tracking-[0.16em] uppercase text-[#efd488]/92 tabular-nums">
+                <span className="truncate">
+                  {book.chapterCount} {locale === "ml" ? "അധ്യാ." : "CH"} · {book.testament} · {book.eraLabel}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -1236,7 +1604,7 @@ export function BigBibleCenterFace({
 }
 
 /**
- * High-detail archival plate SVG rendered inside the Ink-Bleed Expanding Detail Sheet
+ * High-detail archival plate SVG rendered inside the Book Overview sheet
  */
 export function IlluminatedBookPlateSvg({
   book,
@@ -1245,29 +1613,50 @@ export function IlluminatedBookPlateSvg({
   book: ArchiveBookEntry;
   locale: Locale;
 }) {
+  const { plate } = getBookCoverPlate(book);
+  const [focusX] = plate.position.split(" ").map((p) => parseFloat(p) || 50);
+  const preserveAlign =
+    focusX <= 42 ? "xMinYMid slice" : focusX >= 58 ? "xMaxYMid slice" : "xMidYMid slice";
+  const clipId = `plate-art-clip-${book.id}`;
+  const sealClipId = `plate-seal-clip-${book.id}`;
+
   return (
     <g>
-      <rect x="0" y="0" width="360" height="520" fill="#F4EFE4" />
-      <rect x="14" y="14" width="332" height="492" fill="none" stroke="#141414" strokeWidth="1.2" strokeOpacity="0.32" />
-      <rect x="20" y="20" width="320" height="480" fill="none" stroke={book.plateAccent} strokeWidth="0.9" strokeOpacity="0.55" />
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="28" y="122" width="304" height="318" rx="2" />
+        </clipPath>
+        <clipPath id={sealClipId}>
+          <circle cx="300" cy="408" r="23" />
+        </clipPath>
+        <linearGradient id={`plate-vignette-${book.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#120f0c" stopOpacity="0.18" />
+          <stop offset="55%" stopColor="#120f0c" stopOpacity="0" />
+          <stop offset="100%" stopColor="#120f0c" stopOpacity="0.45" />
+        </linearGradient>
+      </defs>
+
+      <rect x="0" y="0" width="360" height="520" fill="#F6F0E4" />
+      <rect x="14" y="14" width="332" height="492" fill="none" stroke="#181512" strokeWidth="1" strokeOpacity="0.28" />
+      <rect x="20" y="20" width="320" height="480" fill="none" stroke={book.plateAccent} strokeWidth="0.9" strokeOpacity="0.52" />
 
       {/* Top Plate Header */}
       <text
-        x="34"
+        x="30"
         y="48"
-        fontSize="10"
+        fontSize="9.5"
         fontFamily="Inter Tight, sans-serif"
         fontWeight="600"
-        letterSpacing="2.4"
+        letterSpacing="2.2"
         fill="#6D6A63"
       >
         SBN CANONICAL ARCHIVE · VOL. {String(book.bookNumber).padStart(2, "0")}
       </text>
       <text
-        x="326"
+        x="330"
         y="48"
         textAnchor="end"
-        fontSize="10"
+        fontSize="9.5"
         fontFamily="Inter Tight, sans-serif"
         fontWeight="700"
         letterSpacing="1.6"
@@ -1278,9 +1667,9 @@ export function IlluminatedBookPlateSvg({
 
       {/* Book Title Display */}
       <text
-        x="34"
+        x="30"
         y="86"
-        fontSize="30"
+        fontSize="29"
         fontFamily={locale === "ml" ? "var(--font-sans-ml)" : "Newsreader, Georgia, serif"}
         fontWeight="600"
         fill="#141414"
@@ -1288,31 +1677,49 @@ export function IlluminatedBookPlateSvg({
         {locale === "ml" ? book.nameMl : book.nameEn}
       </text>
       <text
-        x="34"
+        x="30"
         y="108"
-        fontSize="11.5"
+        fontSize="11"
         fontFamily="Inter Tight, sans-serif"
-        letterSpacing="1.5"
+        letterSpacing="1.4"
         fill={book.plateAccent}
       >
         {book.originalTitle}
       </text>
 
-      {/* Scaled crisp engraving plate */}
-      <g transform="translate(34, 126) scale(1.216, 1.13)">
+      {/* Framed Fine-Art Painting Plate */}
+      <g clipPath={`url(#${clipId})`}>
+        <image
+          href={plate.src}
+          x={28 - (304 * (plate.scale - 1)) / 2}
+          y={122 - (318 * (plate.scale - 1)) / 2}
+          width={304 * plate.scale}
+          height={318 * plate.scale}
+          preserveAspectRatio={preserveAlign}
+        />
+        <rect x="28" y="122" width="304" height="318" fill={`url(#plate-vignette-${book.id})`} />
+      </g>
+      <rect x="28" y="122" width="304" height="318" rx="2" fill="none" stroke="#CFA349" strokeWidth="1.2" strokeOpacity="0.82" />
+
+      {/* Inset Unique Book Emblem Seal */}
+      <circle cx="300" cy="408" r="24" fill="#FAF5EA" stroke="#CFA349" strokeWidth="1.5" />
+      <g clipPath={`url(#${sealClipId})`}>
         <MotifArtwork
           motif={book.motif}
           accent={book.plateAccent}
-          idPrefix={`sheet-${book.id}`}
+          idPrefix={`sheet-seal-${book.id}`}
+          medallion
+          nestedRect={{ x: 277, y: 385, width: 46, height: 46 }}
         />
       </g>
+      <circle cx="300" cy="408" r="24" fill="none" stroke="#CFA349" strokeWidth="1.4" />
 
       {/* Lower Scripture Seal */}
-      <line x1="34" y1="454" x2="326" y2="454" stroke="#141414" strokeOpacity="0.22" />
+      <line x1="30" y1="458" x2="330" y2="458" stroke="#181512" strokeOpacity="0.2" />
       <text
-        x="34"
-        y="476"
-        fontSize="10.5"
+        x="30"
+        y="480"
+        fontSize="10"
         fontFamily="Inter Tight, sans-serif"
         fontWeight="600"
         letterSpacing="1.8"
@@ -1321,12 +1728,12 @@ export function IlluminatedBookPlateSvg({
         {book.keyVerseRef.toUpperCase()}
       </text>
       <text
-        x="326"
-        y="476"
+        x="330"
+        y="480"
         textAnchor="end"
-        fontSize="10"
+        fontSize="9.5"
         fontFamily="Inter Tight, sans-serif"
-        letterSpacing="1.5"
+        letterSpacing="1.4"
         fill="#6D6A63"
       >
         {book.eraLabel}
@@ -1334,3 +1741,4 @@ export function IlluminatedBookPlateSvg({
     </g>
   );
 }
+

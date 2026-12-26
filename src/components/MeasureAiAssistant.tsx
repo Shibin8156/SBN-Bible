@@ -79,6 +79,13 @@ export function MeasureAiAssistant({
     const timeoutId = window.setTimeout(() => controller.abort(), 30000);
 
     try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error(
+          locale === "ml"
+            ? "AI വിശദീകരണത്തിന് ഇന്റർനെറ്റ് കണക്ഷൻ ആവശ്യമാണ്."
+            : "AI explanation requires an internet connection. The unit converter works offline."
+        );
+      }
       const res = await fetch("/api/measures/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

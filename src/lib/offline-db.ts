@@ -78,6 +78,7 @@ export interface ReadingPositionRecord {
   bookSlug: string;
   bookId: string;
   chapter: number;
+  verse?: number;
   translationId: string;
   compareTranslationId: string | null;
   updatedAt: number;

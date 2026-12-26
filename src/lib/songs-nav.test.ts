@@ -58,14 +58,14 @@ test("getSongsDesktopNavItems includes expected English & Malayalam items with c
   const enItems = getSongsDesktopNavItems("en", { savedCount: 3, setlistCount: 2 });
   assert.deepEqual(
     enItems.map((i) => i.id),
-    ["all", "malayalam", "sunday-school", "english", "saved", "setlist", "projector"]
+    ["all", "malayalam", "sunday-school", "english", "saved", "search"]
   );
   assert.equal(enItems.find((i) => i.id === "saved")?.label, "Saved (3)");
-  assert.equal(enItems.find((i) => i.id === "setlist")?.label, "Setlist (2)");
+  assert.equal(enItems.find((i) => i.id === "search")?.label, "Search");
 
   const mlItems = getSongsDesktopNavItems("ml", { savedCount: 0, setlistCount: 0 });
   assert.equal(mlItems.find((i) => i.id === "all")?.label, "എല്ലാം");
-  assert.equal(mlItems.find((i) => i.id === "projector")?.label, "പ്രൊജക്ടർ");
+  assert.equal(mlItems.find((i) => i.id === "search")?.label, "തിരയുക");
 });
 
 test("getSongsCollectionTabs returns 4 ordered collection segments with live counts", () => {

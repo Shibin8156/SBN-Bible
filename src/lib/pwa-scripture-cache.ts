@@ -1,6 +1,12 @@
-import { registerSW } from "virtual:pwa-register";
 import type { CanonBook, VerseEntry } from "../types/bible";
 import { offlineDb } from "./offline-db";
+import { downloadAllOfflineBundles } from "./offline-bundle-store";
+import {
+  canTriggerAutoUpdateReload,
+  isAppShellCacheName,
+  isServerBuildNewer,
+  type AppVersionPayload,
+} from "./pwa-update-helpers";
 
 export const SCRIPTURE_CACHE_NAME = "sbn-scripture-chapters-v1";
 const STARTER_WARM_KEY = "sbn_starter_scripture_warmed_v1";
@@ -105,7 +111,6 @@ export async function prewarmStarterScripture(force = false): Promise<number> {
         const existingEn = await offlineDb.cachedChapters.get(`en-web:${item.bookId}:${item.chapter}`);
         const existingMl = await offlineDb.cachedChapters.get(`ml-irvmal:${item.bookId}:${item.chapter}`);
         if (!force && existingEn && existingMl) {
-          // Still touch single-version & paired endpoints lightly if SW cache is fresh
           return true;
         }
         return fetchAndStoreChapter(item.bookSlug, item.bookId, item.chapter, defaultVersions);
@@ -185,32 +190,270 @@ export async function getOfflineScriptureStats(): Promise<{
   return { indexedDbChapters, workboxCachedUrls };
 }
 
+let onlineSyncBound = false;
+
+function scheduleOfflinePackSync(): void {
+  if (typeof window === "undefined" || !navigator.onLine) return;
+  if (!onlineSyncBound) {
+    onlineSyncBound = true;
+    window.addEventListener("online", () => {
+      void downloadAllOfflineBundles({ skipIfSaveData: true });
+    });
+  }
+  const startSync = () => {
+    void downloadAllOfflineBundles({ skipIfSaveData: true });
+  };
+  setTimeout(() => {
+    if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(startSync, { timeout: 4000 });
+    } else {
+      startSync();
+    }
+  }, 8000);
+}
+
+const DEV_SW_CLEANUP_RELOAD_KEY = "sbn_dev_sw_cleanup_reloaded";
+const PROD_SW_RELOAD_AT_KEY = "sbn_prod_sw_reload_at_v1";
+const PROD_UPDATE_INTERVAL_MS = 60 * 1000;
+const DEV_UPDATE_INTERVAL_MS = 12 * 1000;
+
+let activeSwRegistration: ServiceWorkerRegistration | null = null;
+let reloadInFlight = false;
+let checkUpdateInFlight: Promise<AppUpdateCheckResult> | null = null;
+let baselineBuildRevision: string | null = null;
+let hasActiveSwController = false;
+
+export interface AppUpdateCheckResult {
+  status: "updated" | "up-to-date" | "offline";
+}
+
+function getCurrentClientEntryScript(): string | null {
+  if (typeof document === "undefined") return null;
+  const scriptEl = document.querySelector('script[type="module"][src]');
+  const src = scriptEl?.getAttribute("src") ?? null;
+  if (!src) return null;
+  try {
+    return new URL(src, window.location.origin).pathname;
+  } catch {
+    return src;
+  }
+}
+
+async function clearAppShellCachesOnly(): Promise<void> {
+  if (typeof window === "undefined" || !("caches" in window)) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(isAppShellCacheName).map((key) => caches.delete(key)));
+  } catch {
+    // Ignore cache storage restrictions
+  }
+}
+
+function triggerSingleSafeReload(forceBypassLoopGuard = false): boolean {
+  if (typeof window === "undefined" || reloadInFlight) return false;
+  if (!forceBypassLoopGuard) {
+    try {
+      const raw = window.sessionStorage.getItem(PROD_SW_RELOAD_AT_KEY);
+      const lastTs = raw ? Number(raw) : null;
+      if (!canTriggerAutoUpdateReload(lastTs, Date.now())) {
+        return false;
+      }
+      window.sessionStorage.setItem(PROD_SW_RELOAD_AT_KEY, String(Date.now()));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  reloadInFlight = true;
+  window.dispatchEvent(new CustomEvent("sbn-app-updating"));
+  window.setTimeout(() => {
+    window.location.reload();
+  }, 150);
+  return true;
+}
+
+export async function forceRefreshAppShell(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await clearAppShellCachesOnly();
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
+    }
+  } catch {
+    // Ignore service worker update restrictions
+  }
+  triggerSingleSafeReload(true);
+}
+
+export async function checkForAppUpdate(options?: { manual?: boolean }): Promise<AppUpdateCheckResult> {
+  if (typeof window === "undefined") return { status: "up-to-date" };
+  if (!navigator.onLine) return { status: "offline" };
+  if (checkUpdateInFlight) return checkUpdateInFlight;
+
+  const task = (async (): Promise<AppUpdateCheckResult> => {
+    const manual = Boolean(options?.manual);
+    let foundNewVersion = false;
+
+    if ("serviceWorker" in navigator) {
+      try {
+        const reg =
+          activeSwRegistration ||
+          (await navigator.serviceWorker.getRegistration("/")) ||
+          (await navigator.serviceWorker.register("/sw.js", {
+            scope: "/",
+            updateViaCache: "none",
+          }));
+        activeSwRegistration = reg;
+
+        await reg.update();
+
+        if (reg.waiting) {
+          foundNewVersion = true;
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        } else if (reg.installing && hasActiveSwController) {
+          foundNewVersion = true;
+        }
+      } catch {
+        // Continue to server version check
+      }
+    }
+
+    try {
+      const resp = await fetch(`/api/app-version?_=${Date.now()}`, { cache: "no-store" });
+      if (resp.ok) {
+        const payload = (await resp.json()) as AppVersionPayload;
+        const clientEntryScript = getCurrentClientEntryScript();
+        const latestRevision = payload.buildRevision ?? payload.swRevision ?? payload.entryScript ?? null;
+
+        if (!baselineBuildRevision && latestRevision) {
+          baselineBuildRevision = latestRevision;
+        }
+
+        const prodMismatch = isServerBuildNewer({
+          clientEntryScript,
+          serverEntryScript: payload.entryScript,
+          mode: payload.mode,
+        });
+        const revisionChanged =
+          baselineBuildRevision !== null &&
+          latestRevision !== null &&
+          baselineBuildRevision !== latestRevision;
+
+        if (prodMismatch || revisionChanged) {
+          foundNewVersion = true;
+          baselineBuildRevision = latestRevision;
+          await clearAppShellCachesOnly();
+          if ("serviceWorker" in navigator && !import.meta.env.DEV) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
+          }
+          triggerSingleSafeReload(manual);
+          return { status: "updated" };
+        }
+      }
+    } catch {
+      // Offline or transient error
+    }
+
+    if (foundNewVersion) {
+      await clearAppShellCachesOnly();
+      triggerSingleSafeReload(manual);
+      return { status: "updated" };
+    }
+
+    if (manual) {
+      await clearAppShellCachesOnly();
+      triggerSingleSafeReload(true);
+      return { status: "updated" };
+    }
+
+    return { status: "up-to-date" };
+  })().finally(() => {
+    checkUpdateInFlight = null;
+  });
+
+  checkUpdateInFlight = task;
+  return task;
+}
+
 /**
- * Registers the Workbox service worker via `virtual:pwa-register` and triggers
- * background scripture caching after registration on first visit.
+ * Registers the PWA Service Worker in both development and production (`updateViaCache: "none"`),
+ * checks `/api/app-version` on boot, resume/focus/online, and periodic intervals, and
+ * automatically refreshes installed PWAs whenever app code or bundles update.
  */
 export function initScriptureServiceWorker(): void {
   if (swInitialized || typeof window === "undefined") return;
   swInitialized = true;
 
-  registerSW({
-    immediate: true,
-    onOfflineReady() {
-      window.dispatchEvent(new CustomEvent("sbn-pwa-offline-ready"));
-      // Warm starter scripture passages once offline shell is ready
-      setTimeout(() => {
-        void prewarmStarterScripture(false);
-      }, 1500);
-    },
-    onRegisteredSW(_swUrl, registration) {
-      if (registration) {
-        setTimeout(() => {
-          void prewarmStarterScripture(false);
-        }, 2500);
+  try {
+    window.sessionStorage.removeItem(DEV_SW_CLEANUP_RELOAD_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+
+  if ("serviceWorker" in navigator) {
+    hasActiveSwController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hasActiveSwController) {
+        hasActiveSwController = true;
+        return;
       }
-    },
-    onRegisterError() {
-      // Fall back gracefully to IndexedDB offline storage if SW cannot register in restricted contexts
-    },
-  });
+      triggerSingleSafeReload(false);
+    });
+
+    void navigator.serviceWorker
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .then((registration) => {
+        activeSwRegistration = registration;
+
+        if (registration.waiting) {
+          registration.waiting.postMessage({ type: "SKIP_WAITING" });
+        }
+
+        registration.addEventListener("updatefound", () => {
+          const installing = registration.installing;
+          if (!installing) return;
+          installing.addEventListener("statechange", () => {
+            if (installing.state === "installed") {
+              if (navigator.serviceWorker.controller) {
+                installing.postMessage({ type: "SKIP_WAITING" });
+                triggerSingleSafeReload(false);
+              } else {
+                window.dispatchEvent(new CustomEvent("sbn-pwa-offline-ready"));
+              }
+            }
+          });
+        });
+
+        window.dispatchEvent(new CustomEvent("sbn-pwa-offline-ready"));
+        void checkForAppUpdate();
+      })
+      .catch(() => {
+        // Still allow offline bundle caching via Cache Storage / IndexedDB in restricted contexts
+      })
+      .finally(() => {
+        scheduleOfflinePackSync();
+      });
+  } else {
+    void checkForAppUpdate();
+    scheduleOfflinePackSync();
+  }
+
+  const onResume = () => {
+    if (document.visibilityState !== "hidden" && navigator.onLine) {
+      void checkForAppUpdate();
+    }
+  };
+  window.addEventListener("visibilitychange", onResume);
+  window.addEventListener("focus", onResume);
+  window.addEventListener("pageshow", onResume);
+  window.addEventListener("online", onResume);
+  window.setInterval(() => {
+    if (document.visibilityState !== "hidden" && navigator.onLine) {
+      void checkForAppUpdate();
+    }
+  }, import.meta.env.DEV ? DEV_UPDATE_INTERVAL_MS : PROD_UPDATE_INTERVAL_MS);
+
+  scheduleOfflinePackSync();
 }
