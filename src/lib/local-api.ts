@@ -341,31 +341,87 @@ export async function searchBibleOfflineAware(options: {
   }
 }
 
+interface SongsCategoriesPayload {
+  totalSongs: number;
+  categories: SongCategoryInfo[];
+}
+
+let songsCategoriesMemoryCache: SongsCategoriesPayload | null = null;
+const songsSearchMemoryCache = new Map<string, SongSearchResult>();
+const songDetailMemoryCache = new Map<number, SongDetail>();
+
+function buildSongsSearchCacheKey(options: {
+  category?: string;
+  query?: string;
+  letter?: string;
+  ids?: number[];
+  page?: number;
+  limit?: number;
+}): string {
+  const idsKey = options.ids !== undefined ? options.ids.join(",") : "*";
+  return `${options.category || "all"}|${options.query || ""}|${options.letter || "ALL"}|${options.page || 1}|${options.limit || 40}|${idsKey}`;
+}
+
+function setBoundedMap<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  if (map.size > maxSize) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+}
+
+export function getCachedSongsCategoriesSync(): SongsCategoriesPayload | null {
+  return songsCategoriesMemoryCache;
+}
+
+export function getCachedSongsSearchSync(options: {
+  category?: string;
+  query?: string;
+  letter?: string;
+  ids?: number[];
+  page?: number;
+  limit?: number;
+}): SongSearchResult | null {
+  return songsSearchMemoryCache.get(buildSongsSearchCacheKey(options)) ?? null;
+}
+
+export function getCachedSongDetailSync(id: number): SongDetail | null {
+  return songDetailMemoryCache.get(id) ?? null;
+}
+
 /**
  * Fetches worship song categories offline-first when the Songs bundle is cached or offline.
  */
-export async function fetchSongsCategoriesOfflineAware(): Promise<{
-  totalSongs: number;
-  categories: SongCategoryInfo[];
-}> {
+export async function fetchSongsCategoriesOfflineAware(): Promise<SongsCategoriesPayload> {
+  if (songsCategoriesMemoryCache) return songsCategoriesMemoryCache;
+
   const offline = isBrowserOffline();
   const cached = await isSongsBundleCached();
 
   if (offline || cached) {
     const local = await getOfflineSongsCategories();
-    if (local) return local;
+    if (local) {
+      songsCategoriesMemoryCache = local;
+      return local;
+    }
     if (offline) {
       throw new Error("Offline songs catalog is not downloaded yet.");
     }
   }
 
   try {
-    const resp = await fetch("/api/songs/categories?v=4936", { cache: "no-store" });
+    const resp = await fetch("/api/songs/categories?v=4936");
     if (!resp.ok) throw new Error(`Categories fetch failed (${resp.status})`);
-    return (await resp.json()) as { totalSongs: number; categories: SongCategoryInfo[] };
+    const data = (await resp.json()) as SongsCategoriesPayload;
+    songsCategoriesMemoryCache = data;
+    return data;
   } catch (err) {
     const local = await getOfflineSongsCategories();
-    if (local) return local;
+    if (local) {
+      songsCategoriesMemoryCache = local;
+      return local;
+    }
     throw err;
   }
 }
@@ -382,12 +438,19 @@ export async function searchSongsOfflineAware(options: {
   page?: number;
   limit?: number;
 }): Promise<SongSearchResult> {
+  const cacheKey = buildSongsSearchCacheKey(options);
+  const memHit = songsSearchMemoryCache.get(cacheKey);
+  if (memHit) return memHit;
+
   const offline = isBrowserOffline();
   const cached = await isSongsBundleCached();
 
   if (offline || cached) {
     const local = await searchOfflineSongs(options);
-    if (local) return local;
+    if (local) {
+      setBoundedMap(songsSearchMemoryCache, cacheKey, local, 80);
+      return local;
+    }
     if (offline) {
       throw new Error("Offline songs catalog is not downloaded yet.");
     }
@@ -403,12 +466,17 @@ export async function searchSongsOfflineAware(options: {
   if (options.ids !== undefined) params.set("ids", options.ids.join(","));
 
   try {
-    const resp = await fetch(`/api/songs/search?${params.toString()}`, { cache: "no-store" });
+    const resp = await fetch(`/api/songs/search?${params.toString()}`);
     if (!resp.ok) throw new Error(`Song search failed (${resp.status})`);
-    return (await resp.json()) as SongSearchResult;
+    const data = (await resp.json()) as SongSearchResult;
+    setBoundedMap(songsSearchMemoryCache, cacheKey, data, 80);
+    return data;
   } catch (err) {
     const local = await searchOfflineSongs(options);
-    if (local) return local;
+    if (local) {
+      setBoundedMap(songsSearchMemoryCache, cacheKey, local, 80);
+      return local;
+    }
     throw err;
   }
 }
@@ -417,12 +485,18 @@ export async function searchSongsOfflineAware(options: {
  * Fetches full song lyrics & dual-script slides offline-first when cached or offline.
  */
 export async function fetchSongDetailOfflineAware(id: number): Promise<SongDetail> {
+  const memHit = songDetailMemoryCache.get(id);
+  if (memHit) return memHit;
+
   const offline = isBrowserOffline();
   const cached = await isSongsBundleCached();
 
   if (offline || cached) {
     const local = await getOfflineSongById(id);
-    if (local) return local;
+    if (local) {
+      setBoundedMap(songDetailMemoryCache, id, local, 160);
+      return local;
+    }
     if (offline) {
       throw new Error("Offline song lyrics are not downloaded yet.");
     }
@@ -432,10 +506,14 @@ export async function fetchSongDetailOfflineAware(id: number): Promise<SongDetai
     const resp = await fetch(`/api/songs/${id}`);
     if (!resp.ok) throw new Error(`Song detail fetch failed (${resp.status})`);
     const data = (await resp.json()) as { song: SongDetail };
+    setBoundedMap(songDetailMemoryCache, id, data.song, 160);
     return data.song;
   } catch (err) {
     const local = await getOfflineSongById(id);
-    if (local) return local;
+    if (local) {
+      setBoundedMap(songDetailMemoryCache, id, local, 160);
+      return local;
+    }
     throw err;
   }
 }

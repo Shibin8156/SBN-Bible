@@ -97,7 +97,7 @@ export function SongsSearchModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:p-6 sm:pt-[9vh]"
+          className="fixed inset-x-0 top-14 bottom-[60px] md:bottom-0 z-30 flex items-stretch sm:items-start justify-center p-0 sm:p-5 sm:pt-6"
           role="dialog"
           aria-modal="true"
           aria-label={isMl ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}
@@ -107,17 +107,17 @@ export function SongsSearchModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#071120]/55 backdrop-blur-xs"
+            className="absolute inset-0 bg-[#071120]/50 backdrop-blur-xs"
           />
 
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.985 }}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-[#FAFBFD] dark:bg-[#0D1829] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)] sm:h-auto sm:max-h-[82vh] sm:max-w-3xl sm:rounded-[22px] sm:border sm:border-[#1E3A5F]/15 dark:sm:border-[#93C5FD]/18 sm:pt-0 sm:pb-0"
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.99 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 flex h-full w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)] sm:h-auto sm:max-h-[calc(100vh-112px)] sm:max-w-3xl sm:rounded-[22px] sm:border sm:border-[#1E3A5F]/15 dark:sm:border-[#93C5FD]/18"
           >
             {/* Search Input Header */}
             <div className="flex items-center gap-2.5 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 px-4 py-3.5">

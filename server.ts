@@ -2584,6 +2584,13 @@ async function startServer() {
 
   httpServer.listen(PORT, HOST, () => {
     console.log(`SBN BIBLE server running at http://localhost:${PORT}`);
+    setTimeout(() => {
+      try {
+        getSongsCatalogIndex(__dirname);
+      } catch {
+        // Ignore warm-up errors; request handlers retry cleanly
+      }
+    }, 150);
   });
 }
 

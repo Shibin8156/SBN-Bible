@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
 import { ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "lucide-react";
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
-import { WorshipProjectorStudio } from "./WorshipProjectorStudio";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
 import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
 import {
   fetchSongDetailOfflineAware,
   fetchSongsCategoriesOfflineAware,
+  getCachedSongDetailSync,
+  getCachedSongsCategoriesSync,
+  getCachedSongsSearchSync,
   searchSongsOfflineAware,
 } from "../lib/local-api";
+
+const WorshipProjectorStudio = lazy(() =>
+  import("./WorshipProjectorStudio").then((m) => ({
+    default: m.WorshipProjectorStudio,
+  }))
+);
 import {
   addSongToSetlist,
   loadWorshipSetlist,
@@ -33,6 +41,7 @@ interface Props {
   locale: Locale;
   activeSection?: SongsNavSection;
   onChangeSection?: (section: SongsNavSection) => void;
+  homeOpenNonce?: number;
   searchOpenNonce?: number;
   browseOpenNonce?: number;
   onCountsChange?: (counts: SongsNavCounts) => void;
@@ -58,6 +67,7 @@ export function SongsView({
   locale,
   activeSection = "all",
   onChangeSection,
+  homeOpenNonce = 0,
   searchOpenNonce = 0,
   browseOpenNonce = 0,
   onCountsChange,
@@ -66,34 +76,55 @@ export function SongsView({
   const prefersReducedMotion = useReducedMotion();
   const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
 
-  const [categories, setCategories] = useState<SongCategoryInfo[]>([]);
-  const [totalArchiveCount, setTotalArchiveCount] = useState<number>(0);
+  const [savedIds, setSavedIds] = useState<number[]>(() => loadSavedSongIds());
+  const initialNavState = useMemo(
+    () => deriveSongsNavUpdate(activeSection, "all"),
+    // Only compute initial state on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const initialCategories = getCachedSongsCategoriesSync();
 
-  const [activeCategory, setActiveCategory] = useState<SongsCategoryFilter>(() =>
-    deriveSongsNavUpdate(activeSection, "all").activeCategory
+  const [categories, setCategories] = useState<SongCategoryInfo[]>(
+    () => initialCategories?.categories || []
+  );
+  const [totalArchiveCount, setTotalArchiveCount] = useState<number>(
+    () => initialCategories?.totalSongs || 0
+  );
+
+  const [activeCategory, setActiveCategory] = useState<SongsCategoryFilter>(
+    () => initialNavState.activeCategory
   );
   const [savedOnly, setSavedOnly] = useState<boolean>(
-    () => deriveSongsNavUpdate(activeSection, "all").savedOnly
+    () => initialNavState.savedOnly
   );
   const [searchInput, setSearchInput] = useState<string>("");
   const [debouncedQuery, setDebouncedQuery] = useState<string>("");
   const [activeLetter, setActiveLetter] = useState<string>("ALL");
   const [page, setPage] = useState<number>(1);
 
-  const [listLoading, setListLoading] = useState<boolean>(true);
-  const [listError, setListError] = useState<string | null>(null);
-  const [items, setItems] = useState<SongSummary[]>([]);
-  const [totalMatches, setTotalMatches] = useState<number>(0);
-  const [totalPages, setTotalPages] = useState<number>(1);
+  const initialListHit = getCachedSongsSearchSync({
+    category: initialNavState.activeCategory,
+    page: 1,
+    limit: 40,
+    ids: initialNavState.savedOnly ? savedIds : undefined,
+  });
+  const initialSongId = initialListHit?.items?.[0]?.id ?? null;
+  const initialSongDetail = initialSongId ? getCachedSongDetailSync(initialSongId) : null;
 
-  const [selectedSongId, setSelectedSongId] = useState<number | null>(null);
-  const [selectedSong, setSelectedSong] = useState<SongDetail | null>(null);
+  const [listLoading, setListLoading] = useState<boolean>(() => !initialListHit);
+  const [listError, setListError] = useState<string | null>(null);
+  const [items, setItems] = useState<SongSummary[]>(() => initialListHit?.items || []);
+  const [totalMatches, setTotalMatches] = useState<number>(() => initialListHit?.total || 0);
+  const [totalPages, setTotalPages] = useState<number>(() => initialListHit?.totalPages || 1);
+
+  const [selectedSongId, setSelectedSongId] = useState<number | null>(() => initialSongId);
+  const [selectedSong, setSelectedSong] = useState<SongDetail | null>(() => initialSongDetail);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
 
   const [scriptMode, setScriptMode] = useState<ScriptMode>("primary");
   const [fontSize, setFontSize] = useState<number>(21);
   const [copied, setCopied] = useState<boolean>(false);
-  const [savedIds, setSavedIds] = useState<number[]>(() => loadSavedSongIds());
   const [worshipSetlist, setWorshipSetlist] = useState<SongSummary[]>(() => {
     const allowed = new Set(["malayalam", "sunday-school", "english"]);
     const loaded = loadWorshipSetlist();
@@ -120,6 +151,13 @@ export function SongsView({
       setPage(1);
     }
   }, [activeSection]);
+
+  useEffect(() => {
+    if (homeOpenNonce > 0) {
+      setSearchModalOpen(false);
+      setSettingsDrawerOpen(false);
+    }
+  }, [homeOpenNonce]);
 
   useEffect(() => {
     if (searchOpenNonce > 0) {
@@ -169,12 +207,14 @@ export function SongsView({
   }, [savedIds.length, worshipSetlist.length, onCountsChange]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedQuery) return;
     const t = window.setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
+      setDebouncedQuery(trimmed);
       setPage(1);
     }, 180);
     return () => window.clearTimeout(t);
-  }, [searchInput]);
+  }, [searchInput, debouncedQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,17 +244,31 @@ export function SongsView({
 
   useEffect(() => {
     let cancelled = false;
-    setListLoading(true);
-    setListError(null);
-
-    searchSongsOfflineAware({
+    const queryOptions = {
       category: activeCategory,
       page,
       limit: 40,
       query: debouncedQuery || undefined,
       letter: activeLetter !== "ALL" ? activeLetter : undefined,
       ids: savedOnly ? savedIds : undefined,
-    })
+    };
+    const syncHit = getCachedSongsSearchSync(queryOptions);
+    if (syncHit) {
+      setItems(syncHit.items || []);
+      setTotalMatches(syncHit.total || 0);
+      setTotalPages(syncHit.totalPages || 1);
+      setListLoading(false);
+      setListError(null);
+      if (syncHit.items && syncHit.items.length > 0) {
+        setSelectedSongId((prev) => prev ?? syncHit.items[0].id);
+      }
+      return;
+    }
+
+    setListLoading(true);
+    setListError(null);
+
+    searchSongsOfflineAware(queryOptions)
       .then(
         (data: {
           total: number;
@@ -255,6 +309,13 @@ export function SongsView({
 
   useEffect(() => {
     if (!selectedSongId) return;
+    const syncDetail = getCachedSongDetailSync(selectedSongId);
+    if (syncDetail) {
+      setSelectedSong(syncDetail);
+      setDetailLoading(false);
+      return;
+    }
+
     let cancelled = false;
     setDetailLoading(true);
 
@@ -831,25 +892,33 @@ export function SongsView({
 
       {/* Full Church Worship Projector Operator Console */}
       {projectorConsoleOpen && selectedSong && slideCount > 0 && (
-        <WorshipProjectorStudio
-          locale={locale}
-          song={selectedSong}
-          initialSlideIndex={projectorStartSlide}
-          setlist={worshipSetlist}
-          onSelectSetlistSong={(summary) => {
-            setProjectorStartSlide(0);
-            setSelectedSongId(summary.id);
-          }}
-          onAddSongToSetlist={handleAddSongSummaryToSetlist}
-          onRemoveFromSetlist={handleRemoveFromSetlist}
-          onMoveSetlistSong={handleMoveSetlist}
-          onAddCurrentToSetlist={() => {
-            if (selectedSongSummary) {
-              handleAddSongSummaryToSetlist(selectedSongSummary);
-            }
-          }}
-          onClose={() => setProjectorConsoleOpen(false)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071120]/70 backdrop-blur-xs">
+              <Loader2 className="h-6 w-6 animate-spin text-[#38BDF8]" />
+            </div>
+          }
+        >
+          <WorshipProjectorStudio
+            locale={locale}
+            song={selectedSong}
+            initialSlideIndex={projectorStartSlide}
+            setlist={worshipSetlist}
+            onSelectSetlistSong={(summary) => {
+              setProjectorStartSlide(0);
+              setSelectedSongId(summary.id);
+            }}
+            onAddSongToSetlist={handleAddSongSummaryToSetlist}
+            onRemoveFromSetlist={handleRemoveFromSetlist}
+            onMoveSetlistSong={handleMoveSetlist}
+            onAddCurrentToSetlist={() => {
+              if (selectedSongSummary) {
+                handleAddSongSummaryToSetlist(selectedSongSummary);
+              }
+            }}
+            onClose={() => setProjectorConsoleOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

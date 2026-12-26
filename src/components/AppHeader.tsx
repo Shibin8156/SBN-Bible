@@ -34,6 +34,7 @@ interface Props {
   songsCounts: SongsNavCounts;
   onNavigate: (tab: NavTab) => void;
   onSelectSongsSection: (section: SongsNavSection) => void;
+  onOpenSongsHome: () => void;
   onOpenSongsSearch: () => void;
   onOpenSbnLive: () => void;
   chromeHidden?: boolean;
@@ -46,6 +47,7 @@ export function AppHeader({
   songsCounts,
   onNavigate,
   onSelectSongsSection,
+  onOpenSongsHome,
   onOpenSongsSearch,
   onOpenSbnLive,
   chromeHidden = false,
@@ -116,15 +118,15 @@ export function AppHeader({
   ];
 
   const mobileSongsLinks: Array<{
-    id: SongsNavSection | "search";
+    id: SongsNavSection | "home" | "search";
     label: string;
     Icon: typeof Music;
   }> = [
+    { id: "home", label: locale === "ml" ? "ഹോം" : "HOME", Icon: Home },
     { id: "all", label: locale === "ml" ? "എല്ലാം" : "All", Icon: Music },
-    { id: "malayalam", label: locale === "ml" ? "മലയാളം" : "Malayalam", Icon: BookOpen },
-    { id: "sunday-school", label: locale === "ml" ? "സൺഡേ" : "Sunday", Icon: GraduationCap },
-    { id: "saved", label: locale === "ml" ? "സൂക്ഷിച്ചവ" : "Saved", Icon: Bookmark },
     { id: "search", label: locale === "ml" ? "തിരയുക" : "Search", Icon: Search },
+    { id: "malayalam", label: locale === "ml" ? "മലയാളം" : "Malayalam", Icon: BookOpen },
+    { id: "saved", label: locale === "ml" ? "സൂക്ഷിച്ചവ" : "Saved", Icon: Bookmark },
   ];
 
   const isSecondaryActive = BIBLE_MOBILE_SECONDARY_TABS.includes(activeTab);
@@ -219,6 +221,19 @@ export function AppHeader({
                   );
                 })
               : desktopSongsLinks.map((item) => {
+                  if (item.id === "home") {
+                    return (
+                      <button
+                        key="songs-home"
+                        type="button"
+                        data-testid="songs-nav-home-btn"
+                        onClick={onOpenSongsHome}
+                        className="relative px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors text-[#CFE0F5]/92 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
+                      >
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  }
                   if (item.id === "search") {
                     return (
                       <button
@@ -227,7 +242,7 @@ export function AppHeader({
                         data-testid="songs-nav-search-btn"
                         onClick={onOpenSongsSearch}
                         aria-label={locale === "ml" ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] border border-[#60A5FA]/45 px-3 py-1 text-xs font-semibold text-white hover:bg-[#38BDF8] hover:text-[#071120] whitespace-nowrap shrink-0 cursor-pointer transition-colors ml-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] border border-[#60A5FA]/45 px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#38BDF8] hover:text-[#071120] whitespace-nowrap shrink-0 cursor-pointer transition-colors mx-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
                       >
                         <Search className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{item.label}</span>
@@ -449,6 +464,20 @@ export function AppHeader({
           </>
         ) : (
           mobileSongsLinks.map(({ id, label, Icon }) => {
+            if (id === "home") {
+              return (
+                <button
+                  key="mobile-song-home"
+                  type="button"
+                  data-testid="mobile-songs-nav-home-btn"
+                  onClick={onOpenSongsHome}
+                  className="relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors px-1 text-[#0F213A] dark:text-[#F0F6FF] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8]"
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="truncate max-w-[68px]">{label}</span>
+                </button>
+              );
+            }
             if (id === "search") {
               return (
                 <button
@@ -458,8 +487,10 @@ export function AppHeader({
                   onClick={onOpenSongsSearch}
                   className="relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors px-1 text-[#1D4ED8] dark:text-[#38BDF8]"
                 >
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  <span className="truncate max-w-[68px]">{label}</span>
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1D4ED8] dark:bg-[#38BDF8] text-white dark:text-[#071120] shadow-sm">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="truncate max-w-[68px] leading-none">{label}</span>
                 </button>
               );
             }

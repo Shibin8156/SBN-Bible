@@ -22,7 +22,7 @@ export interface SongsNavCounts {
 }
 
 export interface SongsDesktopNavItem {
-  id: SongsNavSection | "search";
+  id: SongsNavSection | "home" | "search";
   label: string;
 }
 
@@ -142,11 +142,10 @@ export function getSongsDesktopNavItems(
       : "Saved";
 
   return [
-    { id: "all", label: isMl ? "എല്ലാം" : "All Songs" },
-    { id: "malayalam", label: isMl ? "മലയാളം" : "Malayalam" },
-    { id: "sunday-school", label: isMl ? "സൺഡേ സ്കൂൾ" : "Sunday School" },
-    { id: "english", label: isMl ? "ഇംഗ്ലീഷ്" : "English" },
-    { id: "saved", label: savedLabel },
+    { id: "home", label: isMl ? "ഹോം" : "HOME" },
+    { id: "all", label: isMl ? "എല്ലാം" : "All" },
     { id: "search", label: isMl ? "തിരയുക" : "Search" },
+    { id: "malayalam", label: isMl ? "മലയാളം" : "Malayalam" },
+    { id: "saved", label: savedLabel },
   ];
 }

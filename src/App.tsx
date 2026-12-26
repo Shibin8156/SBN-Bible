@@ -159,6 +159,7 @@ export default function App() {
   const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("malayalam");
   const [songsSearchNonce, setSongsSearchNonce] = useState(0);
   const [songsBrowseNonce, setSongsBrowseNonce] = useState(0);
+  const [songsHomeNonce, setSongsHomeNonce] = useState(0);
   const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
   const [readerChromeHidden, setReaderChromeHidden] = useState(false);
 
@@ -309,6 +310,34 @@ export default function App() {
     setActiveTab("bible");
   }
 
+  useEffect(() => {
+    if (isProjectorWindow || isRemoteWindow) return;
+    const timer = window.setTimeout(() => {
+      void import("./components/SongsView");
+      void import("./lib/local-api").then(
+        async ({
+          fetchSongsCategoriesOfflineAware,
+          searchSongsOfflineAware,
+          fetchSongDetailOfflineAware,
+        }) => {
+          try {
+            const [, list] = await Promise.all([
+              fetchSongsCategoriesOfflineAware(),
+              searchSongsOfflineAware({ category: "malayalam", page: 1, limit: 40 }),
+            ]);
+            const firstId = list.items?.[0]?.id;
+            if (firstId) {
+              void fetchSongDetailOfflineAware(firstId).catch(() => undefined);
+            }
+          } catch {
+            // Silent background warm-up
+          }
+        }
+      );
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [isProjectorWindow, isRemoteWindow]);
+
   function handleOpenStudy(refOrTopic: string, translation?: string) {
     setStudyRef(refOrTopic);
     const saved = loadLastReadingState(CANON_66, VALID_TRANSLATION_IDS);
@@ -458,6 +487,11 @@ export default function App() {
           }
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
+        onOpenSongsHome={() => {
+          setActiveTab("songs");
+          setSongsHomeNonce((n) => n + 1);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
         onOpenSongsSearch={() => {
           setActiveTab("songs");
           setSongsSearchNonce((n) => n + 1);
@@ -541,6 +575,7 @@ export default function App() {
                   locale={locale}
                   activeSection={songsNavSection}
                   onChangeSection={setSongsNavSection}
+                  homeOpenNonce={songsHomeNonce}
                   searchOpenNonce={songsSearchNonce}
                   browseOpenNonce={songsBrowseNonce}
                   onCountsChange={setSongsCounts}
