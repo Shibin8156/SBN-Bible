@@ -43,6 +43,7 @@ import placeSeaGalileeImg from "../assets/images/place_sea_galilee_1794761050377
 import wallpaperOliveSanctuary from "../assets/images/verse_wallpaper_olive_sanctuary_1794923876521.jpg";
 import heroScrollImg from "../assets/images/hero_scroll_manuscript_1794744524575.jpg";
 import placeJerusalemImg from "../assets/images/place_jerusalem_courtyard_1794744525484.jpg";
+import placeEphesusImg from "../assets/images/place_ephesus_mediterranean_1794761050834.jpg";
 import templeReconImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
 import charKingDavidHarpImg from "../assets/images/char_king_david_harp_1794761048316.jpg";
 
@@ -170,7 +171,10 @@ export function HomeView({
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
   const featuredPlaces = ["jerusalem", "capernaum", "ephesus", "sinai"]
-    .map((id) => PLACES_DATA.find((p) => p.id === id))
+    .map((id) => {
+      const place = PLACES_DATA.find((p) => p.id === id);
+      return place?.id === "ephesus" ? { ...place, imageUrl: placeEphesusImg } : place;
+    })
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   const featuredPatterns = [
@@ -260,7 +264,7 @@ export function HomeView({
   }
 
   return (
-    <div className="relative isolate overflow-x-clip">
+    <div className="home-view relative isolate overflow-x-clip">
       {/* Interactive 66-Book Curved Big Bible Archive — Positioned at Top */}
       <CurvedBibleArchiveHero
         locale={locale}

@@ -137,6 +137,7 @@ function devManifestPlugin() {
 
 export default defineConfig(() => {
   return {
+    base: process.env.GITHUB_ACTIONS ? '/SBN-Bible/' : '/',
     plugins: [
       react(),
       tailwindcss(),
