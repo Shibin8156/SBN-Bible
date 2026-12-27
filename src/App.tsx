@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
@@ -62,7 +62,12 @@ const WorshipProjectorStudio = lazy(() =>
     default: m.WorshipProjectorStudio,
   }))
 );
-import type { SongsNavCounts, SongsNavSection } from "./lib/songs-nav";
+import {
+  resolveSongsHeaderActiveTab,
+  type SongsHeaderActiveTab,
+  type SongsNavCounts,
+  type SongsNavSection,
+} from "./lib/songs-nav";
 import type { SongSummary } from "./types/songs";
 import {
   addSongToSetlist,
@@ -157,10 +162,29 @@ export default function App() {
 
   // Songs pillar navigation & search overlay trigger
   const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("malayalam");
+  const [songsSearchModalOpen, setSongsSearchModalOpen] = useState(false);
+  const [songsOpenedBySearch, setSongsOpenedBySearch] = useState(false);
   const [songsSearchNonce, setSongsSearchNonce] = useState(0);
   const [songsBrowseNonce, setSongsBrowseNonce] = useState(0);
   const [songsHomeNonce, setSongsHomeNonce] = useState(0);
   const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
+  const songsHeaderActiveTab: SongsHeaderActiveTab = resolveSongsHeaderActiveTab({
+    searchModalOpen: songsSearchModalOpen,
+    openedBySearch: songsOpenedBySearch,
+    savedOnly: songsNavSection === "saved",
+    activeCategory:
+      songsNavSection === "all" ||
+      songsNavSection === "malayalam" ||
+      songsNavSection === "sunday-school" ||
+      songsNavSection === "english"
+        ? songsNavSection
+        : "all",
+    showSetlistPanel: false,
+  });
+  const handleSongsSearchModalOpenChange = useCallback((open: boolean) => {
+    setSongsSearchModalOpen(open);
+    if (!open) setSongsOpenedBySearch(false);
+  }, []);
   const [readerChromeHidden, setReaderChromeHidden] = useState(false);
 
   // Global SBN Live Studio Launcher (Bible & Song Projection)
@@ -470,8 +494,16 @@ export default function App() {
         locale={locale}
         activeTab={activeTab}
         songsSection={songsNavSection}
+        songsHeaderActiveTab={songsHeaderActiveTab}
         songsCounts={songsCounts}
         onNavigate={(tab) => {
+          if (tab !== "songs") {
+            setSongsSearchModalOpen(false);
+            setSongsOpenedBySearch(false);
+            setSongsSearchNonce(0);
+            setSongsBrowseNonce(0);
+            setSongsHomeNonce(0);
+          }
           if (tab === "bible") {
             handleOpenBibleTab();
           } else {
@@ -481,19 +513,27 @@ export default function App() {
         onSelectSongsSection={(section) => {
           const alreadyInSongs = activeTab === "songs";
           setSongsNavSection(section);
+          setSongsOpenedBySearch(false);
           setActiveTab("songs");
           if (alreadyInSongs) {
+            setSongsSearchModalOpen(true);
             setSongsBrowseNonce((n) => n + 1);
+          } else {
+            setSongsSearchModalOpen(false);
           }
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
         onOpenSongsHome={() => {
           setActiveTab("songs");
+          setSongsOpenedBySearch(false);
+          setSongsSearchModalOpen(false);
           setSongsHomeNonce((n) => n + 1);
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
         onOpenSongsSearch={() => {
           setActiveTab("songs");
+          setSongsOpenedBySearch(true);
+          setSongsSearchModalOpen(true);
           setSongsSearchNonce((n) => n + 1);
         }}
         onOpenSbnLive={() => handleOpenSbnLive("cues")}
@@ -574,10 +614,14 @@ export default function App() {
                 <SongsView
                   locale={locale}
                   activeSection={songsNavSection}
-                  onChangeSection={setSongsNavSection}
+                  onChangeSection={(section) => {
+                    setSongsOpenedBySearch(false);
+                    setSongsNavSection(section);
+                  }}
                   homeOpenNonce={songsHomeNonce}
                   searchOpenNonce={songsSearchNonce}
                   browseOpenNonce={songsBrowseNonce}
+                  onSearchModalOpenChange={handleSongsSearchModalOpenChange}
                   onCountsChange={setSongsCounts}
                 />
               )}

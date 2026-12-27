@@ -7,6 +7,7 @@ import {
   BIBLE_MOBILE_SECONDARY_TABS,
   getHeaderPillarMode,
   getSongsDesktopNavItems,
+  type SongsHeaderActiveTab,
   type SongsNavCounts,
   type SongsNavSection,
 } from "../lib/songs-nav";
@@ -31,6 +32,7 @@ interface Props {
   locale: Locale;
   activeTab: NavTab;
   songsSection: SongsNavSection;
+  songsHeaderActiveTab?: SongsHeaderActiveTab;
   songsCounts: SongsNavCounts;
   onNavigate: (tab: NavTab) => void;
   onSelectSongsSection: (section: SongsNavSection) => void;
@@ -44,6 +46,7 @@ export function AppHeader({
   locale,
   activeTab,
   songsSection,
+  songsHeaderActiveTab = "home",
   songsCounts,
   onNavigate,
   onSelectSongsSection,
@@ -138,7 +141,7 @@ export function AppHeader({
 
   function handleSongsBrandClick() {
     setMobileMoreOpen(false);
-    onSelectSongsSection(songsSection);
+    onOpenSongsHome();
   }
 
   function handleMobileNav(tab: NavTab) {
@@ -222,27 +225,46 @@ export function AppHeader({
                 })
               : desktopSongsLinks.map((item) => {
                   if (item.id === "home") {
+                    const isHomeActive = songsHeaderActiveTab === "home";
                     return (
                       <button
                         key="songs-home"
                         type="button"
                         data-testid="songs-nav-home-btn"
+                        aria-current={isHomeActive ? "page" : undefined}
                         onClick={onOpenSongsHome}
-                        className="relative px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors text-[#CFE0F5]/92 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
+                        className={`relative px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
+                          isHomeActive
+                            ? "text-[#0F213A]"
+                            : "text-[#CFE0F5]/88 hover:text-white"
+                        }`}
                       >
+                        {isHomeActive && (
+                          <motion.span
+                            layoutId="songsNavPill"
+                            transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                            className="absolute inset-0 rounded-full bg-[#F2F6FC] shadow-sm"
+                          />
+                        )}
                         <span className="relative z-10">{item.label}</span>
                       </button>
                     );
                   }
                   if (item.id === "search") {
+                    const isSearchActive = songsHeaderActiveTab === "search";
                     return (
                       <button
                         key="songs-search"
                         type="button"
                         data-testid="songs-nav-search-btn"
+                        aria-current={isSearchActive ? "page" : undefined}
                         onClick={onOpenSongsSearch}
                         aria-label={locale === "ml" ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] border border-[#60A5FA]/45 px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#38BDF8] hover:text-[#071120] whitespace-nowrap shrink-0 cursor-pointer transition-colors mx-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors mx-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8] ${
+                          isSearchActive
+                            ? "bg-[#38BDF8] border-white/70 text-[#071120] ring-2 ring-[#38BDF8]/40"
+                            : "bg-[#1D4ED8] border-[#60A5FA]/45 text-white hover:bg-[#38BDF8] hover:text-[#071120]"
+                        }`}
                       >
                         <Search className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{item.label}</span>
@@ -251,11 +273,12 @@ export function AppHeader({
                   }
 
                   const sectionId: SongsNavSection = item.id;
-                  const isActive = songsSection === sectionId;
+                  const isActive = songsHeaderActiveTab === sectionId;
                   return (
                     <button
                       key={`songs-${sectionId}`}
                       type="button"
+                      aria-current={isActive ? "page" : undefined}
                       onClick={() => onSelectSongsSection(sectionId)}
                       className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
                         isActive
@@ -469,42 +492,71 @@ export function AppHeader({
         ) : (
           mobileSongsLinks.map(({ id, label, Icon }) => {
             if (id === "home") {
+              const isHomeActive = songsHeaderActiveTab === "home";
               return (
                 <button
                   key="mobile-song-home"
                   type="button"
                   data-testid="mobile-songs-nav-home-btn"
+                  aria-current={isHomeActive ? "page" : undefined}
                   onClick={onOpenSongsHome}
-                  className="relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors px-1 text-[#0F213A] dark:text-[#F0F6FF] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8]"
+                  className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] cursor-pointer transition-colors px-1 min-w-0 ${
+                    isHomeActive
+                      ? "text-[#1D4ED8] dark:text-[#38BDF8] font-semibold"
+                      : "text-[#445D7E] dark:text-[#9DB6D8] font-medium"
+                  }`}
                 >
+                  {isHomeActive && (
+                    <motion.span
+                      layoutId="mobileSongsNavIndicator"
+                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                      className="absolute top-0 inset-x-3 h-[2px] bg-[#1D4ED8] dark:bg-[#38BDF8]"
+                    />
+                  )}
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                   <span className="truncate max-w-[68px]">{label}</span>
                 </button>
               );
             }
             if (id === "search") {
+              const isSearchActive = songsHeaderActiveTab === "search";
               return (
                 <button
                   key="mobile-song-search"
                   type="button"
                   data-testid="mobile-songs-nav-search-btn"
+                  aria-current={isSearchActive ? "page" : undefined}
                   onClick={onOpenSongsSearch}
-                  className="relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors px-1 text-[#1D4ED8] dark:text-[#38BDF8]"
+                  className="relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-colors px-1 min-w-0 text-[#1D4ED8] dark:text-[#38BDF8]"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1D4ED8] dark:bg-[#38BDF8] text-white dark:text-[#071120] shadow-sm">
+                  {isSearchActive && (
+                    <motion.span
+                      layoutId="mobileSongsNavIndicator"
+                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                      className="absolute top-0 inset-x-3 h-[2px] bg-[#1D4ED8] dark:bg-[#38BDF8]"
+                    />
+                  )}
+                  <span
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full shadow-sm transition-transform ${
+                      isSearchActive
+                        ? "bg-[#1D4ED8] dark:bg-[#38BDF8] text-white dark:text-[#071120] ring-2 ring-[#1D4ED8]/30 dark:ring-[#38BDF8]/40 scale-105"
+                        : "bg-[#1D4ED8] dark:bg-[#38BDF8] text-white dark:text-[#071120]"
+                    }`}
+                  >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span className="truncate max-w-[68px] leading-none">{label}</span>
                 </button>
               );
             }
-            const isActive = songsSection === id;
+            const isActive = songsHeaderActiveTab === id;
             return (
               <button
                 key={`mobile-song-${id}`}
                 type="button"
+                aria-current={isActive ? "page" : undefined}
                 onClick={() => onSelectSongsSection(id)}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 ${
+                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer transition-colors px-1 min-w-0 ${
                   isActive
                     ? "text-[#1D4ED8] dark:text-[#38BDF8] font-semibold"
                     : "text-[#445D7E] dark:text-[#9DB6D8]"

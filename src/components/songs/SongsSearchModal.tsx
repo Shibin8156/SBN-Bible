@@ -97,7 +97,7 @@ export function SongsSearchModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-x-0 top-14 bottom-[60px] md:bottom-0 z-30 flex items-stretch sm:items-start justify-center p-0 sm:p-5 sm:pt-6"
+          className="fixed inset-x-0 top-[calc(3.5rem+env(safe-area-inset-top))] bottom-[calc(58px+env(safe-area-inset-bottom))] md:bottom-0 z-30 flex items-stretch sm:items-start justify-center p-0 sm:p-5 sm:pt-6"
           role="dialog"
           aria-modal="true"
           aria-label={isMl ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}

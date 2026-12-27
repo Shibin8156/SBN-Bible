@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
@@ -44,6 +44,7 @@ interface Props {
   homeOpenNonce?: number;
   searchOpenNonce?: number;
   browseOpenNonce?: number;
+  onSearchModalOpenChange?: (open: boolean) => void;
   onCountsChange?: (counts: SongsNavCounts) => void;
 }
 
@@ -70,6 +71,7 @@ export function SongsView({
   homeOpenNonce = 0,
   searchOpenNonce = 0,
   browseOpenNonce = 0,
+  onSearchModalOpenChange,
   onCountsChange,
 }: Props) {
   const isMl = locale === "ml";
@@ -152,24 +154,42 @@ export function SongsView({
     }
   }, [activeSection]);
 
+  // Keep parent header nav highlight synced with whether the Search/Browse modal is open
   useEffect(() => {
-    if (homeOpenNonce > 0) {
-      setSearchModalOpen(false);
-      setSettingsDrawerOpen(false);
+    onSearchModalOpenChange?.(searchModalOpen);
+  }, [searchModalOpen, onSearchModalOpenChange]);
+
+  const prevHomeNonceRef = useRef(homeOpenNonce);
+  const prevSearchNonceRef = useRef(searchOpenNonce);
+  const prevBrowseNonceRef = useRef(browseOpenNonce);
+
+  useEffect(() => {
+    if (homeOpenNonce !== prevHomeNonceRef.current) {
+      prevHomeNonceRef.current = homeOpenNonce;
+      if (homeOpenNonce > 0) {
+        setSearchModalOpen(false);
+        setSettingsDrawerOpen(false);
+      }
     }
   }, [homeOpenNonce]);
 
   useEffect(() => {
-    if (searchOpenNonce > 0) {
-      setSettingsDrawerOpen(false);
-      setSearchModalOpen(true);
+    if (searchOpenNonce !== prevSearchNonceRef.current) {
+      prevSearchNonceRef.current = searchOpenNonce;
+      if (searchOpenNonce > 0) {
+        setSettingsDrawerOpen(false);
+        setSearchModalOpen(true);
+      }
     }
   }, [searchOpenNonce]);
 
   useEffect(() => {
-    if (browseOpenNonce > 0) {
-      setSettingsDrawerOpen(false);
-      setSearchModalOpen(true);
+    if (browseOpenNonce !== prevBrowseNonceRef.current) {
+      prevBrowseNonceRef.current = browseOpenNonce;
+      if (browseOpenNonce > 0) {
+        setSettingsDrawerOpen(false);
+        setSearchModalOpen(true);
+      }
     }
   }, [browseOpenNonce]);
 
@@ -430,9 +450,15 @@ export function SongsView({
       }
     }
 
-    navigator.clipboard.writeText(`${header}\n\n${blocks.join("\n\n")}`);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    navigator.clipboard
+      ?.writeText(`${header}\n\n${blocks.join("\n\n")}`)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1800);
+      })
+      .catch(() => {
+        setCopied(false);
+      });
   }
 
   const isSelectedSaved = selectedSong ? savedIds.includes(selectedSong.id) : false;

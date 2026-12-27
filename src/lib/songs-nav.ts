@@ -44,8 +44,37 @@ export const BIBLE_MOBILE_SECONDARY_TABS: NavTab[] = [
   "library",
 ];
 
+export type SongsHeaderActiveTab =
+  | "home"
+  | "all"
+  | "search"
+  | "malayalam"
+  | "sunday-school"
+  | "english"
+  | "saved"
+  | "setlist";
+
 export function getHeaderPillarMode(activeTab: NavTab): "bible" | "songs" {
   return activeTab === "songs" ? "songs" : "bible";
+}
+
+export function resolveSongsHeaderActiveTab(params: {
+  searchModalOpen: boolean;
+  openedBySearch: boolean;
+  savedOnly: boolean;
+  activeCategory: SongsCategoryFilter;
+  showSetlistPanel?: boolean;
+}): SongsHeaderActiveTab {
+  if (!params.searchModalOpen) {
+    return params.showSetlistPanel ? "setlist" : "home";
+  }
+  if (params.openedBySearch) {
+    return "search";
+  }
+  if (params.savedOnly) {
+    return "saved";
+  }
+  return params.activeCategory;
 }
 
 export function deriveSongsNavUpdate(

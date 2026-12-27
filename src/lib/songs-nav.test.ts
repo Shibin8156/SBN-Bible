@@ -7,6 +7,7 @@ import {
   getHeaderPillarMode,
   getSongsCollectionTabs,
   getSongsDesktopNavItems,
+  resolveSongsHeaderActiveTab,
 } from "./songs-nav";
 
 test("Songs is excluded from SBN BIBLE center nav and mobile secondary drawer", () => {
@@ -86,5 +87,62 @@ test("getSongsCollectionTabs returns 4 ordered collection segments with live cou
       { id: "sunday-school", count: 128 },
       { id: "english", count: 23 },
     ]
+  );
+});
+
+test("resolveSongsHeaderActiveTab highlights HOME whenever full lyrics view is shown", () => {
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: false,
+      openedBySearch: false,
+      savedOnly: false,
+      activeCategory: "malayalam",
+    }),
+    "home"
+  );
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: false,
+      openedBySearch: true,
+      savedOnly: true,
+      activeCategory: "all",
+    }),
+    "home"
+  );
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: true,
+      openedBySearch: true,
+      savedOnly: false,
+      activeCategory: "malayalam",
+    }),
+    "search"
+  );
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: true,
+      openedBySearch: false,
+      savedOnly: false,
+      activeCategory: "all",
+    }),
+    "all"
+  );
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: true,
+      openedBySearch: false,
+      savedOnly: false,
+      activeCategory: "malayalam",
+    }),
+    "malayalam"
+  );
+  assert.equal(
+    resolveSongsHeaderActiveTab({
+      searchModalOpen: true,
+      openedBySearch: false,
+      savedOnly: true,
+      activeCategory: "malayalam",
+    }),
+    "saved"
   );
 });
