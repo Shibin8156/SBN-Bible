@@ -31,7 +31,6 @@ import type { ReturnPassageContext } from "../types/measurements";
 import {
   AUDIO_BIBLE_PREFS_STORAGE_KEY,
   AUDIO_TONE_PRESETS,
-  AUDIO_VOICE_PRESETS,
   clampAudioSpeed,
   DEFAULT_AUDIO_BIBLE_PREFS,
   getAudioVoicePreset,
@@ -59,7 +58,7 @@ import {
 } from "../lib/bible-themes";
 import { useMalayalamFont } from "../hooks/useMalayalamFont";
 import { useOfflineBundles } from "../hooks/useOfflineBundles";
-import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../lib/malayalam-font";
+import { DEFAULT_MALAYALAM_FONT_ID } from "../lib/malayalam-font";
 import {
   buildPickerCacheKey,
   getEstimatedVerseCountFallback,
@@ -94,6 +93,7 @@ import {
   ReaderPocketModeOverlay,
 } from "./reader/ReaderAudioPlayer";
 import { ReaderColorControls } from "./reader/ReaderColorControls";
+import { BibleSettingsDrawer, type BibleSettingsTabId } from "./reader/BibleSettingsDrawer";
 import {
   getEntityChipLabel,
   VerseEntityOverviewBody,
@@ -110,6 +110,14 @@ import {
   type ReaderAppearancePreference,
 } from "../lib/reader-appearance";
 import {
+  DEFAULT_BIBLE_READER_SETTINGS,
+  formatCopiedScripture,
+  loadBibleReaderSettings,
+  resolveBibleTypographyTokens,
+  saveBibleReaderSettings,
+  type BibleReaderSettings,
+} from "../lib/reader-settings";
+import {
   ArrowRight,
   BookOpen,
   Bookmark,
@@ -119,7 +127,6 @@ import {
   ChevronRight,
   Columns2,
   Copy,
-  Download,
   GitBranch,
   Globe,
   GraduationCap,
@@ -277,10 +284,21 @@ export function BibleReaderView({
 
   const loading = !syncChapterHit.hasAll && resolvedChapterKey !== activeChapterKey;
 
-  // Reader Comfort State
-  const [fontSize, setFontSize] = useState(19);
-  const [showVerseNumbers, setShowVerseNumbers] = useState(true);
-  const [showHeadings, setShowHeadings] = useState(true);
+  // Reader Comfort & Study Settings State
+  const [readerSettings, setReaderSettings] = useState<BibleReaderSettings>(() =>
+    loadBibleReaderSettings()
+  );
+  const [settingsTab, setSettingsTab] = useState<BibleSettingsTabId>("appearance");
+  const fontSize = readerSettings.fontSize;
+  const showVerseNumbers = readerSettings.verseNumbersStyle !== "hidden";
+  const showHeadings = readerSettings.showHeadings;
+  const typographyTokens = useMemo(
+    () => resolveBibleTypographyTokens(readerSettings),
+    [readerSettings]
+  );
+  const updateReaderSettings = useCallback((patch: Partial<BibleReaderSettings>) => {
+    setReaderSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
   const [studyLinksMode, setStudyLinksMode] = useState<StudyLinksMode>(() => {
     try {
       return parseStudyLinksMode(localStorage.getItem(STUDY_LINKS_MODE_STORAGE_KEY));
@@ -442,6 +460,10 @@ export function BibleReaderView({
   }, [audioPrefs]);
 
   useEffect(() => {
+    saveBibleReaderSettings(readerSettings);
+  }, [readerSettings]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(AUDIO_PLAYBACK_MODE_STORAGE_KEY, playbackMode);
     } catch {
@@ -516,7 +538,7 @@ export function BibleReaderView({
   }, [currentBook.id, chapter, overlayOpen, isMobileView, setSyncedChromeHidden]);
 
   useEffect(() => {
-    if (!isMobileView) {
+    if (!isMobileView || !readerSettings.autoHideToolbar) {
       scrollHideStateRef.current = INITIAL_SCROLL_HIDE_STATE;
       setSyncedChromeHidden(false);
       return;
@@ -538,7 +560,75 @@ export function BibleReaderView({
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [isMobileView, overlayOpen, selectedVerses.length, setSyncedChromeHidden]);
+  }, [isMobileView, readerSettings.autoHideToolbar, overlayOpen, selectedVerses.length, setSyncedChromeHidden]);
+
+  // Keep Screen Wake Lock engaged when enabled in Reader Settings
+  useEffect(() => {
+    if (!readerSettings.keepScreenAwake) return;
+    const navWithWakeLock = navigator as Navigator & {
+      wakeLock?: {
+        request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+      };
+    };
+    if (!navWithWakeLock.wakeLock) return;
+    let released = false;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const acquire = async () => {
+      try {
+        const next = await navWithWakeLock.wakeLock!.request("screen");
+        if (released) {
+          void next.release().catch(() => {});
+          return;
+        }
+        sentinel = next;
+      } catch {
+        // Ignore wake lock failures
+      }
+    };
+    void acquire();
+    const onVis = () => {
+      if (document.visibilityState === "visible" && !released) void acquire();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      released = true;
+      document.removeEventListener("visibilitychange", onVis);
+      if (sentinel) void sentinel.release().catch(() => {});
+    };
+  }, [readerSettings.keepScreenAwake]);
+
+  // Optional Keyboard Arrow Chapter Navigation (← / →)
+  useEffect(() => {
+    if (!readerSettings.keyboardNavigation || overlayOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "ArrowLeft" && prevChapterTarget) {
+        e.preventDefault();
+        onChangeLocation(prevChapterTarget.book.slug, prevChapterTarget.chapter);
+      } else if (e.key === "ArrowRight" && nextChapterTarget) {
+        e.preventDefault();
+        onChangeLocation(nextChapterTarget.book.slug, nextChapterTarget.chapter);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    readerSettings.keyboardNavigation,
+    overlayOpen,
+    prevChapterTarget,
+    nextChapterTarget,
+    onChangeLocation,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1429,13 +1519,21 @@ export function BibleReaderView({
 
   function handleCopySelected() {
     const tMeta = TRANSLATIONS.find((t) => t.id === primaryId);
-    const lines = selectedVerses
+    const selectedEntries = [...selectedVerses]
+      .sort((a, b) => a - b)
       .map((v) => {
         const row = lookupMap.get(`${primaryId}:${v}`);
-        return row ? `${v}. ${row.text}` : "";
+        return row ? { verse: v, text: row.text } : null;
       })
-      .filter(Boolean);
-    navigator.clipboard.writeText(`${selectedRefLabel} (${tMeta?.code || primaryId})\n${lines.join("\n")}`);
+      .filter((item): item is { verse: number; text: string } => Boolean(item));
+    const formatted = formatCopiedScripture({
+      reference: selectedRefLabel,
+      translationCode: tMeta?.code || primaryId,
+      verses: selectedEntries,
+      format: readerSettings.copyFormat,
+    });
+    if (!formatted) return;
+    navigator.clipboard.writeText(formatted);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
@@ -2217,7 +2315,15 @@ export function BibleReaderView({
   function handleTouchEndSwipe(e: React.TouchEvent<HTMLElement>) {
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
-    if (!isMobileView || !start || e.changedTouches.length !== 1 || overlayOpen) return;
+    if (
+      !isMobileView ||
+      !readerSettings.swipeChapters ||
+      !start ||
+      e.changedTouches.length !== 1 ||
+      overlayOpen
+    ) {
+      return;
+    }
     const t = e.changedTouches[0];
     const dir = detectChapterSwipeDirection(t.clientX - start.x, t.clientY - start.y);
     if (dir === 1 && nextChapterTarget) {
@@ -2492,6 +2598,7 @@ export function BibleReaderView({
               type="button"
               data-testid="reader-display-settings-btn"
               onClick={() => {
+                setSettingsTab("appearance");
                 setShowSettings((s) => !s);
                 setShowColorPanel(false);
                 setShowVerseSearch(false);
@@ -2500,13 +2607,15 @@ export function BibleReaderView({
               }}
               aria-expanded={showSettings}
               aria-label={copy.settings}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full cursor-pointer transition-colors shrink-0 ${
+              title={locale === "ml" ? "ബൈബിൾ ക്രമീകരണങ്ങൾ" : "Reader Settings Studio"}
+              className={`inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-2.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                 showSettings
-                  ? "bg-[#9a743b]/16 text-[#9a743b] dark:text-[#d4b47b]"
+                  ? "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#12100e]"
                   : "text-[#473f36] dark:text-[#d0c8bd] hover:bg-[#1b1815]/8 dark:hover:bg-white/10"
               }`}
             >
-              <SlidersHorizontal className="h-[17px] w-[17px]" />
+              <SlidersHorizontal className="h-[17px] w-[17px]" aria-hidden="true" />
+              <span className="hidden xl:inline">{locale === "ml" ? "ക്രമീകരണം" : "Settings"}</span>
             </button>
 
             <button
@@ -2717,254 +2826,7 @@ export function BibleReaderView({
           )}
         </AnimatePresence>
 
-        {/* Reading Settings Drawer */}
-        <AnimatePresence>
-          {showSettings && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden border-t border-black/10 dark:border-white/12 bg-white/98 dark:bg-[#0a0a0a]/98 px-3 sm:px-5 lg:px-6"
-            >
-              <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2.5 sm:gap-4 py-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">Size:</span>
-                    <button
-                      type="button"
-                      onClick={() => setFontSize((f) => Math.max(15, f - 2))}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3 py-1 hover:border-[#9a743b] cursor-pointer"
-                    >
-                      A-
-                    </button>
-                    <span className="font-mono-tabular tabular-nums w-10 text-center">{fontSize}px</span>
-                    <button
-                      type="button"
-                      onClick={() => setFontSize((f) => Math.min(28, f + 2))}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3 py-1 hover:border-[#9a743b] cursor-pointer"
-                    >
-                      A+
-                    </button>
-                  </div>
-
-                  <label className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      {locale === "ml" ? "മലയാളം ഫോണ്ട്:" : "ML Font:"}
-                    </span>
-                    <select
-                      data-testid="bible-ml-font-select"
-                      aria-label={locale === "ml" ? "മലയാളം ഫോണ്ട്" : "Malayalam font"}
-                      value={malayalamFontId}
-                      onChange={(e) => setMalayalamFont(e.target.value as MalayalamFontId)}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-transparent px-2.5 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
-                    >
-                      {MALAYALAM_FONT_PRESETS.map((preset) => (
-                        <option
-                          key={preset.id}
-                          value={preset.id}
-                          className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
-                        >
-                          {locale === "ml" ? preset.labelMl : preset.labelEn}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showVerseNumbers}
-                      onChange={(e) => setShowVerseNumbers(e.target.checked)}
-                      className="accent-[#9a743b]"
-                    />
-                    <span>{copy.verseNumbers}</span>
-                  </label>
-
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showHeadings}
-                      onChange={(e) => setShowHeadings(e.target.checked)}
-                      className="accent-[#9a743b]"
-                    />
-                    <span>{copy.headings}</span>
-                  </label>
-
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      {locale === "ml" ? "പഠന ലിങ്കുകൾ:" : "Study Links:"}
-                    </span>
-                    <div
-                      role="group"
-                      aria-label={locale === "ml" ? "പഠന ലിങ്കുകൾ" : "Smart Study Links"}
-                      data-testid="study-links-mode-toggle"
-                      className="inline-flex items-center rounded-full border border-[#1b1815]/15 dark:border-white/15 p-0.5"
-                    >
-                      {(
-                        [
-                          { id: "first", labelEn: "First", labelMl: "ആദ്യം" },
-                          { id: "all", labelEn: "All", labelMl: "എല്ലാം" },
-                          { id: "off", labelEn: "Off", labelMl: "ഓഫ്" },
-                        ] as const
-                      ).map((opt) => {
-                        const active = studyLinksMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            data-testid={`study-links-mode-${opt.id}`}
-                            aria-pressed={active}
-                            onClick={() => setStudyLinksMode(opt.id)}
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                              active
-                                ? "bg-[#1b1815] text-[#faf7f2] dark:bg-[#f4efe6] dark:text-[#141210]"
-                                : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
-                            }`}
-                          >
-                            {locale === "ml" ? opt.labelMl : opt.labelEn}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {chapterScenes.length > 0 && (
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={showPassageVisuals}
-                        onChange={(e) => setShowPassageVisuals(e.target.checked)}
-                        className="accent-[#9a743b]"
-                      />
-                      <span>{locale === "ml" ? "വാക്യ ദൃശ്യങ്ങൾ" : "Passage Scenes"}</span>
-                    </label>
-                  )}
-
-                  <label className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      {locale === "ml" ? "ശബ്ദം:" : "Voice:"}
-                    </span>
-                    <select
-                      data-testid="reader-audio-voice-select"
-                      aria-label={locale === "ml" ? "ഓഡിയോ ബൈബിൾ ശബ്ദം" : "Audio Bible voice"}
-                      value={audioPrefs.voice}
-                      onChange={(e) => handleChangeAudioVoice(e.target.value as AudioVoiceId)}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-transparent px-2.5 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
-                    >
-                      {AUDIO_VOICE_PRESETS.map((v) => (
-                        <option
-                          key={v.id}
-                          value={v.id}
-                          className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
-                        >
-                          {locale === "ml" ? `${v.nameMl} (${v.roleMl})` : `${v.nameEn} (${v.roleEn})`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      {locale === "ml" ? "ഭാവം:" : "Tone:"}
-                    </span>
-                    <select
-                      data-testid="reader-audio-tone-select"
-                      aria-label={locale === "ml" ? "വായനാ ഭാവം" : "Audio reading tone"}
-                      value={audioPrefs.tone}
-                      onChange={(e) => handleChangeAudioTone(e.target.value as AudioReadingTone)}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-transparent px-2.5 py-1 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
-                    >
-                      {AUDIO_TONE_PRESETS.map((t) => (
-                        <option
-                          key={t.id}
-                          value={t.id}
-                          className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
-                        >
-                          {locale === "ml" ? t.labelMl : t.labelEn}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="flex items-center gap-1.5">
-                    <span>{locale === "ml" ? "വേഗത:" : "Audio Speed:"}</span>
-                    <select
-                      value={speechRate}
-                      onChange={(e) => handleChangeSpeechRate(parseFloat(e.target.value))}
-                      className="rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-transparent px-2.5 py-1"
-                    >
-                      {[0.75, 1, 1.25, 1.5].map((r) => (
-                        <option key={r} value={r}>
-                          {r}x
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <button
-                    type="button"
-                    data-testid="reader-open-audio-sheet-btn"
-                    onClick={() => setShowAudioSheet(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/14 dark:border-white/14 px-3 py-1 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4] hover:border-[#9a743b] hover:text-[#1b1815] dark:hover:text-[#f4efe6] cursor-pointer transition-colors"
-                  >
-                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{locale === "ml" ? "ഓഡിയോ പ്ലെയർ" : "Audio Player"}</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveBookOffline()}
-                    disabled={bookCacheProgress?.active}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#eae3d7]/75 dark:bg-white/8 px-3.5 py-1.5 font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] disabled:opacity-60 cursor-pointer transition-colors"
-                  >
-                    {bookCacheProgress?.active ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#9a743b]" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
-                    )}
-                    <span>
-                      {bookCacheProgress?.active
-                        ? `${bookCacheProgress.completed}/${bookCacheProgress.total}...`
-                        : locale === "ml"
-                        ? `${currentBook.nameMl} ഓഫ്‌ലൈനിൽ സേവ് ചെയ്യുക`
-                        : `Save ${currentBook.nameEn} Offline (${currentBook.chapterCount} ch)`}
-                    </span>
-                  </button>
-
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#9a743b] dark:text-[#d4b47b] font-semibold hover:underline">
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>{copy.importUsfm}</span>
-                    <input
-                      type="file"
-                      accept=".json,.usfm,.sfm,.txt"
-                      onChange={handleImportJsonOrUsfm}
-                      className="sr-only"
-                    />
-                  </label>
-                </div>
-              </div>
-              {importStatus && (
-                <p className="mx-auto max-w-[1280px] pb-3 text-xs text-[#9a743b] dark:text-[#d4b47b]">
-                  {importStatus}
-                </p>
-              )}
-              <div className="mx-auto max-w-[1440px] border-t border-black/8 dark:border-white/10 pt-2.5 pb-3">
-                <ReaderColorControls
-                  compact
-                  locale={locale}
-                  deviceTheme={theme}
-                  value={readerAppearance}
-                  onChange={setReaderAppearance}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Background & Font Color Picker Drawer */}
+        {/* Background & Font Color Quick Bar */}
         <AnimatePresence>
           {showColorPanel && (
             <motion.div
@@ -2975,13 +2837,30 @@ export function BibleReaderView({
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="overflow-hidden border-t border-black/10 dark:border-white/12 bg-white/98 dark:bg-[#0a0a0a]/98 px-3 sm:px-5 lg:px-6"
             >
-              <div className="mx-auto max-w-[1440px] py-3">
+              <div className="mx-auto max-w-[1440px] py-3 space-y-2">
                 <ReaderColorControls
                   locale={locale}
                   deviceTheme={theme}
                   value={readerAppearance}
                   onChange={setReaderAppearance}
                 />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowColorPanel(false);
+                      setSettingsTab("appearance");
+                      setShowSettings(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                  >
+                    <span>
+                      {locale === "ml"
+                        ? "കൂടുതൽ വായനാ ക്രമീകരണങ്ങൾ തുറക്കുക →"
+                        : "Open Full Reader Settings Studio →"}
+                    </span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}
@@ -2997,7 +2876,7 @@ export function BibleReaderView({
           showSideNotes && distractionFree && activeIds.length === 1
             ? "max-w-[1440px]"
             : distractionFree && activeIds.length === 1
-              ? "max-w-3xl"
+              ? typographyTokens.columnMaxWidthClass
               : "max-w-[1360px]"
         }`}
       >
@@ -3032,9 +2911,60 @@ export function BibleReaderView({
           )}
 
           {/* Center Reading Column */}
-          <div className="min-w-0">
-        {/* Genre-Reactive Chapter Folio Masthead */}
+          <div
+            className={`min-w-0 ${
+              showSideNotes && distractionFree && activeIds.length === 1
+                ? `${typographyTokens.columnMaxWidthClass} mx-auto w-full`
+                : ""
+            }`}
+          >
+        {/* Genre-Reactive Chapter Folio Masthead (Rich or Compact Minimal) */}
+        {readerSettings.chapterHeaderStyle === "minimal" ? (
+          <header
+            data-testid="bible-chapter-header-minimal"
+            className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 dark:border-white/12 bg-white/80 dark:bg-white/[0.03] px-3.5 py-2"
+          >
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h1 className="font-display text-base sm:text-lg font-bold text-[#1b1815] dark:text-[#f4efe6] tabular-nums truncate">
+                {nativeBookDisplayName} {chapter}
+              </h1>
+              {verseNumbers.length > 0 && (
+                <span className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a89f93] tabular-nums">
+                  · {verseNumbers.length} {locale === "ml" ? "വാക്യങ്ങൾ" : "verses"}
+                </span>
+              )}
+            </div>
+            <div className="no-print flex items-center gap-2 shrink-0">
+              {showSideNotes && verseNumbers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById("chapter-study-margins")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }}
+                  className={`${
+                    distractionFree && activeIds.length === 1 ? "xl:hidden" : ""
+                  } inline-flex items-center gap-1 rounded-lg border border-[#2e5a44]/30 dark:border-[#7ec49f]/35 px-2.5 py-1 text-[11px] font-semibold text-[#26513c] dark:text-[#88cca8] cursor-pointer`}
+                >
+                  <Layers className="h-3 w-3" aria-hidden="true" />
+                  <span>{locale === "ml" ? "കുറിപ്പുകൾ ↓" : "Notes ↓"}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenStudyMentor([`${currentBook.id}.${chapter}.1`], primaryId)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+              >
+                <span>{copy.studyMentor}</span>
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+        ) : (
         <header
+          data-testid="bible-chapter-header-rich"
           className={`relative overflow-hidden mb-2.5 sm:mb-3 rounded-[16px] sm:rounded-[18px] border px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-[0_10px_24px_-20px_rgba(27,24,21,0.2)] ${bookTheme.headerBgClass} ${bookTheme.headerBorderClass}`}
         >
           <div
@@ -3102,6 +3032,7 @@ export function BibleReaderView({
             />
           </div>
         </header>
+        )}
 
         {verseNumbers.length > 0 && chapterScenes.length > 0 && (
           <ChapterVisualBanner
@@ -3220,7 +3151,8 @@ export function BibleReaderView({
           <div
             data-testid="bible-verses-container"
             data-chapter-key={`${currentBook.id}:${chapter}`}
-            className={`rounded-[20px] sm:rounded-[24px] border border-black/10 dark:border-white/14 bg-white dark:bg-black p-2.5 sm:p-5 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.12)] space-y-1 transition-all duration-150 ${
+            data-reading-flow={readerSettings.readingFlow}
+            className={`relative overflow-hidden rounded-[20px] sm:rounded-[24px] border border-black/10 dark:border-white/14 bg-white dark:bg-black p-2.5 sm:p-5 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.12)] ${typographyTokens.verseListSpacingClass} transition-all duration-150 ${
               loading ? "opacity-80" : "opacity-100"
             }`}
             style={{
@@ -3229,8 +3161,20 @@ export function BibleReaderView({
               borderColor: resolvedReaderColors.borderColor,
             }}
           >
+            {/* Warm Evening Blue-Light Comfort Overlay */}
+            {typographyTokens.warmOverlayOpacity > 0 && (
+              <div
+                aria-hidden="true"
+                data-testid="bible-warmth-overlay"
+                className="pointer-events-none absolute inset-0 z-10 mix-blend-multiply"
+                style={{
+                  backgroundColor: `rgba(255, 198, 120, ${typographyTokens.warmOverlayOpacity * 0.62})`,
+                }}
+              />
+            )}
+
             {/* Parallel Headers */}
-            {activeIds.length > 1 && (
+            {activeIds.length > 1 && readerSettings.parallelLayout === "columns" && (
               <div className="hidden md:grid grid-cols-2 gap-6 border-b border-[#1b1815]/10 dark:border-white/10 px-3 pb-2.5 mb-1.5 text-xs font-semibold uppercase tracking-[0.16em]">
                 {activeIds.map((tId, colIdx) => {
                   const meta = TRANSLATIONS.find((t) => t.id === tId);
@@ -3271,12 +3215,154 @@ export function BibleReaderView({
                 </div>
               )}
 
-            {verseNumbers.map((vNum) => {
+            {readerSettings.readingFlow === "paragraph" && activeIds.length === 1 ? (
+              (() => {
+                const isMl = primaryId.startsWith("ml");
+                const sections: Array<{
+                  key: string;
+                  heading?: string;
+                  scene?: PassageScene | null;
+                  verses: number[];
+                }> = [];
+                for (const vNum of verseNumbers) {
+                  const entry = lookupMap.get(`${primaryId}:${vNum}`);
+                  const anchoredScene =
+                    showPassageVisuals && chapterScenes.length > 0
+                      ? getSceneAnchoredBeforeVerse(currentBook.id, chapter, vNum)
+                      : null;
+                  const heading = showHeadings ? entry?.sectionHeading : undefined;
+                  if (sections.length === 0 || heading || anchoredScene) {
+                    sections.push({
+                      key: `sec-${vNum}`,
+                      heading,
+                      scene: anchoredScene,
+                      verses: [vNum],
+                    });
+                  } else {
+                    sections[sections.length - 1].verses.push(vNum);
+                  }
+                }
+                return sections.map((sec) => (
+                  <div key={sec.key} className="space-y-2.5">
+                    {sec.scene && (
+                      <PassageSceneInlinePlate
+                        scene={sec.scene}
+                        locale={locale}
+                        bookTheme={bookTheme}
+                        onInspectScene={setActiveSceneModal}
+                        onJumpToStartVerse={jumpToChapterVerse}
+                      />
+                    )}
+                    {sec.heading && (
+                      <h2
+                        className={`mt-2 mb-1 pb-1 border-b border-black/10 dark:border-white/10 text-sm font-semibold ${
+                          surfaceMatchesDevice ? bookTheme.sectionHeadingClass : "opacity-90"
+                        }`}
+                        style={{
+                          borderColor: resolvedReaderColors.borderColor,
+                          ...(surfaceMatchesDevice
+                            ? {}
+                            : { color: resolvedReaderColors.textColor }),
+                        }}
+                      >
+                        {sec.heading}
+                      </h2>
+                    )}
+                    <p
+                      style={{
+                        fontSize: `${fontSize}px`,
+                        lineHeight: typographyTokens.lineHeightNumber,
+                        color: resolvedReaderColors.textColor,
+                        ...(isMl ? {} : { fontFamily: typographyTokens.englishFontFamily }),
+                      }}
+                      className={`px-2 sm:px-3.5 py-1 text-black dark:text-white ${typographyTokens.fontWeightClass} ${typographyTokens.textAlignClass} ${
+                        isMl ? "scripture-serif-ml" : "font-serif-en"
+                      }`}
+                    >
+                      {sec.verses.map((vNum) => {
+                        const vKey = `${currentBook.id}.${chapter}.${vNum}`;
+                        const entry = lookupMap.get(`${primaryId}:${vNum}`);
+                        const isSelected = selectedVerses.includes(vNum);
+                        const isSpoken = speaking && speakingVerse === vNum;
+                        const hl = readerSettings.showPersonalMarks ? highlights[vKey] : undefined;
+                        const isBookmarked = readerSettings.showPersonalMarks && bookmarks.has(vKey);
+
+                        return (
+                          <span
+                            key={vNum}
+                            id={`v${vNum}`}
+                            onClick={() => toggleVerse(vNum)}
+                            className={`cursor-pointer rounded px-0.5 py-0.5 transition-colors ${
+                              hl ? VERSE_HIGHLIGHT_CLASS_MAP[hl] : ""
+                            } ${
+                              isSpoken
+                                ? "ring-2 ring-[#c7a46b]/90 bg-[#c7a46b]/18"
+                                : isSelected
+                                  ? "ring-1 ring-[#9a743b]/60 bg-[#9a743b]/12 dark:bg-[#c7a46b]/20"
+                                  : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                            }`}
+                          >
+                            {readerSettings.showDropCap && vNum === 1 && entry && (
+                              <span
+                                aria-hidden="true"
+                                data-testid="reader-mobile-dropcap"
+                                className={`float-left mr-3 -mt-1 font-display text-[3.1rem] sm:text-[3.6rem] font-extrabold leading-[0.86] select-none tabular-nums ${
+                                  surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-80"
+                                }`}
+                                style={
+                                  surfaceMatchesDevice
+                                    ? undefined
+                                    : { color: resolvedReaderColors.textColor }
+                                }
+                              >
+                                {chapter}
+                              </span>
+                            )}
+                            {showVerseNumbers && entry && !(readerSettings.showDropCap && vNum === 1) && (
+                              readerSettings.verseNumbersStyle === "badge" ? (
+                                <span
+                                  className={`mr-1.5 inline-flex items-center gap-0.5 rounded border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none ${
+                                    surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-85"
+                                  }`}
+                                >
+                                  {isSpoken && <Volume2 className="h-3 w-3" aria-hidden="true" />}
+                                  <span>{vNum}</span>
+                                </span>
+                              ) : (
+                                <sup
+                                  className={`mr-1 font-mono-tabular text-xs font-bold select-none inline-flex items-center gap-0.5 ${
+                                    surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-75"
+                                  }`}
+                                >
+                                  {isSpoken && <Volume2 className="h-3 w-3" aria-hidden="true" />}
+                                  <span>{vNum}</span>
+                                </sup>
+                              )
+                            )}
+                            {entry ? (
+                              renderInteractiveVerseText(
+                                entry.text,
+                                vNum,
+                                studyTokensMap.get(`${primaryId}:${vNum}`)
+                              )
+                            ) : null}
+                            {isBookmarked && (
+                              <Bookmark className="ml-1 inline h-3.5 w-3.5 fill-[#c7a46b] text-[#9a743b] dark:text-[#d4b47b]" />
+                            )}{" "}
+                          </span>
+                        );
+                      })}
+                    </p>
+                  </div>
+                ));
+              })()
+            ) : (
+            verseNumbers.map((vNum) => {
               const vKey = `${currentBook.id}.${chapter}.${vNum}`;
               const isSelected = selectedVerses.includes(vNum);
               const isSpoken = speaking && speakingVerse === vNum;
-              const hl = highlights[vKey];
-              const isBookmarked = bookmarks.has(vKey);
+              const hl = readerSettings.showPersonalMarks ? highlights[vKey] : undefined;
+              const isBookmarked = readerSettings.showPersonalMarks && bookmarks.has(vKey);
               const anchoredScene =
                 showPassageVisuals && chapterScenes.length > 0
                   ? getSceneAnchoredBeforeVerse(currentBook.id, chapter, vNum)
@@ -3296,7 +3382,7 @@ export function BibleReaderView({
                   <div
                     id={`v${vNum}`}
                     onClick={() => toggleVerse(vNum)}
-                    className={`cursor-pointer rounded-xl px-2.5 sm:px-3.5 py-1.5 transition-all ${
+                    className={`cursor-pointer rounded-xl px-2.5 sm:px-3.5 ${typographyTokens.verseRowPaddingClass} transition-all ${
                       hl ? VERSE_HIGHLIGHT_CLASS_MAP[hl] : ""
                     } ${
                       isSpoken
@@ -3309,16 +3395,19 @@ export function BibleReaderView({
                     <div
                       className={`grid gap-4 md:gap-8 ${
                         activeIds.length > 1
-                          ? "grid-cols-1 md:grid-cols-2"
+                          ? readerSettings.parallelLayout === "interleaved"
+                            ? "grid-cols-1 gap-2"
+                            : "grid-cols-1 md:grid-cols-2"
                           : distractionFree
-                            ? "grid-cols-1 max-w-3xl"
+                            ? `grid-cols-1 ${typographyTokens.columnMaxWidthClass}`
                             : "grid-cols-1"
                       }`}
                     >
-                      {activeIds.map((tId) => {
+                      {activeIds.map((tId, colIdx) => {
                         const entry = lookupMap.get(`${tId}:${vNum}`);
                         const isMl = tId.startsWith("ml");
                         const colEmpty = (versesByTrans[tId]?.length || 0) === 0;
+                        const transMeta = TRANSLATIONS.find((t) => t.id === tId);
                         return (
                           <div key={tId}>
                             {showHeadings && entry?.sectionHeading && (
@@ -3338,16 +3427,29 @@ export function BibleReaderView({
                                 {entry.sectionHeading}
                               </h2>
                             )}
+                            {activeIds.length > 1 && readerSettings.parallelLayout === "interleaved" && (
+                              <span
+                                className={`mb-0.5 block font-mono-tabular text-[10px] font-bold uppercase tracking-[0.12em] ${
+                                  colIdx === 0
+                                    ? "text-[#8a632b] dark:text-[#e2c287]"
+                                    : "text-[#224869] dark:text-[#8ebae0]"
+                                }`}
+                              >
+                                {transMeta?.code || tId}
+                              </span>
+                            )}
                             <p
                               style={{
                                 fontSize: `${fontSize}px`,
+                                lineHeight: typographyTokens.lineHeightNumber,
                                 color: resolvedReaderColors.textColor,
+                                ...(isMl ? {} : { fontFamily: typographyTokens.englishFontFamily }),
                               }}
-                              className={`text-black dark:text-white leading-[1.82] ${
+                              className={`text-black dark:text-white ${typographyTokens.fontWeightClass} ${typographyTokens.textAlignClass} ${
                                 isMl ? "scripture-serif-ml" : "font-serif-en"
                               }`}
                             >
-                              {vNum === 1 && activeIds.length === 1 && entry && (
+                              {readerSettings.showDropCap && vNum === 1 && activeIds.length === 1 && entry && (
                                 <span
                                   aria-hidden="true"
                                   data-testid="reader-mobile-dropcap"
@@ -3364,26 +3466,41 @@ export function BibleReaderView({
                                 </span>
                               )}
                               {showVerseNumbers && entry && (
-                                <sup
-                                  className={`mr-1.5 font-mono-tabular text-xs font-bold select-none items-center gap-1 ${
-                                    vNum === 1 && activeIds.length === 1
-                                      ? "hidden md:inline-flex"
-                                      : "inline-flex"
-                                  } ${surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-75"}`}
-                                  style={
-                                    surfaceMatchesDevice
-                                      ? undefined
-                                      : { color: resolvedReaderColors.textColor }
-                                  }
-                                >
-                                  {isSpoken && tId === primaryId && (
-                                    <Volume2 className="h-3 w-3 animate-pulse" aria-hidden="true" />
-                                  )}
-                                  <span>{vNum}</span>
-                                </sup>
+                                readerSettings.verseNumbersStyle === "badge" ? (
+                                  <span
+                                    className={`mr-1.5 rounded border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none items-center gap-1 ${
+                                      readerSettings.showDropCap && vNum === 1 && activeIds.length === 1
+                                        ? "hidden md:inline-flex"
+                                        : "inline-flex"
+                                    } ${surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-85"}`}
+                                  >
+                                    {isSpoken && tId === primaryId && (
+                                      <Volume2 className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                    <span>{vNum}</span>
+                                  </span>
+                                ) : (
+                                  <sup
+                                    className={`mr-1.5 font-mono-tabular text-xs font-bold select-none items-center gap-1 ${
+                                      readerSettings.showDropCap && vNum === 1 && activeIds.length === 1
+                                        ? "hidden md:inline-flex"
+                                        : "inline-flex"
+                                    } ${surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-75"}`}
+                                    style={
+                                      surfaceMatchesDevice
+                                        ? undefined
+                                        : { color: resolvedReaderColors.textColor }
+                                    }
+                                  >
+                                    {isSpoken && tId === primaryId && (
+                                      <Volume2 className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                    <span>{vNum}</span>
+                                  </sup>
+                                )
                               )}
-                              {showVerseNumbers && entry && vNum === 1 && activeIds.length === 1 && isSpoken && tId === primaryId && (
-                                <Volume2 className="md:hidden mr-1 inline h-3.5 w-3.5 animate-pulse text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                              {showVerseNumbers && readerSettings.showDropCap && entry && vNum === 1 && activeIds.length === 1 && isSpoken && tId === primaryId && (
+                                <Volume2 className="md:hidden mr-1 inline h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
                               )}
                               {entry ? (
                                 renderInteractiveVerseText(
@@ -3409,7 +3526,8 @@ export function BibleReaderView({
                   </div>
                 </div>
               );
-            })}
+            })
+            )}
           </div>
         )}
 
@@ -4256,6 +4374,77 @@ export function BibleReaderView({
         canPrev={Boolean(prevChapterTarget)}
         canNext={Boolean(nextChapterTarget)}
         onClose={() => setPocketModeOpen(false)}
+      />
+
+      {/* Redesigned SBN Bible Settings Studio Drawer */}
+      <BibleSettingsDrawer
+        open={showSettings}
+        initialTab={settingsTab}
+        onClose={() => setShowSettings(false)}
+        locale={locale}
+        deviceTheme={theme}
+        onToggleDeviceTheme={onToggleTheme}
+        currentBook={currentBook}
+        chapter={chapter}
+        primaryId={primaryId}
+        compareId={compareId}
+        onSelectCompareId={setCompareId}
+        sampleVerseEn={lookupMap.get(`${primaryId.startsWith("en") ? primaryId : "en-web"}:1`)?.text}
+        sampleVerseMl={lookupMap.get(`${primaryId.startsWith("ml") ? primaryId : "ml-irvmal"}:1`)?.text}
+        sampleHeading={lookupMap.get(`${primaryId}:1`)?.sectionHeading}
+        settings={readerSettings}
+        onUpdateSettings={updateReaderSettings}
+        onResetDisplaySettings={() => {
+          setReaderSettings((prev) => ({
+            ...prev,
+            fontSize: DEFAULT_BIBLE_READER_SETTINGS.fontSize,
+            englishFont: DEFAULT_BIBLE_READER_SETTINGS.englishFont,
+            fontWeight: DEFAULT_BIBLE_READER_SETTINGS.fontWeight,
+            lineSpacing: DEFAULT_BIBLE_READER_SETTINGS.lineSpacing,
+            verseSpacing: DEFAULT_BIBLE_READER_SETTINGS.verseSpacing,
+            textAlign: DEFAULT_BIBLE_READER_SETTINGS.textAlign,
+            blueLightWarmth: DEFAULT_BIBLE_READER_SETTINGS.blueLightWarmth,
+            chapterHeaderStyle: DEFAULT_BIBLE_READER_SETTINGS.chapterHeaderStyle,
+          }));
+          setReaderAppearance(DEFAULT_READER_APPEARANCE);
+          setMalayalamFont(DEFAULT_MALAYALAM_FONT_ID);
+        }}
+        onResetAllSettings={() => {
+          setReaderSettings({ ...DEFAULT_BIBLE_READER_SETTINGS });
+          setReaderAppearance(DEFAULT_READER_APPEARANCE);
+          setMalayalamFont(DEFAULT_MALAYALAM_FONT_ID);
+          setStudyLinksMode("first");
+          setDistractionFree(true);
+          setShowSideNotes(true);
+          setShowPassageVisuals(true);
+        }}
+        appearance={readerAppearance}
+        onChangeAppearance={setReaderAppearance}
+        malayalamFontId={malayalamFontId}
+        onChangeMalayalamFont={setMalayalamFont}
+        studyLinksMode={studyLinksMode}
+        onChangeStudyLinksMode={setStudyLinksMode}
+        distractionFree={distractionFree}
+        onToggleDistractionFree={() => setDistractionFree((d) => !d)}
+        showSideNotes={showSideNotes}
+        onToggleSideNotes={() => setShowSideNotes((s) => !s)}
+        showPassageVisuals={showPassageVisuals}
+        onTogglePassageVisuals={() => setShowPassageVisuals((s) => !s)}
+        hasChapterScenes={chapterScenes.length > 0}
+        audioPrefs={audioPrefs}
+        speechRate={speechRate}
+        playbackMode={playbackMode}
+        previewingVoiceId={previewingVoiceId}
+        onChangeAudioVoice={handleChangeAudioVoice}
+        onPreviewAudioVoice={handlePreviewVoice}
+        onChangeAudioTone={handleChangeAudioTone}
+        onChangeSpeechRate={handleChangeSpeechRate}
+        onChangePlaybackMode={handleChangePlaybackMode}
+        onOpenAudioSheet={() => setShowAudioSheet(true)}
+        bookCacheProgress={bookCacheProgress}
+        onSaveBookOffline={() => void handleSaveBookOffline()}
+        onImportScriptureFile={handleImportJsonOrUsfm}
+        importStatus={importStatus}
       />
     </div>
   );

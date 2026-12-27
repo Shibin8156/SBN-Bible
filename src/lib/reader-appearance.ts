@@ -1,6 +1,15 @@
 import type { ThemeMode } from "../types/bible";
 
-export type ReaderPresetId = "auto" | "white" | "cream" | "slate" | "black" | "custom";
+export type ReaderPresetId =
+  | "auto"
+  | "white"
+  | "cream"
+  | "parchment"
+  | "sage"
+  | "slate"
+  | "sepia-night"
+  | "black"
+  | "custom";
 
 export interface ReaderAppearancePreference {
   presetId: ReaderPresetId;
@@ -12,8 +21,11 @@ export interface ReaderColorPreset {
   id: Exclude<ReaderPresetId, "custom">;
   labelEn: string;
   labelMl: string;
+  subtitleEn: string;
+  subtitleMl: string;
   previewBg: string;
   previewText: string;
+  accentHex: string;
   /** Split diagonal preview color when auto */
   splitBg?: string;
 }
@@ -41,45 +53,91 @@ export const READER_COLOR_PRESETS: ReaderColorPreset[] = [
     id: "auto",
     labelEn: "Auto",
     labelMl: "ഓട്ടോ",
+    subtitleEn: "Syncs Light/Dark",
+    subtitleMl: "ആപ്പ് തീം പിന്തുടരും",
     previewBg: "#ffffff",
     previewText: "#000000",
+    accentHex: "#9a743b",
     splitBg: "#000000",
   },
   {
     id: "white",
-    labelEn: "White",
+    labelEn: "Daylight",
     labelMl: "വെള്ള",
+    subtitleEn: "Crisp pure paper",
+    subtitleMl: "തെളിഞ്ഞ തൂവെള്ള",
     previewBg: "#ffffff",
     previewText: "#000000",
+    accentHex: "#9a743b",
   },
   {
     id: "cream",
-    labelEn: "Cream",
+    labelEn: "Ivory Cream",
     labelMl: "ക്രീം",
+    subtitleEn: "Soft ivory paper",
+    subtitleMl: "മൃദുവായ ക്രീം പേപ്പർ",
     previewBg: "#f8f1e3",
     previewText: "#241c14",
+    accentHex: "#9a743b",
+  },
+  {
+    id: "parchment",
+    labelEn: "Parchment",
+    labelMl: "പാർച്ച്മെന്റ്",
+    subtitleEn: "Classic folio",
+    subtitleMl: "പഴയ കൈയെഴുത്ത് ശൈലി",
+    previewBg: "#efe5d2",
+    previewText: "#2b2116",
+    accentHex: "#8d6229",
+  },
+  {
+    id: "sage",
+    labelEn: "Olive Leaf",
+    labelMl: "ഒലിവ് ഇല",
+    subtitleEn: "Calm sage paper",
+    subtitleMl: "കണ്ണിന് കുളിർമയുള്ളത്",
+    previewBg: "#eaf1ec",
+    previewText: "#18261d",
+    accentHex: "#2e5a44",
   },
   {
     id: "slate",
-    labelEn: "Slate",
+    labelEn: "Night Slate",
     labelMl: "സ്ലേറ്റ്",
+    subtitleEn: "Evening dark blue",
+    subtitleMl: "രാത്രി സ്ലേറ്റ് നിറം",
     previewBg: "#181c22",
     previewText: "#eef2f7",
+    accentHex: "#85b2d9",
+  },
+  {
+    id: "sepia-night",
+    labelEn: "Sanctuary",
+    labelMl: "സന്ധ്യ",
+    subtitleEn: "Warm low-blue",
+    subtitleMl: "നീല വെളിച്ചം കുറഞ്ഞത്",
+    previewBg: "#16120e",
+    previewText: "#eadbc5",
+    accentHex: "#d4b47b",
   },
   {
     id: "black",
-    labelEn: "Black",
+    labelEn: "OLED Black",
     labelMl: "കറുപ്പ്",
+    subtitleEn: "Pitch black ink",
+    subtitleMl: "പൂർണ്ണ കറുപ്പ്",
     previewBg: "#000000",
     previewText: "#ffffff",
+    accentHex: "#d4b47b",
   },
 ];
 
 export const READER_BG_SWATCHES: Array<{ hex: string; labelEn: string; labelMl: string }> = [
   { hex: "#ffffff", labelEn: "Pure White", labelMl: "തൂവെള്ള" },
   { hex: "#f8f1e3", labelEn: "Warm Cream", labelMl: "ക്രീം" },
-  { hex: "#eaf2ed", labelEn: "Mint Paper", labelMl: "ഇളം പച്ച" },
-  { hex: "#e8eff7", labelEn: "Sky Paper", labelMl: "ഇളം നീല" },
+  { hex: "#efe5d2", labelEn: "Parchment", labelMl: "പാർച്ച്മെന്റ്" },
+  { hex: "#eaf2ed", labelEn: "Olive Leaf", labelMl: "ഇളം പച്ച" },
+  { hex: "#16120e", labelEn: "Sanctuary Night", labelMl: "സന്ധ്യ" },
   { hex: "#181c22", labelEn: "Dark Slate", labelMl: "സ്ലേറ്റ്" },
   { hex: "#000000", labelEn: "Pure Black", labelMl: "കറുപ്പ്" },
 ];
@@ -89,6 +147,7 @@ export const READER_TEXT_SWATCHES: Array<{ hex: string; labelEn: string; labelMl
   { hex: "#241c14", labelEn: "Espresso", labelMl: "കടും തവിട്ട്" },
   { hex: "#1e3a5f", labelEn: "Navy Ink", labelMl: "നീല" },
   { hex: "#ffffff", labelEn: "Pure White", labelMl: "വെള്ള" },
+  { hex: "#eadbc5", labelEn: "Warm Ivory", labelMl: "ഐവറി" },
   { hex: "#f3e5ab", labelEn: "Soft Gold", labelMl: "സ്വർണ്ണ നിറം" },
   { hex: "#cfe3ff", labelEn: "Ice Blue", labelMl: "ഇളം നീല" },
 ];
@@ -143,7 +202,17 @@ export function parseReaderAppearance(raw: string | null | undefined): ReaderApp
   if (!raw) return DEFAULT_READER_APPEARANCE;
   try {
     const parsed = JSON.parse(raw) as Partial<ReaderAppearancePreference>;
-    const validPresets: ReaderPresetId[] = ["auto", "white", "cream", "slate", "black", "custom"];
+    const validPresets: ReaderPresetId[] = [
+      "auto",
+      "white",
+      "cream",
+      "parchment",
+      "sage",
+      "slate",
+      "sepia-night",
+      "black",
+      "custom",
+    ];
     const presetId: ReaderPresetId = validPresets.includes(parsed.presetId as ReaderPresetId)
       ? (parsed.presetId as ReaderPresetId)
       : "auto";
@@ -173,9 +242,21 @@ export function resolveReaderColors(
       backgroundColor = "#f8f1e3";
       textColor = "#241c14";
       break;
+    case "parchment":
+      backgroundColor = "#efe5d2";
+      textColor = "#2b2116";
+      break;
+    case "sage":
+      backgroundColor = "#eaf1ec";
+      textColor = "#18261d";
+      break;
     case "slate":
       backgroundColor = "#181c22";
       textColor = "#eef2f7";
+      break;
+    case "sepia-night":
+      backgroundColor = "#16120e";
+      textColor = "#eadbc5";
       break;
     case "black":
       backgroundColor = "#000000";
