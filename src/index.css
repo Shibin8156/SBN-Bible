@@ -175,6 +175,36 @@ body {
   word-spacing: 0.1em;
 }
 
+.song-lyric-primary,
+.song-lyric-primary.scripture-serif-ml {
+  font-size: clamp(13.25px, calc(var(--song-lyric-size, 21px) * 0.67), 24px);
+  line-height: 1.85;
+  word-spacing: 0.005em;
+  overflow-wrap: break-word;
+}
+
+.song-lyric-secondary {
+  font-size: clamp(12.5px, calc((var(--song-lyric-size, 21px) - 2px) * 0.72), 21px);
+  line-height: 1.72;
+  word-spacing: 0.005em;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 640px) {
+  .song-lyric-primary,
+  .song-lyric-primary.scripture-serif-ml {
+    font-size: var(--song-lyric-size, 21px);
+    line-height: 1.65;
+    word-spacing: 0.1em;
+  }
+
+  .song-lyric-secondary {
+    font-size: max(16px, calc(var(--song-lyric-size, 21px) - 2px));
+    line-height: 1.65;
+    word-spacing: normal;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

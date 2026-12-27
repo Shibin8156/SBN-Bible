@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
@@ -538,14 +538,14 @@ export function SongsView({
       </div>
 
       {/* Main Centered Editorial Lyrics Sanctuary */}
-      <div className="mx-auto max-w-4xl px-3 sm:px-6 lg:px-8 pt-4 sm:pt-7 pb-28 sm:pb-16">
+      <div className="mx-auto max-w-4xl px-2 sm:px-6 lg:px-8 pt-3 sm:pt-7 pb-28 sm:pb-16">
         <article
           aria-label={isMl ? "ഗാനത്തിന്റെ വരികൾ" : "Song lyrics"}
-          className="relative rounded-[28px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#FFFFFF]/96 dark:bg-[#0D1829]/95 shadow-[0_26px_70px_-28px_rgba(15,33,58,0.20)] dark:shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+          className="relative rounded-2xl sm:rounded-[28px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#FFFFFF]/96 dark:bg-[#0D1829]/95 shadow-[0_26px_70px_-28px_rgba(15,33,58,0.20)] dark:shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl"
         >
           {/* Visual Art Crown — Sunlit Arched Limestone Sanctuary with Song Title & Project Button Inside */}
-          <div className="relative min-h-[84px] sm:min-h-[104px] w-full bg-[#10213A] rounded-t-[28px]">
-            <div className="absolute inset-0 overflow-hidden rounded-t-[28px]">
+          <div className="relative min-h-[76px] sm:min-h-[104px] w-full bg-[#10213A] rounded-t-2xl sm:rounded-t-[28px]">
+            <div className="absolute inset-0 overflow-hidden rounded-t-2xl sm:rounded-t-[28px]">
               <img
                 src={sanctuaryBackdropImg}
                 alt=""
@@ -588,11 +588,11 @@ export function SongsView({
             </div>
 
             {/* Song Title & Settings Icon Button inside the Sanctuary Image */}
-            <div className="relative z-20 flex min-h-[84px] sm:min-h-[104px] items-end justify-between gap-4 px-5 py-3.5 sm:px-10 sm:py-4">
+            <div className="relative z-20 flex min-h-[76px] sm:min-h-[104px] items-end justify-between gap-3 sm:gap-4 px-3.5 py-3 sm:px-10 sm:py-4">
               {selectedSong ? (
                 <h1
                   data-testid="song-active-title"
-                  className={`text-xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] ${
+                  className={`text-lg sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-[1.28] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] ${
                     selectedSong.category === "malayalam"
                       ? "scripture-serif-ml"
                       : "font-display"
@@ -601,7 +601,7 @@ export function SongsView({
                   {activeSongNumber !== null && (
                     <span
                       data-testid="song-active-number"
-                      className="font-mono-tabular tabular-nums text-[#93C5FD] mr-2.5 sm:mr-3"
+                      className="font-mono-tabular tabular-nums text-[#93C5FD] mr-2 sm:mr-3"
                     >
                       {activeSongNumber}.
                     </span>
@@ -658,9 +658,9 @@ export function SongsView({
                 )}
               </div>
             ) : (
-              <div className="relative px-10 sm:px-14">
-                {/* Middle-Positioned Previous Song Button (<) */}
-                <div className="pointer-events-none absolute inset-y-2 left-1 sm:left-3 z-10 flex items-start">
+              <div className="relative px-2 sm:px-14">
+                {/* Middle-Positioned Previous Song Button (<) — Desktop/Tablet */}
+                <div className="pointer-events-none absolute inset-y-2 left-1 sm:left-3 z-10 hidden sm:flex items-start">
                   <button
                     type="button"
                     data-testid="song-prev-btn"
@@ -672,14 +672,14 @@ export function SongsView({
                       }
                     }}
                     aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
-                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
                   >
-                    <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
 
-                {/* Middle-Positioned Next Song Button (>) */}
-                <div className="pointer-events-none absolute inset-y-2 right-1 sm:right-3 z-10 flex items-start">
+                {/* Middle-Positioned Next Song Button (>) — Desktop/Tablet */}
+                <div className="pointer-events-none absolute inset-y-2 right-1 sm:right-3 z-10 hidden sm:flex items-start">
                   <button
                     type="button"
                     data-testid="song-next-btn"
@@ -691,9 +691,9 @@ export function SongsView({
                       }
                     }}
                     aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
-                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
                   >
-                    <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -709,6 +709,7 @@ export function SongsView({
                     <div
                       data-testid="song-lyrics-body"
                       className="space-y-2 sm:space-y-2.5"
+                      style={{ "--song-lyric-size": `${fontSize}px` } as CSSProperties}
                     >
                       {visibleStanzas.map((stanza, pos) => {
                         const parsedPrimary = stanza.primaryText
@@ -722,7 +723,7 @@ export function SongsView({
                           <div
                             key={`${selectedSong.id}-stanza-${stanza.idx}`}
                             data-stanza-parity={isAltStanza ? "alt" : "base"}
-                            className={`grid gap-3 sm:gap-6 rounded-xl px-3.5 py-2.5 sm:px-5 sm:py-3 transition-colors ${
+                            className={`grid gap-2.5 sm:gap-6 rounded-xl px-2.5 py-2.5 sm:px-5 sm:py-3 transition-colors ${
                               stanza.primaryText && stanza.secondaryText
                                 ? "grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#1E3A5F]/10 dark:md:divide-[#93C5FD]/12"
                                 : "grid-cols-1 max-w-3xl mx-auto"
@@ -734,8 +735,7 @@ export function SongsView({
                           >
                             {parsedPrimary && (
                               <p
-                                style={{ fontSize: `${fontSize}px` }}
-                                className={`whitespace-pre-line !leading-[1.65] ${
+                                className={`song-lyric-primary whitespace-pre-line ${
                                   isAltStanza
                                     ? "text-[#163B70] dark:text-[#CBE3FF]"
                                     : "text-[#0F213A] dark:text-[#F0F6FF]"
@@ -762,8 +762,7 @@ export function SongsView({
                             )}
                             {parsedSecondary && (
                               <p
-                                style={{ fontSize: `${Math.max(16, fontSize - 2)}px` }}
-                                className={`whitespace-pre-line !leading-[1.65] font-sans ${
+                                className={`song-lyric-secondary whitespace-pre-line font-sans ${
                                   isAltStanza
                                     ? "text-[#355A88] dark:text-[#A5C8ED]"
                                     : "text-[#3E5878] dark:text-[#BDD0E8]"
@@ -789,6 +788,49 @@ export function SongsView({
                           </div>
                         );
                       })}
+                    </div>
+
+                    {/* Compact Prev/Next Song Bar — Mobile only (keeps full lyric line width unobstructed) */}
+                    <div className="flex sm:hidden items-center justify-between gap-2 pt-3.5 mt-3 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/12">
+                      <button
+                        type="button"
+                        data-testid="song-prev-btn-mobile"
+                        disabled={!prevSongItem}
+                        onClick={() => {
+                          if (prevSongItem) {
+                            setSelectedSongId(prevSongItem.id);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
+                        aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
+                        className="inline-flex min-w-0 flex-1 items-center justify-start gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/16 bg-[#F4F8FD]/95 dark:bg-[#13233B]/90 px-3 py-2.5 text-sm font-medium text-[#0F213A] dark:text-[#F0F6FF] disabled:opacity-30 cursor-pointer transition-colors active:scale-[0.98]"
+                      >
+                        <ChevronLeft className="h-4 w-4 shrink-0 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
+                        <span className="truncate">{isMl ? "മുമ്പത്തെ" : "Previous"}</span>
+                      </button>
+
+                      {currentSongIndex >= 0 && items.length > 0 && (
+                        <span className="shrink-0 font-mono-tabular tabular-nums text-xs font-medium text-[#3E5878] dark:text-[#93C5FD]/75 px-1.5">
+                          {currentSongIndex + 1}/{items.length}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        data-testid="song-next-btn-mobile"
+                        disabled={!nextSongItem}
+                        onClick={() => {
+                          if (nextSongItem) {
+                            setSelectedSongId(nextSongItem.id);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
+                        aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
+                        className="inline-flex min-w-0 flex-1 items-center justify-end gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/16 bg-[#F4F8FD]/95 dark:bg-[#13233B]/90 px-3 py-2.5 text-sm font-medium text-[#0F213A] dark:text-[#F0F6FF] disabled:opacity-30 cursor-pointer transition-colors active:scale-[0.98]"
+                      >
+                        <span className="truncate">{isMl ? "അടുത്തത്" : "Next"}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
+                      </button>
                     </div>
                   </motion.div>
                 </AnimatePresence>
