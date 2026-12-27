@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { Locale } from "../types/bible";
+import type { Locale, ThemeMode } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
-import { Bookmark, ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Loader2, Music, Pause, Play, Search, Settings, X } from "lucide-react";
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
-import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
+import { SongsSettingsDrawer } from "./songs/SongsSettingsDrawer";
 import { YouTubeSignLink } from "./songs/YouTubeSignLink";
 import {
   fetchSongDetailOfflineAware,
@@ -38,9 +38,26 @@ import {
 import { parseSongStanza } from "../lib/songs-stanza";
 import { buildSongDetailFields } from "../lib/songs-details";
 import { useMalayalamFont } from "../hooks/useMalayalamFont";
+import {
+  DEFAULT_SONGS_PREFERENCES,
+  buildSongsBackupJson,
+  computeCapoShapeKey,
+  formatSongLyricsForCopy,
+  getLineHeightForSpacing,
+  loadSongsPreferences,
+  loadStageAdjustmentsMap,
+  parseSongsBackupJson,
+  resolveSongsThemeTokens,
+  saveSongsPreferences,
+  saveStageAdjustmentsMap,
+  transposeMusicalKey,
+  type SongStageAdjustment,
+  type SongsUserPreferences,
+} from "../lib/songs-settings";
 
 interface Props {
   locale: Locale;
+  appTheme?: ThemeMode;
   activeSection?: SongsNavSection;
   onChangeSection?: (section: SongsNavSection) => void;
   homeOpenNonce?: number;
@@ -68,6 +85,7 @@ function loadSavedSongIds(): number[] {
 
 export function SongsView({
   locale,
+  appTheme = "light",
   activeSection = "all",
   onChangeSection,
   homeOpenNonce = 0,
@@ -79,6 +97,24 @@ export function SongsView({
   const isMl = locale === "ml";
   const prefersReducedMotion = useReducedMotion();
   const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
+
+  const [preferences, setPreferences] = useState<SongsUserPreferences>(() =>
+    loadSongsPreferences()
+  );
+  const [stageAdjustmentsMap, setStageAdjustmentsMap] = useState<
+    Record<string, SongStageAdjustment>
+  >(() => loadStageAdjustmentsMap());
+  const [autoScrollActive, setAutoScrollActive] = useState<boolean>(false);
+  const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
+  const wakeLockSupported =
+    typeof navigator !== "undefined" && "wakeLock" in navigator;
+  const [metronomeActive, setMetronomeActive] = useState<boolean>(false);
+  const [metronomeBeat, setMetronomeBeat] = useState<number>(0);
+  const [metronomeSoundOn, setMetronomeSoundOn] = useState<boolean>(true);
+  const [importStatus, setImportStatus] = useState<"idle" | "success" | "error">("idle");
+  const tapTimestampsRef = useRef<number[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const stanzaRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const [savedIds, setSavedIds] = useState<number[]>(() => loadSavedSongIds());
   const initialNavState = useMemo(
@@ -126,9 +162,40 @@ export function SongsView({
   const [selectedSong, setSelectedSong] = useState<SongDetail | null>(() => initialSongDetail);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
 
-  const [scriptMode, setScriptMode] = useState<ScriptMode>("primary");
-  const [fontSize, setFontSize] = useState<number>(21);
+  const scriptMode = preferences.scriptMode;
+  const fontSize = preferences.fontSize;
   const [copied, setCopied] = useState<boolean>(false);
+
+  const updatePreferences = useCallback((patch: Partial<SongsUserPreferences>) => {
+    setPreferences((prev) => {
+      const next = { ...prev, ...patch };
+      saveSongsPreferences(next);
+      return next;
+    });
+  }, []);
+
+  const resetDisplayPreferences = useCallback(() => {
+    updatePreferences({
+      scriptMode: DEFAULT_SONGS_PREFERENCES.scriptMode,
+      fontSize: DEFAULT_SONGS_PREFERENCES.fontSize,
+      textAlign: DEFAULT_SONGS_PREFERENCES.textAlign,
+      lineSpacing: DEFAULT_SONGS_PREFERENCES.lineSpacing,
+      fontWeight: DEFAULT_SONGS_PREFERENCES.fontWeight,
+      readerTheme: DEFAULT_SONGS_PREFERENCES.readerTheme,
+      cardStyle: DEFAULT_SONGS_PREFERENCES.cardStyle,
+      focusHeader: DEFAULT_SONGS_PREFERENCES.focusHeader,
+      showStanzaNumbers: DEFAULT_SONGS_PREFERENCES.showStanzaNumbers,
+      showVerseJumpBar: DEFAULT_SONGS_PREFERENCES.showVerseJumpBar,
+    });
+  }, [updatePreferences]);
+
+  const resetAllPreferences = useCallback(() => {
+    const fresh = { ...DEFAULT_SONGS_PREFERENCES };
+    setPreferences(fresh);
+    saveSongsPreferences(fresh);
+    setAutoScrollActive(false);
+    setMetronomeActive(false);
+  }, []);
   const [worshipSetlist, setWorshipSetlist] = useState<SongSummary[]>(() => {
     const allowed = new Set(["malayalam", "sunday-school", "english"]);
     const loaded = loadWorshipSetlist();
@@ -220,6 +287,83 @@ export function SongsView({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [projectorConsoleOpen, searchModalOpen]);
+
+  // Screen Wake Lock when keeping screen awake on stage
+  useEffect(() => {
+    if (!preferences.keepScreenAwake || !wakeLockSupported) {
+      setWakeLockActive(false);
+      return;
+    }
+    let released = false;
+    let sentinel: WakeLockSentinel | null = null;
+    const navWithWake = navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinel> };
+    };
+
+    const requestLock = async () => {
+      try {
+        if (!navWithWake.wakeLock) return;
+        sentinel = await navWithWake.wakeLock.request("screen");
+        if (!released) {
+          setWakeLockActive(true);
+        } else {
+          void sentinel.release().catch(() => undefined);
+        }
+      } catch {
+        if (!released) setWakeLockActive(false);
+      }
+    };
+
+    void requestLock();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && preferences.keepScreenAwake) {
+        void requestLock();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      released = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      setWakeLockActive(false);
+      if (sentinel) {
+        void sentinel.release().catch(() => undefined);
+      }
+    };
+  }, [preferences.keepScreenAwake, wakeLockSupported]);
+
+  // Smooth Auto-Scroll Prompter Loop
+  useEffect(() => {
+    if (!autoScrollActive) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let carry = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      const pxPerSec = 34 * preferences.autoScrollSpeed;
+      carry += pxPerSec * dt;
+      if (carry >= 1) {
+        const step = Math.floor(carry);
+        carry -= step;
+        const maxY = document.documentElement.scrollHeight - window.innerHeight;
+        if (window.scrollY >= maxY - 2) {
+          setAutoScrollActive(false);
+          return;
+        }
+        window.scrollBy(0, step);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [autoScrollActive, preferences.autoScrollSpeed]);
+
+  // Stop auto-scroll when switching songs
+  useEffect(() => {
+    setAutoScrollActive(false);
+  }, [selectedSongId]);
 
   useEffect(() => {
     onCountsChange?.({
@@ -421,6 +565,154 @@ export function SongsView({
       ? items[currentSongIndex + 1]
       : null;
 
+  const activeStageAdjustment: SongStageAdjustment = useMemo(() => {
+    if (!selectedSongId) return { transpose: 0, capo: 0, bpm: 92 };
+    const stored = stageAdjustmentsMap[String(selectedSongId)];
+    return {
+      transpose: stored?.transpose ?? 0,
+      capo: stored?.capo ?? 0,
+      bpm: stored?.bpm ?? 92,
+    };
+  }, [selectedSongId, stageAdjustmentsMap]);
+
+  const updateStageAdjustment = useCallback(
+    (patch: Partial<SongStageAdjustment>) => {
+      if (!selectedSongId) return;
+      setStageAdjustmentsMap((prev) => {
+        const key = String(selectedSongId);
+        const current = prev[key] || { transpose: 0, capo: 0, bpm: 92 };
+        const nextMap = {
+          ...prev,
+          [key]: { ...current, ...patch },
+        };
+        saveStageAdjustmentsMap(nextMap);
+        return nextMap;
+      });
+    },
+    [selectedSongId]
+  );
+
+  const resetStageAdjustment = useCallback(() => {
+    updateStageAdjustment({ transpose: 0, capo: 0 });
+  }, [updateStageAdjustment]);
+
+  const metronomeBpm = activeStageAdjustment.bpm ?? 92;
+
+  const playMetronomeClick = useCallback(
+    (accent: boolean) => {
+      if (!metronomeSoundOn || typeof window === "undefined") return;
+      try {
+        const Ctx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtxRef.current) {
+          audioCtxRef.current = new Ctx();
+        }
+        const ctx = audioCtxRef.current;
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => undefined);
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(accent ? 1050 : 760, ctx.currentTime);
+        gain.gain.setValueAtTime(accent ? 0.18 : 0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.05);
+      } catch {
+        // Ignore audio playback errors if blocked by autoplay policy
+      }
+    },
+    [metronomeSoundOn]
+  );
+
+  useEffect(() => {
+    if (!metronomeActive) {
+      setMetronomeBeat(0);
+      return;
+    }
+    let beatIdx = 0;
+    setMetronomeBeat(0);
+    playMetronomeClick(true);
+    const intervalMs = Math.max(250, Math.round(60000 / metronomeBpm));
+    const timer = window.setInterval(() => {
+      beatIdx = (beatIdx + 1) % 4;
+      setMetronomeBeat(beatIdx);
+      playMetronomeClick(beatIdx === 0);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [metronomeActive, metronomeBpm, playMetronomeClick]);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => undefined);
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleTapTempo = useCallback(() => {
+    const now = performance.now();
+    const recent = tapTimestampsRef.current.filter((t) => now - t < 2400);
+    recent.push(now);
+    tapTimestampsRef.current = recent.slice(-6);
+    if (recent.length >= 2) {
+      const intervals: number[] = [];
+      for (let i = 1; i < recent.length; i++) {
+        intervals.push(recent[i] - recent[i - 1]);
+      }
+      const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      const nextBpm = Math.max(40, Math.min(200, Math.round(60000 / avgMs)));
+      updateStageAdjustment({ bpm: nextBpm });
+    }
+  }, [updateStageAdjustment]);
+
+  // Keyboard Arrow Navigation between Previous / Next Song
+  useEffect(() => {
+    if (!preferences.keyboardArrowNav) return;
+    const onArrowKey = (e: KeyboardEvent) => {
+      if (searchModalOpen || settingsDrawerOpen || projectorConsoleOpen) return;
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (inInput) return;
+
+      if (e.key === "ArrowLeft" && prevSongItem) {
+        e.preventDefault();
+        setSelectedSongId(prevSongItem.id);
+        if (preferences.autoScrollTopOnNav) {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } else if (e.key === "ArrowRight" && nextSongItem) {
+        e.preventDefault();
+        setSelectedSongId(nextSongItem.id);
+        if (preferences.autoScrollTopOnNav) {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }
+    };
+    window.addEventListener("keydown", onArrowKey);
+    return () => window.removeEventListener("keydown", onArrowKey);
+  }, [
+    preferences.keyboardArrowNav,
+    preferences.autoScrollTopOnNav,
+    searchModalOpen,
+    settingsDrawerOpen,
+    projectorConsoleOpen,
+    prevSongItem,
+    nextSongItem,
+  ]);
+
   function handleResetFilters() {
     setSearchInput("");
     setDebouncedQuery("");
@@ -431,29 +723,28 @@ export function SongsView({
     onChangeSection?.("all");
   }
 
+  const effectiveSongKey = useMemo(() => {
+    const rawKey = selectedSong?.key?.trim() || "";
+    if (!rawKey) return "";
+    const sounded = transposeMusicalKey(rawKey, activeStageAdjustment.transpose);
+    if (activeStageAdjustment.capo > 0) {
+      const shape = computeCapoShapeKey(sounded, activeStageAdjustment.capo);
+      return `${sounded} · Capo ${activeStageAdjustment.capo} (${shape})`;
+    }
+    return sounded;
+  }, [selectedSong?.key, activeStageAdjustment.transpose, activeStageAdjustment.capo]);
+
   function handleCopyLyrics() {
     if (!selectedSong) return;
-    const header =
-      selectedSong.nativeTitle && selectedSong.nativeTitle !== selectedSong.title
-        ? `${selectedSong.nativeTitle} (${selectedSong.title})`
-        : selectedSong.title;
-
-    const blocks: string[] = [];
-    for (let i = 0; i < slideCount; i++) {
-      const p = selectedSong.slides[i]?.trim() || "";
-      const s = selectedSong.slidesSecondary[i]?.trim() || "";
-      if (scriptMode === "primary") {
-        if (p) blocks.push(p);
-      } else if (scriptMode === "secondary" && hasDualScript) {
-        if (s) blocks.push(s);
-      } else {
-        const joined = [p, s].filter(Boolean).join("\n");
-        if (joined) blocks.push(joined);
-      }
-    }
+    const text = formatSongLyricsForCopy(selectedSong, {
+      scriptMode,
+      copyFormat: preferences.copyFormat,
+      hasDualScript,
+      effectiveKey: effectiveSongKey || selectedSong.key,
+    });
 
     navigator.clipboard
-      ?.writeText(`${header}\n\n${blocks.join("\n\n")}`)
+      ?.writeText(text)
       .then(() => {
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
@@ -463,7 +754,52 @@ export function SongsView({
       });
   }
 
+  const handleExportBackup = useCallback(() => {
+    const json = buildSongsBackupJson(savedIds, preferences);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sbn-songs-backup.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [savedIds, preferences]);
+
+  const handleImportBackupFile = useCallback((file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      const parsed = parseSongsBackupJson(text);
+      if (!parsed) {
+        setImportStatus("error");
+        return;
+      }
+      setSavedIds(parsed.savedIds);
+      try {
+        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(parsed.savedIds));
+      } catch {
+        // Ignore storage errors
+      }
+      if (parsed.preferences) {
+        setPreferences((prev) => {
+          const next = { ...prev, ...parsed.preferences };
+          saveSongsPreferences(next);
+          return next;
+        });
+      }
+      setImportStatus("success");
+      window.setTimeout(() => setImportStatus("idle"), 3500);
+    };
+    reader.onerror = () => setImportStatus("error");
+    reader.readAsText(file);
+  }, []);
+
   const isSelectedSaved = selectedSong ? savedIds.includes(selectedSong.id) : false;
+  const isSelectedInSetlist = selectedSong
+    ? worshipSetlist.some((s) => s.id === selectedSong.id)
+    : false;
 
   const selectedSongSummary: SongSummary | null = selectedSong
     ? {
@@ -497,12 +833,18 @@ export function SongsView({
           (currentSongIndex >= 0 ? (page - 1) * 40 + currentSongIndex + 1 : null))
     : null;
 
-  const songDetailFields = useMemo(
-    () =>
-      selectedSong
-        ? buildSongDetailFields(selectedSong, slideCount, locale)
-        : [],
-    [selectedSong, slideCount, locale]
+  const songDetailFields = useMemo(() => {
+    if (!selectedSong) return [];
+    const adjustedSong =
+      effectiveSongKey && selectedSong.key
+        ? { ...selectedSong, key: effectiveSongKey }
+        : selectedSong;
+    return buildSongDetailFields(adjustedSong, slideCount, locale);
+  }, [selectedSong, effectiveSongKey, slideCount, locale]);
+
+  const themeTokens = useMemo(
+    () => resolveSongsThemeTokens(preferences.readerTheme, appTheme),
+    [preferences.readerTheme, appTheme]
   );
 
   const visibleStanzas = useMemo(() => {
@@ -588,45 +930,60 @@ export function SongsView({
       <div className="mx-auto max-w-4xl px-2 sm:px-6 lg:px-8 pt-3 sm:pt-7 pb-28 sm:pb-16">
         <article
           aria-label={isMl ? "ഗാനത്തിന്റെ വരികൾ" : "Song lyrics"}
-          className="relative rounded-2xl sm:rounded-[28px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#FFFFFF]/96 dark:bg-[#0D1829]/95 shadow-[0_26px_70px_-28px_rgba(15,33,58,0.20)] dark:shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+          data-reader-theme={preferences.readerTheme}
+          data-card-style={preferences.cardStyle}
+          data-text-align={preferences.textAlign}
+          style={themeTokens.articleStyle}
+          className="relative rounded-2xl sm:rounded-[28px] border border-[#1E3A5F]/12 dark:border-[#93C5FD]/14 bg-[#FFFFFF]/96 dark:bg-[#0D1829]/95 shadow-[0_26px_70px_-28px_rgba(15,33,58,0.20)] dark:shadow-[0_30px_80px_-24px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-colors"
         >
-          {/* Visual Art Crown — Sunlit Arched Limestone Sanctuary with Song Title & Project Button Inside */}
-          <div className="relative min-h-[76px] sm:min-h-[104px] w-full bg-[#10213A] rounded-t-2xl sm:rounded-t-[28px]">
+          {/* Visual Art Crown — Sunlit Arched Limestone Sanctuary (or Compact Focus Strip) */}
+          <div
+            data-testid="songs-hero-header"
+            className={`relative w-full bg-[#10213A] rounded-t-2xl sm:rounded-t-[28px] transition-all ${
+              preferences.focusHeader
+                ? "min-h-[54px] sm:min-h-[64px]"
+                : "min-h-[76px] sm:min-h-[104px]"
+            }`}
+          >
             <div className="absolute inset-0 overflow-hidden rounded-t-2xl sm:rounded-t-[28px]">
-              <img
-                src={sanctuaryBackdropImg}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                loading="eager"
-                decoding="async"
-                className="h-full w-full object-cover object-center scale-[1.02] transition-transform duration-700"
-              />
-              {/* Measured atmospheric scrim ensuring crisp AA/AAA white text contrast */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081222]/90 via-[#0E203C]/55 to-[#0B1930]/35"
-              />
-              {/* Delicate geometric stave & arch vector overlay */}
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 800 120"
-                preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-0 h-full w-full text-white/15"
-              >
-                <path
-                  d="M0 84 Q 200 54, 400 84 T 800 84"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1"
-                />
-                <path
-                  d="M0 94 Q 200 64, 400 94 T 800 94"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="0.75"
-                />
-              </svg>
+              {!preferences.focusHeader && (
+                <>
+                  <img
+                    src={sanctuaryBackdropImg}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    loading="eager"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center scale-[1.02] transition-transform duration-700"
+                  />
+                  {/* Measured atmospheric scrim ensuring crisp AA/AAA white text contrast */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#081222]/90 via-[#0E203C]/55 to-[#0B1930]/35"
+                  />
+                  {/* Delicate geometric stave & arch vector overlay */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 800 120"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 h-full w-full text-white/15"
+                  >
+                    <path
+                      d="M0 84 Q 200 54, 400 84 T 800 84"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1"
+                    />
+                    <path
+                      d="M0 94 Q 200 64, 400 94 T 800 94"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="0.75"
+                    />
+                  </svg>
+                </>
+              )}
               {/* Bottom 10% accent hairline */}
               <div
                 aria-hidden="true"
@@ -635,7 +992,13 @@ export function SongsView({
             </div>
 
             {/* Song Title & Far-Right Icon Actions (Save & Settings) inside the Sanctuary Image */}
-            <div className="relative z-20 flex min-h-[76px] sm:min-h-[104px] items-end justify-between gap-2.5 sm:gap-4 pl-3.5 pr-2 py-2.5 sm:pl-10 sm:pr-3.5 sm:py-3.5">
+            <div
+              className={`relative z-20 flex items-end justify-between gap-2.5 sm:gap-4 pl-3.5 pr-2 sm:pl-10 sm:pr-3.5 ${
+                preferences.focusHeader
+                  ? "min-h-[54px] sm:min-h-[64px] py-2 sm:py-2.5 items-center"
+                  : "min-h-[76px] sm:min-h-[104px] py-2.5 sm:py-3.5"
+              }`}
+            >
               {selectedSong ? (
                 <h1
                   data-testid="song-active-title"
@@ -753,7 +1116,9 @@ export function SongsView({
                     onClick={() => {
                       if (prevSongItem) {
                         setSelectedSongId(prevSongItem.id);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        if (preferences.autoScrollTopOnNav) {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
                       }
                     }}
                     aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
@@ -772,7 +1137,9 @@ export function SongsView({
                     onClick={() => {
                       if (nextSongItem) {
                         setSelectedSongId(nextSongItem.id);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        if (preferences.autoScrollTopOnNav) {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
                       }
                     }}
                     aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
@@ -790,55 +1157,178 @@ export function SongsView({
                     exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: ARCHIVE_EASE }}
                   >
+                    {/* Optional Stanza Quick-Jump Bar & Stage Key Readout */}
+                    {(preferences.showVerseJumpBar && parsedStanzas.items.length > 1) ||
+                    activeStageAdjustment.transpose !== 0 ||
+                    activeStageAdjustment.capo > 0 ? (
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12">
+                        {preferences.showVerseJumpBar && parsedStanzas.items.length > 1 ? (
+                          <div
+                            data-testid="song-verse-jump-bar"
+                            className="flex flex-wrap items-center gap-1.5"
+                          >
+                            {parsedStanzas.items.map((stanza, pos) => {
+                              const label = stanza.parsedPrimary?.stanzaNumber
+                                ? `V${stanza.parsedPrimary.stanzaNumber}`
+                                : pos === 0
+                                  ? isMl
+                                    ? "പല്ലവി"
+                                    : "Chorus"
+                                  : `S${pos + 1}`;
+                              return (
+                                <button
+                                  key={stanza.idx}
+                                  type="button"
+                                  onClick={() => {
+                                    stanzaRefs.current[stanza.idx]?.scrollIntoView({
+                                      behavior: "smooth",
+                                      block: "center",
+                                    });
+                                  }}
+                                  className="rounded-lg border border-[#1E3A5F]/15 dark:border-[#93C5FD]/18 bg-[#F4F8FD] dark:bg-[#13233B] px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#1D4ED8] hover:text-white dark:hover:bg-[#38BDF8] dark:hover:text-[#071120] cursor-pointer transition-colors"
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <span />
+                        )}
+
+                        {(activeStageAdjustment.transpose !== 0 ||
+                          activeStageAdjustment.capo > 0) && (
+                          <button
+                            type="button"
+                            data-testid="song-stage-key-indicator"
+                            onClick={() => setSettingsDrawerOpen(true)}
+                            className="font-mono-tabular text-xs font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline cursor-pointer tabular-nums"
+                          >
+                            {effectiveSongKey ||
+                              `${activeStageAdjustment.transpose > 0 ? `+${activeStageAdjustment.transpose}` : activeStageAdjustment.transpose} st${
+                                activeStageAdjustment.capo > 0
+                                  ? ` · Capo ${activeStageAdjustment.capo}`
+                                  : ""
+                              }`}
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
+
                     {/* Rhythmic Stanza Layout — Uniform Aligned Lines */}
                     <div
                       data-testid="song-lyrics-body"
-                      className="space-y-2.5 sm:space-y-3"
-                      style={{ "--song-lyric-size": `${fontSize}px` } as CSSProperties}
+                      className={
+                        preferences.cardStyle === "minimal"
+                          ? "divide-y divide-[#1E3A5F]/10 dark:divide-[#93C5FD]/12"
+                          : "space-y-2.5 sm:space-y-3"
+                      }
+                      style={
+                        {
+                          "--song-lyric-size": `${fontSize}px`,
+                          "--song-lyric-line-height": String(
+                            getLineHeightForSpacing(preferences.lineSpacing)
+                          ),
+                          "--song-lyric-weight":
+                            preferences.fontWeight === "semibold" ? "600" : "400",
+                        } as CSSProperties
+                      }
                     >
                       {parsedStanzas.items.map((stanza, pos) => {
                         const { parsedPrimary, parsedSecondary } = stanza;
                         const isAltStanza = pos % 2 === 1;
                         const isDualColumn = Boolean(parsedPrimary && parsedSecondary);
+                        const isCentered = preferences.textAlign === "center";
+                        const showNumbers = preferences.showStanzaNumbers;
+
+                        const cardSurfaceClass =
+                          preferences.cardStyle === "minimal"
+                            ? "px-2 py-3.5 sm:px-4 sm:py-4 border-transparent bg-transparent rounded-none"
+                            : preferences.cardStyle === "contrast"
+                              ? `rounded-xl px-3.5 py-3 sm:px-6 sm:py-4 border-2 ${
+                                  isAltStanza
+                                    ? "bg-[#E6EFFB]/95 dark:bg-[#172A47] border-[#1D4ED8]/28 dark:border-[#38BDF8]/35"
+                                    : "bg-white dark:bg-[#0B1524] border-[#1E3A5F]/20 dark:border-[#93C5FD]/25"
+                                }`
+                              : `rounded-xl px-3.5 py-3 sm:px-6 sm:py-4 ${
+                                  isAltStanza
+                                    ? "bg-[#EEF4FC]/85 dark:bg-[#14253F]/80 border border-[#1D4ED8]/[0.09] dark:border-[#38BDF8]/[0.14]"
+                                    : "bg-[#FAFBFD]/70 dark:bg-[#101D32]/50 border border-[#1E3A5F]/[0.05] dark:border-[#93C5FD]/[0.06]"
+                                }`;
+
+                        const inlineCardStyle = themeTokens.isForcedTheme
+                          ? preferences.cardStyle === "minimal"
+                            ? { backgroundColor: "transparent" }
+                            : isAltStanza
+                              ? themeTokens.altCardStyle
+                              : themeTokens.baseCardStyle
+                          : undefined;
+
                         return (
                           <div
                             key={`${selectedSong.id}-stanza-${stanza.idx}`}
+                            ref={(el) => {
+                              stanzaRefs.current[stanza.idx] = el;
+                            }}
                             data-stanza-parity={isAltStanza ? "alt" : "base"}
-                            className={`grid gap-3 sm:gap-6 rounded-xl px-3.5 py-3 sm:px-6 sm:py-4 text-left transition-colors ${
+                            style={inlineCardStyle}
+                            className={`grid gap-3 sm:gap-6 transition-colors ${
+                              isCentered ? "text-center" : "text-left"
+                            } ${
                               isDualColumn
                                 ? "grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#1E3A5F]/10 dark:md:divide-[#93C5FD]/12"
                                 : "grid-cols-1"
-                            } ${
-                              isAltStanza
-                                ? "bg-[#EEF4FC]/85 dark:bg-[#14253F]/80 border border-[#1D4ED8]/[0.09] dark:border-[#38BDF8]/[0.14]"
-                                : "bg-[#FAFBFD]/70 dark:bg-[#101D32]/50 border border-[#1E3A5F]/[0.05] dark:border-[#93C5FD]/[0.06]"
-                            }`}
+                            } ${cardSurfaceClass}`}
                           >
                             {parsedPrimary && (
                               <p
+                                style={
+                                  themeTokens.isForcedTheme && themeTokens.primaryTextColor
+                                    ? { color: themeTokens.primaryTextColor }
+                                    : undefined
+                                }
                                 className={`song-lyric-primary relative ${
-                                  parsedStanzas.hasPrimaryNumbers ? "pl-7 sm:pl-9" : ""
+                                  showNumbers &&
+                                  !isCentered &&
+                                  parsedStanzas.hasPrimaryNumbers
+                                    ? "pl-7 sm:pl-9"
+                                    : ""
                                 } ${
-                                  isDualColumn ? "md:pr-5" : ""
+                                  isDualColumn && !isCentered ? "md:pr-5" : ""
                                 } ${
-                                  isAltStanza
-                                    ? "text-[#163B70] dark:text-[#CBE3FF]"
-                                    : "text-[#0F213A] dark:text-[#F0F6FF]"
+                                  themeTokens.isForcedTheme
+                                    ? ""
+                                    : isAltStanza
+                                      ? "text-[#163B70] dark:text-[#CBE3FF]"
+                                      : "text-[#0F213A] dark:text-[#F0F6FF]"
                                 } ${
                                   selectedSong.category === "malayalam"
                                     ? "scripture-serif-ml"
                                     : "font-serif-en"
                                 }`}
                               >
-                                {parsedPrimary.stanzaNumber && (
+                                {showNumbers && parsedPrimary.stanzaNumber && (
                                   <span
-                                    className={`absolute left-0 top-0 w-5 sm:w-7 text-right font-sans font-semibold tabular-nums select-none ${
-                                      isAltStanza
-                                        ? "text-[#0284C7] dark:text-[#7DD3FC]"
-                                        : "text-[#1D4ED8] dark:text-[#38BDF8]"
+                                    style={
+                                      themeTokens.isForcedTheme && themeTokens.numberAccentColor
+                                        ? { color: themeTokens.numberAccentColor }
+                                        : undefined
+                                    }
+                                    className={`${
+                                      isCentered
+                                        ? "block mb-1 font-sans text-xs font-bold tracking-wider"
+                                        : "absolute left-0 top-0 w-5 sm:w-7 text-right font-sans font-semibold"
+                                    } tabular-nums select-none ${
+                                      themeTokens.isForcedTheme
+                                        ? ""
+                                        : isAltStanza
+                                          ? "text-[#0284C7] dark:text-[#7DD3FC]"
+                                          : "text-[#1D4ED8] dark:text-[#38BDF8]"
                                     }`}
                                   >
-                                    {parsedPrimary.stanzaNumber}.
+                                    {isCentered
+                                      ? `— ${parsedPrimary.stanzaNumber} —`
+                                      : `${parsedPrimary.stanzaNumber}.`}
                                   </span>
                                 )}
                                 {parsedPrimary.lines.map((line, lineIdx) => (
@@ -850,31 +1340,55 @@ export function SongsView({
                             )}
                             {parsedSecondary && (
                               <p
+                                style={
+                                  themeTokens.isForcedTheme && themeTokens.secondaryTextColor
+                                    ? { color: themeTokens.secondaryTextColor }
+                                    : undefined
+                                }
                                 className={`song-lyric-secondary relative font-sans ${
-                                  isDualColumn
-                                    ? parsedStanzas.hasSecondaryNumbers
-                                      ? "pl-7 sm:pl-9 md:pl-[3.75rem]"
-                                      : "md:pl-6"
-                                    : parsedStanzas.hasSecondaryNumbers
-                                      ? "pl-7 sm:pl-9"
+                                  isCentered
+                                    ? isDualColumn
+                                      ? "md:pl-5"
                                       : ""
+                                    : isDualColumn
+                                      ? showNumbers && parsedStanzas.hasSecondaryNumbers
+                                        ? "pl-7 sm:pl-9 md:pl-[3.75rem]"
+                                        : "md:pl-6"
+                                      : showNumbers && parsedStanzas.hasSecondaryNumbers
+                                        ? "pl-7 sm:pl-9"
+                                        : ""
                                 } ${
-                                  isAltStanza
-                                    ? "text-[#355A88] dark:text-[#A5C8ED]"
-                                    : "text-[#3E5878] dark:text-[#BDD0E8]"
+                                  themeTokens.isForcedTheme
+                                    ? ""
+                                    : isAltStanza
+                                      ? "text-[#355A88] dark:text-[#A5C8ED]"
+                                      : "text-[#3E5878] dark:text-[#BDD0E8]"
                                 }`}
                               >
-                                {parsedSecondary.stanzaNumber && (
+                                {showNumbers && parsedSecondary.stanzaNumber && (
                                   <span
-                                    className={`absolute left-0 top-0 ${
-                                      isDualColumn ? "md:left-6" : ""
-                                    } w-5 sm:w-7 text-right font-semibold tabular-nums select-none ${
-                                      isAltStanza
-                                        ? "text-[#0284C7] dark:text-[#7DD3FC]"
-                                        : "text-[#1D4ED8] dark:text-[#38BDF8]"
+                                    style={
+                                      themeTokens.isForcedTheme && themeTokens.numberAccentColor
+                                        ? { color: themeTokens.numberAccentColor }
+                                        : undefined
+                                    }
+                                    className={`${
+                                      isCentered
+                                        ? "block mb-1 text-xs font-bold tracking-wider"
+                                        : `absolute left-0 top-0 ${
+                                            isDualColumn ? "md:left-6" : ""
+                                          } w-5 sm:w-7 text-right font-semibold`
+                                    } tabular-nums select-none ${
+                                      themeTokens.isForcedTheme
+                                        ? ""
+                                        : isAltStanza
+                                          ? "text-[#0284C7] dark:text-[#7DD3FC]"
+                                          : "text-[#1D4ED8] dark:text-[#38BDF8]"
                                     }`}
                                   >
-                                    {parsedSecondary.stanzaNumber}.
+                                    {isCentered
+                                      ? `— ${parsedSecondary.stanzaNumber} —`
+                                      : `${parsedSecondary.stanzaNumber}.`}
                                   </span>
                                 )}
                                 {parsedSecondary.lines.map((line, lineIdx) => (
@@ -889,56 +1403,98 @@ export function SongsView({
                       })}
                     </div>
 
-                    {/* Song Details Footer (excludes title; uses YouTube sign link) */}
-                    <footer
-                      data-testid="song-details-footer"
-                      className="mt-5 sm:mt-7 pt-4 sm:pt-5 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/14 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-[#5B7597] dark:text-[#7E99BC]">
-                          {isMl ? "ഗാന വിവരങ്ങൾ" : "Song Details"}
-                        </h2>
-                        <YouTubeSignLink
-                          url={selectedSong.youtubeUrl}
-                          locale={locale}
-                          testId="song-youtube-link"
-                        />
-                      </div>
-
-                      <dl className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(135px,1fr))] gap-2 sm:gap-2.5 text-xs">
-                        {songDetailFields.map((field) => (
-                          <div
-                            key={field.id}
-                            data-testid={`song-detail-${field.id}`}
-                            className="rounded-xl border border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#F8FAFD] dark:bg-[#112036]/70 px-3 py-2 min-w-0"
+                    {/* Song Details Footer (configurable via Settings, excludes title; uses YouTube sign link) */}
+                    {preferences.showSongDetails && (
+                      <footer
+                        data-testid="song-details-footer"
+                        className="mt-5 sm:mt-7 pt-4 sm:pt-5 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/14 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <h2
+                            style={
+                              themeTokens.isForcedTheme && themeTokens.secondaryTextColor
+                                ? { color: themeTokens.secondaryTextColor }
+                                : undefined
+                            }
+                            className="text-xs font-bold uppercase tracking-[0.12em] text-[#5B7597] dark:text-[#7E99BC]"
                           >
-                            <dt className="text-[11px] font-medium text-[#5B7597] dark:text-[#7E99BC]">
-                              {field.label}
-                            </dt>
-                            <dd
-                              className={`mt-0.5 truncate font-semibold text-[#0F213A] dark:text-[#F0F6FF] ${
-                                field.mono ? "font-mono-tabular tabular-nums" : ""
-                              }`}
-                              title={field.value}
-                            >
-                              {field.value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-
-                      {selectedSong.notes?.trim() && (
-                        <div
-                          data-testid="song-detail-notes"
-                          className="rounded-xl border border-[#1E3A5F]/8 dark:border-[#93C5FD]/10 bg-[#FAFBFD] dark:bg-[#101D32]/50 px-3 py-2 text-xs leading-relaxed text-[#445D7E] dark:text-[#9DB6D8]"
-                        >
-                          <span className="font-semibold text-[#0F213A] dark:text-[#F0F6FF] mr-1.5">
-                            {isMl ? "കുറിപ്പ്:" : "Notes:"}
-                          </span>
-                          <span>{selectedSong.notes.trim()}</span>
+                            {isMl ? "ഗാന വിവരങ്ങൾ" : "Song Details"}
+                          </h2>
+                          <YouTubeSignLink
+                            url={selectedSong.youtubeUrl}
+                            locale={locale}
+                            testId="song-youtube-link"
+                          />
                         </div>
-                      )}
-                    </footer>
+
+                        <dl className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(135px,1fr))] gap-2 sm:gap-2.5 text-xs">
+                          {songDetailFields.map((field) => (
+                            <div
+                              key={field.id}
+                              data-testid={`song-detail-${field.id}`}
+                              style={
+                                themeTokens.isForcedTheme ? themeTokens.baseCardStyle : undefined
+                              }
+                              className="rounded-xl border border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#F8FAFD] dark:bg-[#112036]/70 px-3 py-2 min-w-0"
+                            >
+                              <dt
+                                style={
+                                  themeTokens.isForcedTheme && themeTokens.secondaryTextColor
+                                    ? { color: themeTokens.secondaryTextColor }
+                                    : undefined
+                                }
+                                className="text-[11px] font-medium text-[#5B7597] dark:text-[#7E99BC]"
+                              >
+                                {field.label}
+                              </dt>
+                              <dd
+                                style={
+                                  themeTokens.isForcedTheme && themeTokens.primaryTextColor
+                                    ? { color: themeTokens.primaryTextColor }
+                                    : undefined
+                                }
+                                className={`mt-0.5 truncate font-semibold text-[#0F213A] dark:text-[#F0F6FF] ${
+                                  field.mono ? "font-mono-tabular tabular-nums" : ""
+                                }`}
+                                title={field.value}
+                              >
+                                {field.value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+
+                        {selectedSong.notes?.trim() && (
+                          <div
+                            data-testid="song-detail-notes"
+                            style={
+                              themeTokens.isForcedTheme ? themeTokens.baseCardStyle : undefined
+                            }
+                            className="rounded-xl border border-[#1E3A5F]/8 dark:border-[#93C5FD]/10 bg-[#FAFBFD] dark:bg-[#101D32]/50 px-3 py-2 text-xs leading-relaxed text-[#445D7E] dark:text-[#9DB6D8]"
+                          >
+                            <span
+                              style={
+                                themeTokens.isForcedTheme && themeTokens.primaryTextColor
+                                  ? { color: themeTokens.primaryTextColor }
+                                  : undefined
+                              }
+                              className="font-semibold text-[#0F213A] dark:text-[#F0F6FF] mr-1.5"
+                            >
+                              {isMl ? "കുറിപ്പ്:" : "Notes:"}
+                            </span>
+                            <span
+                              style={
+                                themeTokens.isForcedTheme && themeTokens.secondaryTextColor
+                                  ? { color: themeTokens.secondaryTextColor }
+                                  : undefined
+                              }
+                            >
+                              {selectedSong.notes.trim()}
+                            </span>
+                          </div>
+                        )}
+                      </footer>
+                    )}
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -957,7 +1513,9 @@ export function SongsView({
             onClick={() => {
               if (prevSongItem) {
                 setSelectedSongId(prevSongItem.id);
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                if (preferences.autoScrollTopOnNav) {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
               }
             }}
             aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
@@ -973,7 +1531,9 @@ export function SongsView({
             onClick={() => {
               if (nextSongItem) {
                 setSelectedSongId(nextSongItem.id);
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                if (preferences.autoScrollTopOnNav) {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
               }
             }}
             aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
@@ -984,23 +1544,126 @@ export function SongsView({
         </>
       )}
 
+      {/* Floating Mini Stage Bar — only appears while Auto-Scroll or Metronome is active */}
+      {(autoScrollActive || metronomeActive) && !settingsDrawerOpen && !projectorConsoleOpen && (
+        <div
+          data-testid="songs-floating-stage-bar"
+          className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-[#1E3A5F]/18 dark:border-[#93C5FD]/22 bg-[#FAFBFD]/95 dark:bg-[#0D1829]/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
+        >
+          {autoScrollActive && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAutoScrollActive((v) => !v)}
+                aria-label={autoScrollActive ? "Pause auto-scroll" : "Resume auto-scroll"}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1D4ED8] dark:bg-[#38BDF8] px-3 text-xs font-semibold text-white dark:text-[#071120] cursor-pointer"
+              >
+                {autoScrollActive ? (
+                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span className="font-mono-tabular tabular-nums">
+                  {preferences.autoScrollSpeed.toFixed(1)}x
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updatePreferences({
+                    autoScrollSpeed: Math.max(0.4, preferences.autoScrollSpeed - 0.2),
+                  })
+                }
+                aria-label="Slower scroll"
+                className="h-7 w-7 rounded-full border border-[#1E3A5F]/15 dark:border-[#93C5FD]/20 text-xs font-bold text-[#0F213A] dark:text-[#F0F6FF] cursor-pointer"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updatePreferences({
+                    autoScrollSpeed: Math.min(3.0, preferences.autoScrollSpeed + 0.2),
+                  })
+                }
+                aria-label="Faster scroll"
+                className="h-7 w-7 rounded-full border border-[#1E3A5F]/15 dark:border-[#93C5FD]/20 text-xs font-bold text-[#0F213A] dark:text-[#F0F6FF] cursor-pointer"
+              >
+                +
+              </button>
+            </>
+          )}
+
+          {metronomeActive && (
+            <button
+              type="button"
+              onClick={() => setMetronomeActive(false)}
+              aria-label="Stop metronome"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  metronomeBeat === 0 ? "bg-rose-600 scale-125" : "bg-rose-400"
+                }`}
+              />
+              <span className="font-mono-tabular tabular-nums">{metronomeBpm} BPM</span>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Song Settings Slide-over Drawer (opened from banner icon button) */}
       <SongsSettingsDrawer
         open={settingsDrawerOpen}
         onClose={() => setSettingsDrawerOpen(false)}
         locale={locale}
+        appTheme={appTheme}
         selectedSong={selectedSong}
         slideCount={slideCount}
         hasDualScript={hasDualScript}
-        scriptMode={scriptMode}
-        onChangeScriptMode={setScriptMode}
-        fontSize={fontSize}
-        onChangeFontSize={setFontSize}
+        preferences={preferences}
+        onUpdatePreferences={updatePreferences}
+        onResetDisplayPreferences={resetDisplayPreferences}
+        onResetAllPreferences={resetAllPreferences}
         malayalamFontId={malayalamFontId}
         onChangeMalayalamFont={setMalayalamFont}
+        stageAdjustment={activeStageAdjustment}
+        onUpdateStageAdjustment={updateStageAdjustment}
+        onResetStageAdjustment={resetStageAdjustment}
+        autoScrollActive={autoScrollActive}
+        onToggleAutoScroll={() => setAutoScrollActive((v) => !v)}
+        wakeLockSupported={wakeLockSupported}
+        wakeLockActive={wakeLockActive}
+        metronomeActive={metronomeActive}
+        metronomeBpm={metronomeBpm}
+        metronomeBeat={metronomeBeat}
+        metronomeSoundOn={metronomeSoundOn}
+        onToggleMetronome={() => setMetronomeActive((v) => !v)}
+        onChangeMetronomeBpm={(bpm) => updateStageAdjustment({ bpm })}
+        onTapTempo={handleTapTempo}
+        onToggleMetronomeSound={() => setMetronomeSoundOn((v) => !v)}
         isSelectedSaved={isSelectedSaved}
         onToggleSaveCurrent={() => {
           if (selectedSong) toggleSaveSong(selectedSong.id);
+        }}
+        isSelectedInSetlist={isSelectedInSetlist}
+        onToggleCurrentInSetlist={() => {
+          if (!selectedSongSummary) return;
+          if (isSelectedInSetlist) {
+            handleRemoveFromSetlist(selectedSongSummary.id);
+          } else {
+            handleAddSongSummaryToSetlist(selectedSongSummary);
+          }
+        }}
+        setlistCount={worshipSetlist.length}
+        savedCount={savedIds.length}
+        onLaunchProjector={() => {
+          if (selectedSong && slideCount > 0) {
+            setProjectorStartSlide(0);
+            setProjectorConsoleOpen(true);
+          }
         }}
         copied={copied}
         onCopyLyrics={handleCopyLyrics}
@@ -1022,6 +1685,10 @@ export function SongsView({
         }}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
+        onExportBackup={handleExportBackup}
+        onImportBackupFile={handleImportBackupFile}
+        importStatus={importStatus}
+        worshipSetlist={worshipSetlist}
       />
 
       {/* Search & Browse Modal (triggered from Navigation Bar Search Button) */}

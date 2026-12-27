@@ -77,6 +77,7 @@ import {
   saveWorshipSetlist,
 } from "./lib/projector-sync";
 import { useMalayalamFont } from "./hooks/useMalayalamFont";
+import { loadSongsPreferences } from "./lib/songs-settings";
 import {
   getThemeColorHex,
   getToggledThemePreference,
@@ -161,7 +162,9 @@ export default function App() {
     useState<ReturnPassageContext | null>(null);
 
   // Songs pillar navigation & search overlay trigger
-  const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>("malayalam");
+  const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>(() =>
+    loadSongsPreferences().defaultCategory
+  );
   const [songsSearchModalOpen, setSongsSearchModalOpen] = useState(false);
   const [songsOpenedBySearch, setSongsOpenedBySearch] = useState(false);
   const [songsSearchNonce, setSongsSearchNonce] = useState(0);
@@ -613,6 +616,7 @@ export default function App() {
               {activeTab === "songs" && (
                 <SongsView
                   locale={locale}
+                  appTheme={theme}
                   activeSection={songsNavSection}
                   onChangeSection={(section) => {
                     setSongsOpenedBySearch(false);
