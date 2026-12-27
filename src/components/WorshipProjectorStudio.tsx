@@ -58,6 +58,10 @@ import { ProjectorSongsBrowserTab } from "./projector/ProjectorSongsBrowserTab";
 import { ProjectorStageNotesTab } from "./projector/ProjectorStageNotesTab";
 import { ProjectorReadinessModal } from "./projector/ProjectorReadinessModal";
 import { ProjectorEmergencyModal } from "./projector/ProjectorEmergencyModal";
+import {
+  ProjectorSettingsModal,
+  type ProjectorSettingsTabId,
+} from "./projector/ProjectorSettingsModal";
 import { SbnLiveLaunchpad } from "./projector/SbnLiveLaunchpad";
 import {
   fetchBibleChapterOfflineAware,
@@ -123,12 +127,7 @@ import {
   type CustomSongRecord,
   type DisplayExtensionStatus,
   type ProjectorBackdropId,
-  type ProjectorBroadcastTheme,
-  type ProjectorLayoutPosition,
-  type ProjectorScriptMode,
   type ProjectorState,
-  type ProjectorTextScale,
-  type ProjectorTransitionMode,
   type WorshipScheduleItem,
 } from "../lib/projector-sync";
 import {
@@ -263,9 +262,7 @@ export function WorshipProjectorStudio({
     "projector" | "stage" | "broadcast" | "remote"
   >("projector");
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"display" | "tools" | "screens" | "booth">(
-    "display"
-  );
+  const [settingsTab, setSettingsTab] = useState<ProjectorSettingsTabId>("display");
   const [backdropsExpanded, setBackdropsExpanded] = useState(false);
   const [quickFindOpen, setQuickFindOpen] = useState(false);
   const [readinessOpen, setReadinessOpen] = useState(false);
@@ -1750,20 +1747,7 @@ export function WorshipProjectorStudio({
     return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, []);
 
-  // Close Settings popover on outside click
-  useEffect(() => {
-    if (!displayMenuOpen) {
-      return;
-    }
-    function handleOutsidePointerDown(e: PointerEvent) {
-      const target = e.target as Node;
-      if (!toolbarMenusRef.current?.contains(target)) {
-        setDisplayMenuOpen(false);
-      }
-    }
-    document.addEventListener("pointerdown", handleOutsidePointerDown);
-    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
-  }, [displayMenuOpen]);
+  // Full-viewport settings modal manages backdrop click & Escape cleanly without pointerdown conflicts
 
   // Worship Operator Keyboard Shortcuts (including 1–9 direct slide jump, Home/End, / Quick Find)
   useEffect(() => {
@@ -2141,21 +2125,26 @@ export function WorshipProjectorStudio({
           <button
             type="button"
             data-testid="projector-display-options-btn"
-            title={isMl ? "ക്രമീകരണങ്ങൾ & ടൂളുകൾ" : "Settings, Tools, Screens & Booth"}
+            title={isMl ? "ക്രമീകരണങ്ങൾ & ടൂളുകൾ" : "Studio Settings, Themes, Tools & Screens"}
             aria-label={isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
             aria-expanded={displayMenuOpen}
-            aria-haspopup="true"
+            aria-haspopup="dialog"
             onClick={() => {
               setAlertDraft(projectorState.alertBanner);
               setDisplayMenuOpen((open) => !open);
             }}
-            className={`relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
+            className={`relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-all ${
               displayMenuOpen
-                ? "border-violet-400/60 bg-violet-500/20 text-violet-100"
-                : "border-white/[0.12] bg-[#06090f] text-zinc-200 hover:border-violet-400/45 hover:text-white"
+                ? "border-[#d4b47b]/80 bg-gradient-to-br from-[#d4b47b]/25 to-sky-500/20 text-[#f5dfb3] shadow-[0_0_16px_-4px_rgba(212,180,123,0.55)]"
+                : "border-white/[0.14] bg-[#090d16] text-zinc-200 hover:border-[#d4b47b]/55 hover:bg-[#121826] hover:text-white"
             }`}
           >
-            <Settings className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+            <Settings
+              className={`h-3.5 w-3.5 transition-transform duration-300 ${
+                displayMenuOpen ? "rotate-90 text-[#e5c990]" : "text-[#d4b47b]"
+              }`}
+              aria-hidden="true"
+            />
             {(countdownText || speakerTimer || projectorState.alertBanner.trim()) && (
               <span
                 aria-hidden="true"
@@ -2210,769 +2199,6 @@ export function WorshipProjectorStudio({
             <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           </button>
 
-          {displayMenuOpen && (
-            <div
-              role="region"
-              aria-label={isMl ? "പ്രൊജക്ടർ ക്രമീകരണങ്ങൾ" : "Projector settings and tools"}
-              data-testid="projector-display-options-panel"
-              className="absolute right-0 top-full mt-2 z-40 w-[min(368px,calc(100vw-1.5rem))] max-h-[78vh] flex flex-col overflow-hidden rounded-xl border border-white/[0.12] bg-[#141418]/98 backdrop-blur-xl shadow-[0_24px_56px_rgba(0,0,0,0.85)]"
-            >
-              {/* Tab Strip inside Settings Popover */}
-              <div
-                role="tablist"
-                aria-label={isMl ? "സെറ്റിംഗ്സ് വിഭാഗങ്ങൾ" : "Settings sections"}
-                className="shrink-0 grid grid-cols-4 gap-1 border-b border-white/[0.08] bg-[#0c0e13] p-1.5"
-              >
-                {(
-                  [
-                    { id: "display", en: "Display", ml: "ഡിസ്പ്ലേ" },
-                    { id: "tools", en: "Tools", ml: "ടൈമർ" },
-                    { id: "screens", en: "Screens", ml: "സ്ക്രീൻ" },
-                    { id: "booth", en: "Booth", ml: "സഹായം" },
-                  ] as const
-                ).map((t) => {
-                  const active = settingsTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      data-testid={`projector-settings-tab-${t.id}`}
-                      onClick={() => setSettingsTab(t.id)}
-                      className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                        active
-                          ? "bg-[#d4b47b] text-[#09090b] shadow-sm"
-                          : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
-                      }`}
-                    >
-                      {isMl ? t.ml : t.en}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Tab Content Body */}
-              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 text-xs">
-                {settingsTab === "display" && (
-                  <>
-                    {hasDualScript && (
-                      <div className="space-y-1.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                          {isMl ? "ലിപി" : "Script"}
-                        </p>
-                        <div className="inline-flex w-full items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
-                          {(
-                            [
-                              {
-                                id: "primary",
-                                en:
-                                  projectorState.contentKind === "scripture"
-                                    ? "Primary"
-                                    : song?.category === "malayalam"
-                                      ? "Malayalam"
-                                      : "Primary",
-                                ml: "പ്രധാനം",
-                              },
-                              { id: "both", en: "Both", ml: "രണ്ടും" },
-                              {
-                                id: "secondary",
-                                en:
-                                  projectorState.contentKind === "scripture"
-                                    ? "Secondary"
-                                    : "Manglish",
-                                ml: "രണ്ടാം ലിപി",
-                              },
-                            ] as { id: ProjectorScriptMode; en: string; ml: string }[]
-                          ).map((m) => (
-                            <button
-                              key={m.id}
-                              type="button"
-                              onClick={() => updateState((p) => ({ ...p, scriptMode: m.id }))}
-                              className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                                projectorState.scriptMode === m.id
-                                  ? "bg-[#d4b47b] text-[#09090b]"
-                                  : "text-zinc-400 hover:text-white"
-                              }`}
-                            >
-                              {isMl ? m.ml : m.en}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "അക്ഷര വലിപ്പം" : "Text Size"}
-                      </p>
-                      <div className="inline-flex w-full items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
-                        {(["sm", "md", "lg", "xl"] as ProjectorTextScale[]).map((sc) => (
-                          <button
-                            key={sc}
-                            type="button"
-                            onClick={() => updateState((p) => ({ ...p, textScale: sc }))}
-                            className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-mono-tabular font-semibold uppercase whitespace-nowrap cursor-pointer transition-colors ${
-                              projectorState.textScale === sc
-                                ? "bg-[#d4b47b] text-[#09090b]"
-                                : "text-zinc-400 hover:text-white"
-                            }`}
-                          >
-                            {sc}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "സ്ലൈഡ് സ്ഥാനം" : "Text Position"}
-                      </p>
-                      <div className="inline-flex w-full items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
-                        {(
-                          [
-                            { id: "center", en: "Center", ml: "നടുവിൽ" },
-                            { id: "upper", en: "Upper", ml: "മുകളിൽ" },
-                            { id: "lower-third", en: "Lower 3rd", ml: "താഴെ" },
-                          ] as { id: ProjectorLayoutPosition; en: string; ml: string }[]
-                        ).map((pos) => (
-                          <button
-                            key={pos.id}
-                            type="button"
-                            data-testid={`projector-position-${pos.id}`}
-                            onClick={() => updateState((p) => ({ ...p, layoutPosition: pos.id }))}
-                            className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                              (projectorState.layoutPosition || "center") === pos.id
-                                ? "bg-[#d4b47b] text-[#09090b]"
-                                : "text-zinc-400 hover:text-white"
-                            }`}
-                          >
-                            {isMl ? pos.ml : pos.en}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "സ്ലൈഡ് മാറ്റം" : "Slide Transition"}
-                      </p>
-                      <div className="inline-flex w-full items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
-                        {(
-                          [
-                            { id: "fade", en: "Smooth Fade", ml: "മൃദു മാറ്റം" },
-                            { id: "instant", en: "Instant Cut", ml: "വേഗത്തിൽ" },
-                          ] as { id: ProjectorTransitionMode; en: string; ml: string }[]
-                        ).map((tr) => (
-                          <button
-                            key={tr.id}
-                            type="button"
-                            onClick={() => updateState((p) => ({ ...p, transitionMode: tr.id }))}
-                            className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                              (projectorState.transitionMode || "fade") === tr.id
-                                ? "bg-[#d4b47b] text-[#09090b]"
-                                : "text-zinc-400 hover:text-white"
-                            }`}
-                          >
-                            {isMl ? tr.ml : tr.en}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <label className="block space-y-1.5">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "മലയാളം ഫോണ്ട്" : "Malayalam Font"}
-                      </span>
-                      <select
-                        data-testid="projector-ml-font-select"
-                        aria-label={isMl ? "മലയാളം ഫോണ്ട്" : "Malayalam font"}
-                        value={malayalamFontId}
-                        onChange={(e) => setMalayalamFont(e.target.value as MalayalamFontId)}
-                        className="w-full rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs font-semibold text-zinc-100 focus:border-[#d4b47b]/70 focus:outline-none cursor-pointer"
-                      >
-                        {MALAYALAM_FONT_PRESETS.map((preset) => (
-                          <option
-                            key={preset.id}
-                            value={preset.id}
-                            className="bg-[#141418] text-zinc-100"
-                          >
-                            {isMl ? preset.labelMl : preset.labelEn}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0d0d10] px-3 py-2 text-xs font-semibold text-zinc-200 cursor-pointer hover:border-white/[0.16]">
-                      <span>{isMl ? "സ്ലൈഡ് നമ്പർ കാണിക്കുക" : "Show Slide #"}</span>
-                      <input
-                        type="checkbox"
-                        checked={projectorState.showSlideCounter}
-                        onChange={(e) =>
-                          updateState((p) => ({ ...p, showSlideCounter: e.target.checked }))
-                        }
-                        className="accent-[#d4b47b] rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0d0d10] px-3 py-2 text-xs font-semibold text-zinc-200 cursor-pointer hover:border-white/[0.16]">
-                      <span>{isMl ? "പശ്ചാത്തല ചലനം" : "Living Backdrop Motion"}</span>
-                      <input
-                        type="checkbox"
-                        checked={projectorState.backdropMotion !== false}
-                        onChange={(e) =>
-                          updateState((p) => ({ ...p, backdropMotion: e.target.checked }))
-                        }
-                        className="accent-[#d4b47b] rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0d0d10] px-3 py-2 text-xs font-semibold text-zinc-200 cursor-pointer hover:border-white/[0.16]">
-                      <span>{isMl ? "കോൺട്രാസ്റ്റ് ബൂസ്റ്റ്" : "Text Readability Boost"}</span>
-                      <input
-                        type="checkbox"
-                        data-testid="projector-readability-boost-toggle"
-                        checked={Boolean(projectorState.textReadabilityBoost)}
-                        onChange={(e) =>
-                          updateState((p) => ({ ...p, textReadabilityBoost: e.target.checked }))
-                        }
-                        className="accent-[#d4b47b] rounded cursor-pointer"
-                      />
-                    </label>
-
-                    <div className="space-y-1.5 pt-1 border-t border-white/[0.08]">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "സ്ട്രീം ഔട്ട്പുട്ട് (OBS / vMix)" : "Broadcast Stream (OBS / vMix)"}
-                      </p>
-                      <div className="inline-flex w-full items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
-                        {(
-                          [
-                            { id: "lower-third-dark", en: "Dark Bar" },
-                            { id: "chroma-green", en: "Chroma Green" },
-                            { id: "transparent-key", en: "Alpha Key" },
-                          ] as { id: ProjectorBroadcastTheme; en: string }[]
-                        ).map((bt) => (
-                          <button
-                            key={bt.id}
-                            type="button"
-                            data-testid={`broadcast-theme-${bt.id}`}
-                            onClick={() => updateState((p) => ({ ...p, broadcastTheme: bt.id }))}
-                            className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                              (projectorState.broadcastTheme || "lower-third-dark") === bt.id
-                                ? "bg-[#d4b47b] text-[#09090b]"
-                                : "text-zinc-400 hover:text-white"
-                            }`}
-                          >
-                            {bt.en}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <label className="block space-y-1.5 pt-1 border-t border-white/[0.08]">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                        {isMl ? "ചർച്ച് വെൽക്കം തലക്കെട്ട് (Logo Screen)" : "Church Welcome Header (Logo Screen)"}
-                      </span>
-                      <input
-                        type="text"
-                        data-testid="projector-church-header-input"
-                        value={projectorState.churchHeader}
-                        onChange={(e) =>
-                          updateState((p) => ({ ...p, churchHeader: e.target.value }))
-                        }
-                        placeholder={CHURCH_NAME_DISPLAY}
-                        className="w-full rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
-                      />
-                    </label>
-                  </>
-                )}
-
-                {settingsTab === "tools" && (
-                  <div className="space-y-4">
-                    {/* Service Countdown */}
-                    <div data-testid="projector-timer-panel" className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
-                          {isMl ? "സർവീസ് കൗണ്ട്ഡൗൺ" : "Service Countdown"}
-                        </p>
-                        {countdownText && (
-                          <button
-                            type="button"
-                            onClick={handleStopCountdown}
-                            className="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer"
-                          >
-                            {isMl ? "നിർത്തുക" : "Stop"} ({countdownText})
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {[3, 5, 10, 15].map((mins) => (
-                          <button
-                            key={mins}
-                            type="button"
-                            onClick={() => handleStartCountdown(mins, true)}
-                            className="rounded-lg border border-white/[0.1] bg-[#0d0d10] py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#d4b47b]/60 hover:text-white cursor-pointer transition-colors"
-                          >
-                            {mins}m
-                          </button>
-                        ))}
-                      </div>
-
-                      <input
-                        type="text"
-                        value={timerLabelDraft}
-                        onChange={(e) => setTimerLabelDraft(e.target.value)}
-                        placeholder="Worship Service Begins In"
-                        aria-label="Countdown caption"
-                        className="w-full rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
-                      />
-
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={1}
-                          max={90}
-                          value={customMinutes}
-                          onChange={(e) => setCustomMinutes(e.target.value)}
-                          aria-label="Custom countdown minutes"
-                          className="w-20 rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs font-mono-tabular text-zinc-100 focus:border-[#d4b47b]/70 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleStartCountdown(Number(customMinutes) || 5, true)}
-                          className="flex-1 rounded-lg bg-[#d4b47b] px-3 py-1.5 text-xs font-bold text-[#09090b] hover:bg-[#e1c693] cursor-pointer transition-colors"
-                        >
-                          {isMl ? "ആരംഭിക്കുക" : "Start on Logo"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Speaker Timer */}
-                    <div className="border-t border-white/[0.08] pt-3 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-400">
-                          {isMl ? "പ്രസംഗ ടൈമർ (സ്റ്റേജ്)" : "Speaker Timer (Stage Only)"}
-                        </p>
-                        {speakerTimer && (
-                          <button
-                            type="button"
-                            onClick={handleStopSpeakerTimer}
-                            className="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer"
-                          >
-                            {isMl ? "നിർത്തുക" : "Stop"} ({speakerTimer.display})
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {[15, 25, 35].map((mins) => (
-                          <button
-                            key={mins}
-                            type="button"
-                            data-testid={`speaker-timer-${mins}m`}
-                            onClick={() => handleStartSpeakerTimer(mins)}
-                            className="rounded-lg border border-white/[0.1] bg-[#0d0d10] py-1.5 text-xs font-semibold text-zinc-200 hover:border-emerald-400/60 cursor-pointer transition-colors"
-                          >
-                            {mins}m
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={speakerLabelDraft}
-                          onChange={(e) => setSpeakerLabelDraft(e.target.value)}
-                          placeholder="Sermon"
-                          aria-label="Speaker timer label"
-                          className="flex-1 rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-400/70 focus:outline-none"
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          max={120}
-                          value={speakerMinutesDraft}
-                          onChange={(e) => setSpeakerMinutesDraft(e.target.value)}
-                          aria-label="Speaker minutes"
-                          className="w-16 rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2 py-1.5 text-xs font-mono-tabular text-zinc-100 focus:border-emerald-400/70 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleStartSpeakerTimer(Number(speakerMinutesDraft) || 25)}
-                          className="rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-[#09090b] hover:bg-emerald-400 cursor-pointer"
-                        >
-                          Go
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Stage Notice Banner */}
-                    <div
-                      data-testid="projector-alert-panel"
-                      className="border-t border-white/[0.08] pt-3 space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
-                          {isMl ? "പ്രൊജക്ടർ അറിയിപ്പ്" : "Stage Notice Banner"}
-                        </p>
-                        {projectorState.alertBanner.trim() && (
-                          <button
-                            type="button"
-                            onClick={() => handleApplyAlert("")}
-                            className="text-[11px] font-semibold text-rose-400 hover:underline cursor-pointer"
-                          >
-                            {isMl ? "മായ്ക്കുക" : "Clear"}
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap gap-1">
-                        {(isMl ? QUICK_ALERTS_ML : QUICK_ALERTS_EN).map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => handleApplyAlert(preset)}
-                            className="rounded-md border border-white/[0.1] bg-[#0d0d10] px-2 py-1 text-[11px] text-zinc-200 hover:border-[#d4b47b]/60 text-left cursor-pointer transition-colors"
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
-
-                      <input
-                        type="text"
-                        data-testid="projector-alert-input"
-                        value={alertDraft}
-                        onChange={(e) => setAlertDraft(e.target.value)}
-                        placeholder={
-                          isMl ? "ഉദാ: നഴ്സറി / വാഹന നമ്പർ..." : "e.g. Nursery: Parent of #4"
-                        }
-                        className="w-full rounded-lg border border-white/[0.1] bg-[#0d0d10] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
-                      />
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleApplyAlert(alertDraft)}
-                          className="flex-1 rounded-lg bg-[#d4b47b] px-3 py-1.5 text-xs font-bold text-[#09090b] hover:bg-[#e1c693] cursor-pointer transition-colors"
-                        >
-                          {isMl ? "കാണിക്കുക" : "Show Banner"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleApplyAlert("")}
-                          className="rounded-lg border border-white/[0.1] px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.06] cursor-pointer"
-                        >
-                          {isMl ? "നീക്കുക" : "Clear"}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {settingsTab === "screens" && (
-                  <div data-testid="projector-setup-guide-panel" className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
-                        {isMl ? "3-സ്ക്രീൻ ഔട്ട്പുട്ട് & ഫോൺ റിമോട്ട്" : "3-Screen Outputs & Remote"}
-                      </p>
-                      <span
-                        data-testid="projector-display-status-badge"
-                        className={`text-[11px] font-medium whitespace-nowrap shrink-0 ${
-                          displayStatus === "extended"
-                            ? "text-emerald-400"
-                            : displayStatus === "single-or-mirrored"
-                              ? "text-amber-300"
-                              : "text-zinc-400"
-                        }`}
-                      >
-                        {displayStatus === "extended"
-                          ? isMl
-                            ? "Extended Ready"
-                            : "2nd Screen Extended"
-                          : displayStatus === "single-or-mirrored"
-                            ? isMl
-                              ? "Single / Mirror"
-                              : "Single / Mirrored"
-                            : `Room ${roomId}`}
-                      </span>
-                    </div>
-
-                    {restrictedPreview && (
-                      <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.07] px-2.5 py-2 text-[11px] leading-snug text-amber-200/95">
-                        {isMl
-                          ? "AI Studio പ്രിവ്യൂവിൽ പുതിയ ടാബുകളും ഫോൺ QR ലിങ്കുകളും 403 തടയാറുണ്ട്. താഴെയുള്ള സ്ക്രീനുകൾ ഇവിടെത്തന്നെ തുറക്കാം; 2-ാം സ്ക്രീനിനായി ആപ്പ് പബ്ലിഷ് (Publish) ചെയ്യുക."
-                          : "AI Studio's private preview blocks separate browser tabs (403). Clicking any screen below opens it directly here; Publish the app for multi-window Screen 2 & Phone QR pairing."}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <a
-                        href={outputPath}
-                        target={restrictedPreview ? undefined : "_blank"}
-                        rel={restrictedPreview ? undefined : "noopener noreferrer"}
-                        onClick={(e) => {
-                          if (restrictedPreview) {
-                            e.preventDefault();
-                            handleOpenOutputView("projector", true);
-                            setDisplayMenuOpen(false);
-                          }
-                        }}
-                        className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-[#d4b47b]/60 transition-colors"
-                      >
-                        <Monitor className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#f5f2eb] truncate">1. Audience</p>
-                          <p className="text-[10px] text-zinc-400 truncate">Main Hall Screen</p>
-                        </div>
-                      </a>
-                      <a
-                        href={stageOutputPath}
-                        target={restrictedPreview ? undefined : "_blank"}
-                        rel={restrictedPreview ? undefined : "noopener noreferrer"}
-                        data-testid="header-stage-view-link"
-                        onClick={(e) => {
-                          if (restrictedPreview) {
-                            e.preventDefault();
-                            handleOpenOutputView("stage", false);
-                            setDisplayMenuOpen(false);
-                          }
-                        }}
-                        className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-emerald-400/70 transition-colors"
-                      >
-                        <Tv className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#f5f2eb] truncate">2. Stage Monitor</p>
-                          <p className="text-[10px] text-zinc-400 truncate">Current + Next + Notes</p>
-                        </div>
-                      </a>
-                      <a
-                        href={broadcastOutputPath}
-                        target={restrictedPreview ? undefined : "_blank"}
-                        rel={restrictedPreview ? undefined : "noopener noreferrer"}
-                        data-testid="open-broadcast-stream-link"
-                        onClick={(e) => {
-                          if (restrictedPreview) {
-                            e.preventDefault();
-                            handleOpenOutputView("broadcast", false);
-                            setDisplayMenuOpen(false);
-                          }
-                        }}
-                        className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-[#d4b47b]/60 transition-colors"
-                      >
-                        <Radio className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#f5f2eb] truncate">3. Broadcast OBS</p>
-                          <p className="text-[10px] text-zinc-400 truncate">Lower-3rd / Chroma</p>
-                        </div>
-                      </a>
-                      <a
-                        href={remoteControlPath}
-                        target={restrictedPreview ? undefined : "_blank"}
-                        rel={restrictedPreview ? undefined : "noopener noreferrer"}
-                        data-testid="open-phone-remote-link"
-                        onClick={(e) => {
-                          if (restrictedPreview) {
-                            e.preventDefault();
-                            handleOpenOutputView("remote", false);
-                            setDisplayMenuOpen(false);
-                          }
-                        }}
-                        className="flex items-center gap-2 rounded-lg border border-[#d4b47b]/35 bg-[#d4b47b]/[0.08] px-2.5 py-2 hover:border-[#d4b47b] transition-colors"
-                      >
-                        <Smartphone className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#f5f2eb] truncate">4. Phone Remote</p>
-                          <p className="text-[10px] text-zinc-300 truncate">Control from Mobile</p>
-                        </div>
-                      </a>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-3 py-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {projectorState.remoteControlEnabled !== false ? (
-                          <Unlock className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Lock className="h-3.5 w-3.5 text-rose-400 shrink-0" aria-hidden="true" />
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#f5f2eb] truncate">
-                            {isMl ? "ഫോൺ റിമോട്ട് അനുവദിക്കുക" : "Allow Phone Remote Control"}
-                          </p>
-                          <p className="text-[10px] text-zinc-400 truncate">
-                            {projectorState.remoteControlEnabled !== false
-                              ? "Paired phones can advance slides"
-                              : "Locked — view only on paired phones"}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        data-testid="toggle-remote-lock-btn"
-                        onClick={() =>
-                          updateState((p) => ({
-                            ...p,
-                            remoteControlEnabled: p.remoteControlEnabled === false,
-                          }))
-                        }
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
-                          projectorState.remoteControlEnabled !== false
-                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                            : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                        }`}
-                      >
-                        {projectorState.remoteControlEnabled !== false ? "Unlocked" : "Locked"}
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-3 border-t border-white/[0.08] pt-3">
-                      {qrCodeDataUrl ? (
-                        <img
-                          src={qrCodeDataUrl}
-                          alt={`QR Code for room ${roomId}`}
-                          className="h-20 w-20 rounded-md bg-white p-1 shrink-0"
-                        />
-                      ) : (
-                        <div className="h-20 w-20 rounded-md bg-white/[0.05] flex items-center justify-center shrink-0">
-                          <QrCode className="h-7 w-7 text-zinc-500" aria-hidden="true" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="inline-flex rounded-md border border-white/[0.1] bg-[#0b0b0e] p-0.5 text-[10px]">
-                          <button
-                            type="button"
-                            onClick={() => setSetupQrTarget("remote")}
-                            className={`rounded px-2 py-0.5 font-semibold cursor-pointer ${
-                              setupQrTarget === "remote" ? "bg-[#d4b47b] text-[#14100b]" : "text-zinc-400"
-                            }`}
-                          >
-                            Phone Remote QR
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSetupQrTarget("output")}
-                            className={`rounded px-2 py-0.5 font-semibold cursor-pointer ${
-                              setupQrTarget === "output" ? "bg-[#d4b47b] text-[#14100b]" : "text-zinc-400"
-                            }`}
-                          >
-                            Screen 2 QR
-                          </button>
-                        </div>
-                        <p className="text-[11px] text-zinc-400 leading-snug">
-                          {setupQrTarget === "remote"
-                            ? "Scan on any phone to advance slides live:"
-                            : "Scan on a 2nd projector laptop/tablet:"}
-                        </p>
-                        <p className="font-mono-tabular text-sm font-bold tracking-[0.2em] text-[#d4b47b]">
-                          {roomId}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyOutputUrl(
-                            setupQrTarget === "remote" ? remoteControlPath : outputPath
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 cursor-pointer"
-                      >
-                        {copiedLink ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>
-                          {copiedLink
-                            ? isMl
-                              ? "പകർത്തി!"
-                              : "Copied!"
-                            : setupQrTarget === "remote"
-                              ? "Copy Remote Link"
-                              : "Copy Output URL"}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyOutputUrl(outputPath)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 hover:border-[#d4b47b]/50 cursor-pointer"
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{isMl ? "ഔട്ട്പുട്ട് ലിങ്ക്" : "Copy Output URL"}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {settingsTab === "booth" && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        data-testid="projector-readiness-btn"
-                        onClick={() => {
-                          setDisplayMenuOpen(false);
-                          setReadinessOpen(true);
-                        }}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-semibold cursor-pointer transition-colors ${
-                          readinessReport.score >= 90
-                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                            : "border-[#d4b47b]/35 bg-[#d4b47b]/10 text-[#e8d2a8] hover:bg-[#d4b47b]/20"
-                        }`}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="font-mono-tabular">
-                          {isMl ? `റെഡി ${readinessReport.score}%` : `Ready ${readinessReport.score}%`}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="projector-emergency-btn"
-                        onClick={() => {
-                          setDisplayMenuOpen(false);
-                          setEmergencyOpen(true);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-lg border border-rose-400/35 bg-rose-500/10 px-2.5 py-2 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer transition-colors"
-                      >
-                        <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{isMl ? "സഹായം (F9)" : "Troubleshooter (F9)"}</span>
-                      </button>
-                    </div>
-
-                    <div className="border-t border-white/[0.08] pt-3 space-y-2">
-                      <div className="flex items-center gap-1.5">
-                        <Keyboard className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
-                          {isMl ? "ഓപ്പറേറ്റർ കീകൾ" : "Operator Shortcuts"}
-                        </p>
-                      </div>
-                      <div className="space-y-1.5 text-[11px]">
-                        {[
-                          ["Space / →", isMl ? "അടുത്ത സ്ലൈഡ്" : "Next Slide"],
-                          ["←", isMl ? "മുമ്പത്തെ സ്ലൈഡ്" : "Previous Slide"],
-                          ["R / V", isMl ? "പല്ലവി / വാക്യം" : "Jump Chorus / Verse"],
-                          ["1 – 9", isMl ? "നേരിട്ട് സ്ലൈഡിലേക്ക്" : "Jump to Slide #"],
-                          ["Ctrl+Z", isMl ? "പഴയപടിയാക്കുക" : "Undo Clear / Change"],
-                          ["/", isMl ? "ഗാനം / ബൈബിൾ തിരയുക" : "Quick Find"],
-                          ["B / C / L", isMl ? "കറുപ്പ് / മായ്ക്കുക / ലോഗോ" : "Black / Clear / Logo"],
-                          ["F / F9", isMl ? "ഫുൾസ്ക്രീൻ / സഹായം" : "Present / F9 Help"],
-                        ].map(([k, desc]) => (
-                          <div key={k} className="flex items-center justify-between gap-2 text-zinc-300">
-                            <span>{desc}</span>
-                            <kbd className="rounded border border-white/[0.1] bg-[#0a0a0d] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[#d4b47b]">
-                              {k}
-                            </kbd>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -4620,6 +3846,54 @@ export function WorshipProjectorStudio({
           </div>
         </div>
       )}
+      <ProjectorSettingsModal
+        open={displayMenuOpen}
+        locale={locale}
+        activeTab={settingsTab}
+        onTabChange={setSettingsTab}
+        onClose={() => setDisplayMenuOpen(false)}
+        projectorState={projectorState}
+        updateState={updateState}
+        song={song}
+        hasDualScript={hasDualScript}
+        malayalamFontId={malayalamFontId}
+        onMalayalamFontChange={setMalayalamFont}
+        countdownText={countdownText}
+        speakerTimer={speakerTimer}
+        timerLabelDraft={timerLabelDraft}
+        onTimerLabelDraftChange={setTimerLabelDraft}
+        customMinutes={customMinutes}
+        onCustomMinutesChange={setCustomMinutes}
+        onStartCountdown={handleStartCountdown}
+        onStopCountdown={handleStopCountdown}
+        speakerLabelDraft={speakerLabelDraft}
+        onSpeakerLabelDraftChange={setSpeakerLabelDraft}
+        speakerMinutesDraft={speakerMinutesDraft}
+        onSpeakerMinutesDraftChange={setSpeakerMinutesDraft}
+        onStartSpeakerTimer={handleStartSpeakerTimer}
+        onStopSpeakerTimer={handleStopSpeakerTimer}
+        alertDraft={alertDraft}
+        onAlertDraftChange={setAlertDraft}
+        onApplyAlert={handleApplyAlert}
+        quickAlerts={isMl ? QUICK_ALERTS_ML : QUICK_ALERTS_EN}
+        roomId={roomId}
+        displayStatus={displayStatus}
+        restrictedPreview={restrictedPreview}
+        outputPath={outputPath}
+        stageOutputPath={stageOutputPath}
+        broadcastOutputPath={broadcastOutputPath}
+        remoteControlPath={remoteControlPath}
+        onOpenOutputView={handleOpenOutputView}
+        setupQrTarget={setupQrTarget}
+        onSetupQrTargetChange={setSetupQrTarget}
+        qrCodeDataUrl={qrCodeDataUrl}
+        copiedLink={copiedLink}
+        onCopyOutputUrl={handleCopyOutputUrl}
+        readinessReport={readinessReport}
+        onOpenReadiness={() => setReadinessOpen(true)}
+        onOpenEmergency={() => setEmergencyOpen(true)}
+      />
+
       <ProjectorReadinessModal
         open={readinessOpen}
         locale={locale}

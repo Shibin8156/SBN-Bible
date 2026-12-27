@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_PROJECTOR_STATE,
+  PROJECTOR_THEME_PRESETS,
   CHURCH_NAME_DISPLAY,
   addScheduleItem,
   addSongToSetlist,
@@ -16,6 +17,7 @@ import {
   clampSlideIndex,
   createSongScheduleItem,
   customSongToDetail,
+  extractProjectorDisplayPreferences,
   extractRoomStateFromChannelMessage,
   formatCountdownRemaining,
   generateShortProjectorRoomCode,
@@ -30,9 +32,11 @@ import {
   moveSetlistSong,
   nextMonotonicTimestamp,
   normalizeProjectorState,
+  parseProjectorSettingsImport,
   parseWorshipScheduleImport,
   removeScheduleItem,
   removeSongFromSetlist,
+  resetProjectorDisplayPreferences,
   sanitizeProjectorRoomId,
   splitLyricsToSlides,
   stepProjectorSlide,
@@ -610,5 +614,84 @@ test("applyRemoteProjectorCommand projects queued scripture, custom, and song it
   );
   assert.equal(resLocked.applied, false);
 });
+
+test("normalizeProjectorState sanitizes new typography, margin, scrim, and stage customization fields", () => {
+  const normalized = normalizeProjectorState({
+    fontFamily: "comic-sans",
+    textAlign: "justified",
+    lineSpacing: "extreme",
+    textShadowStrength: "ultra",
+    uppercaseLyrics: "yes",
+    backdropDim: 200,
+    backdropBlur: "true",
+    safeMargin: "huge",
+    transitionSpeed: "instantaneous",
+    footerStyle: "neon",
+    stageShowClock: false,
+    stageClock24h: true,
+    stageShowNextSlide: false,
+    stageShowNotes: false,
+  });
+
+  assert.equal(normalized.fontFamily, "sans");
+  assert.equal(normalized.textAlign, "center");
+  assert.equal(normalized.lineSpacing, "normal");
+  assert.equal(normalized.textShadowStrength, "soft");
+  assert.equal(normalized.uppercaseLyrics, false);
+  assert.equal(normalized.backdropDim, 85);
+  assert.equal(normalized.backdropBlur, false);
+  assert.equal(normalized.safeMargin, "standard");
+  assert.equal(normalized.transitionSpeed, "normal");
+  assert.equal(normalized.footerStyle, "standard");
+  assert.equal(normalized.stageShowClock, false);
+  assert.equal(normalized.stageClock24h, true);
+  assert.equal(normalized.stageShowNextSlide, false);
+  assert.equal(normalized.stageShowNotes, false);
+
+  const lowDim = normalizeProjectorState({ backdropDim: -20 });
+  assert.equal(lowDim.backdropDim, 0);
+});
+
+test("PROJECTOR_THEME_PRESETS, resetProjectorDisplayPreferences, and parseProjectorSettingsImport preserve active slides", () => {
+  const activeState: ProjectorState = {
+    ...DEFAULT_PROJECTOR_STATE,
+    songId: 77,
+    songTitle: "Amazing Grace",
+    slides: ["Amazing grace! How sweet the sound"],
+    updatedAt: 5000,
+    backdrop: "cross-sanctuary",
+    fontFamily: "serif",
+    uppercaseLyrics: true,
+    backdropDim: 40,
+  };
+
+  assert.ok(PROJECTOR_THEME_PRESETS.length >= 4);
+  for (const preset of PROJECTOR_THEME_PRESETS) {
+    const merged = normalizeProjectorState({ ...activeState, ...preset.patch });
+    assert.equal(merged.songId, 77);
+    assert.deepEqual(merged.slides, activeState.slides);
+  }
+
+  const exported = JSON.stringify({
+    version: 1,
+    settings: extractProjectorDisplayPreferences(activeState),
+  });
+  const importedPatch = parseProjectorSettingsImport(exported, DEFAULT_PROJECTOR_STATE);
+  assert.ok(importedPatch);
+  assert.equal(importedPatch.fontFamily, "serif");
+  assert.equal(importedPatch.uppercaseLyrics, true);
+  assert.equal(importedPatch.backdropDim, 40);
+
+  assert.equal(parseProjectorSettingsImport("{invalid-json", activeState), null);
+  assert.equal(parseProjectorSettingsImport("[]", activeState), null);
+
+  const resetState = resetProjectorDisplayPreferences(activeState);
+  assert.equal(resetState.songId, 77);
+  assert.deepEqual(resetState.slides, activeState.slides);
+  assert.equal(resetState.backdrop, DEFAULT_PROJECTOR_STATE.backdrop);
+  assert.equal(resetState.uppercaseLyrics, false);
+  assert.ok(resetState.updatedAt > activeState.updatedAt);
+});
+
 
 

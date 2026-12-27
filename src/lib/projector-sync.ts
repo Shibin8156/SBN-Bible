@@ -20,6 +20,13 @@ export type ProjectorBackdropId =
 export type ProjectorTextScale = "sm" | "md" | "lg" | "xl";
 export type ProjectorScriptMode = "both" | "primary" | "secondary";
 export type ProjectorBroadcastTheme = "lower-third-dark" | "chroma-green" | "transparent-key";
+export type ProjectorFontFamily = "sans" | "serif" | "condensed";
+export type ProjectorTextAlign = "center" | "left" | "right";
+export type ProjectorLineSpacing = "compact" | "normal" | "relaxed";
+export type ProjectorTextShadowStrength = "none" | "soft" | "strong";
+export type ProjectorSafeMargin = "tight" | "standard" | "wide";
+export type ProjectorTransitionSpeed = "fast" | "normal" | "slow";
+export type ProjectorFooterStyle = "standard" | "minimal" | "hidden";
 
 export type ProjectorRemoteCommand =
   | { type: "step"; delta: number }
@@ -45,6 +52,7 @@ export interface ProjectorState {
   transitionMode: ProjectorTransitionMode;
   showSlideCounter: boolean;
   churchHeader: string;
+  churchSubtitle: string;
   alertBanner: string;
   stageNote: string;
   speakerTimerEndsAt: number | null;
@@ -55,6 +63,20 @@ export interface ProjectorState {
   remoteControlEnabled: boolean;
   countdownEndsAt: number | null;
   countdownLabel: string;
+  fontFamily: ProjectorFontFamily;
+  textAlign: ProjectorTextAlign;
+  lineSpacing: ProjectorLineSpacing;
+  textShadowStrength: ProjectorTextShadowStrength;
+  uppercaseLyrics: boolean;
+  backdropDim: number;
+  backdropBlur: boolean;
+  safeMargin: ProjectorSafeMargin;
+  transitionSpeed: ProjectorTransitionSpeed;
+  footerStyle: ProjectorFooterStyle;
+  stageShowClock: boolean;
+  stageClock24h: boolean;
+  stageShowNextSlide: boolean;
+  stageShowNotes: boolean;
   serviceQueue: WorshipScheduleItem[];
   activeScheduleId: string | null;
   updatedAt: number;
@@ -160,6 +182,7 @@ export function isRestrictedPreviewEnvironment(
 }
 
 export const CHURCH_NAME_DISPLAY = "MCC Athinilam";
+export const CHURCH_SUBTITLE_DEFAULT = "We proclaim Christ crucified";
 export const CHURCH_LOGO_URL = "/assets/aistudio/1795053353257_06b2919c.png";
 
 export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
@@ -180,6 +203,7 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   transitionMode: "fade",
   showSlideCounter: true,
   churchHeader: CHURCH_NAME_DISPLAY,
+  churchSubtitle: CHURCH_SUBTITLE_DEFAULT,
   alertBanner: "",
   stageNote: "",
   speakerTimerEndsAt: null,
@@ -190,6 +214,20 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   remoteControlEnabled: true,
   countdownEndsAt: null,
   countdownLabel: "Worship Service Begins In",
+  fontFamily: "sans",
+  textAlign: "center",
+  lineSpacing: "normal",
+  textShadowStrength: "soft",
+  uppercaseLyrics: false,
+  backdropDim: 66,
+  backdropBlur: false,
+  safeMargin: "standard",
+  transitionSpeed: "normal",
+  footerStyle: "standard",
+  stageShowClock: true,
+  stageClock24h: false,
+  stageShowNextSlide: true,
+  stageShowNotes: true,
   serviceQueue: [],
   activeScheduleId: null,
   updatedAt: 0,
@@ -206,6 +244,13 @@ const VALID_BROADCAST_THEMES = new Set<ProjectorBroadcastTheme>([
   "chroma-green",
   "transparent-key",
 ]);
+const VALID_FONT_FAMILIES = new Set<ProjectorFontFamily>(["sans", "serif", "condensed"]);
+const VALID_TEXT_ALIGNS = new Set<ProjectorTextAlign>(["center", "left", "right"]);
+const VALID_LINE_SPACINGS = new Set<ProjectorLineSpacing>(["compact", "normal", "relaxed"]);
+const VALID_SHADOW_STRENGTHS = new Set<ProjectorTextShadowStrength>(["none", "soft", "strong"]);
+const VALID_SAFE_MARGINS = new Set<ProjectorSafeMargin>(["tight", "standard", "wide"]);
+const VALID_TRANSITION_SPEEDS = new Set<ProjectorTransitionSpeed>(["fast", "normal", "slow"]);
+const VALID_FOOTER_STYLES = new Set<ProjectorFooterStyle>(["standard", "minimal", "hidden"]);
 const VALID_BACKDROPS = new Set<ProjectorBackdropId>([
   "obsidian",
   "espresso",
@@ -285,6 +330,7 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
         : DEFAULT_PROJECTOR_STATE.transitionMode,
     showSlideCounter: typeof p.showSlideCounter === "boolean" ? p.showSlideCounter : true,
     churchHeader,
+    churchSubtitle: coerceString(p.churchSubtitle, CHURCH_SUBTITLE_DEFAULT),
     alertBanner: coerceString(p.alertBanner),
     stageNote: coerceString(p.stageNote),
     speakerTimerEndsAt: coerceNullableNumber(p.speakerTimerEndsAt),
@@ -300,6 +346,44 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
       typeof p.remoteControlEnabled === "boolean" ? p.remoteControlEnabled : true,
     countdownEndsAt: coerceNullableNumber(p.countdownEndsAt),
     countdownLabel: coerceString(p.countdownLabel, "Worship Service Begins In"),
+    fontFamily:
+      p.fontFamily && VALID_FONT_FAMILIES.has(p.fontFamily)
+        ? p.fontFamily
+        : DEFAULT_PROJECTOR_STATE.fontFamily,
+    textAlign:
+      p.textAlign && VALID_TEXT_ALIGNS.has(p.textAlign)
+        ? p.textAlign
+        : DEFAULT_PROJECTOR_STATE.textAlign,
+    lineSpacing:
+      p.lineSpacing && VALID_LINE_SPACINGS.has(p.lineSpacing)
+        ? p.lineSpacing
+        : DEFAULT_PROJECTOR_STATE.lineSpacing,
+    textShadowStrength:
+      p.textShadowStrength && VALID_SHADOW_STRENGTHS.has(p.textShadowStrength)
+        ? p.textShadowStrength
+        : DEFAULT_PROJECTOR_STATE.textShadowStrength,
+    uppercaseLyrics: typeof p.uppercaseLyrics === "boolean" ? p.uppercaseLyrics : false,
+    backdropDim:
+      typeof p.backdropDim === "number" && Number.isFinite(p.backdropDim)
+        ? Math.max(0, Math.min(85, Math.round(p.backdropDim)))
+        : DEFAULT_PROJECTOR_STATE.backdropDim,
+    backdropBlur: typeof p.backdropBlur === "boolean" ? p.backdropBlur : false,
+    safeMargin:
+      p.safeMargin && VALID_SAFE_MARGINS.has(p.safeMargin)
+        ? p.safeMargin
+        : DEFAULT_PROJECTOR_STATE.safeMargin,
+    transitionSpeed:
+      p.transitionSpeed && VALID_TRANSITION_SPEEDS.has(p.transitionSpeed)
+        ? p.transitionSpeed
+        : DEFAULT_PROJECTOR_STATE.transitionSpeed,
+    footerStyle:
+      p.footerStyle && VALID_FOOTER_STYLES.has(p.footerStyle)
+        ? p.footerStyle
+        : DEFAULT_PROJECTOR_STATE.footerStyle,
+    stageShowClock: typeof p.stageShowClock === "boolean" ? p.stageShowClock : true,
+    stageClock24h: typeof p.stageClock24h === "boolean" ? p.stageClock24h : false,
+    stageShowNextSlide: typeof p.stageShowNextSlide === "boolean" ? p.stageShowNextSlide : true,
+    stageShowNotes: typeof p.stageShowNotes === "boolean" ? p.stageShowNotes : true,
     serviceQueue: coerceWorshipScheduleList(p.serviceQueue),
     activeScheduleId:
       typeof p.activeScheduleId === "string" && p.activeScheduleId.trim()
@@ -1424,4 +1508,230 @@ export function subscribeProjectorState(
       bc.close();
     }
   };
+}
+
+export type ProjectorDisplayPreferenceKeys =
+  | "backdrop"
+  | "textScale"
+  | "scriptMode"
+  | "layoutPosition"
+  | "transitionMode"
+  | "transitionSpeed"
+  | "showSlideCounter"
+  | "footerStyle"
+  | "churchHeader"
+  | "churchSubtitle"
+  | "broadcastTheme"
+  | "backdropMotion"
+  | "backdropDim"
+  | "backdropBlur"
+  | "textReadabilityBoost"
+  | "fontFamily"
+  | "textAlign"
+  | "lineSpacing"
+  | "textShadowStrength"
+  | "uppercaseLyrics"
+  | "safeMargin"
+  | "stageShowClock"
+  | "stageClock24h"
+  | "stageShowNextSlide"
+  | "stageShowNotes"
+  | "remoteControlEnabled";
+
+export type ProjectorDisplayPreferences = Pick<ProjectorState, ProjectorDisplayPreferenceKeys>;
+
+export interface ProjectorThemePreset {
+  id: string;
+  nameEn: string;
+  nameMl: string;
+  subtitleEn: string;
+  subtitleMl: string;
+  previewBg: string;
+  previewAccent: string;
+  patch: Partial<ProjectorDisplayPreferences>;
+}
+
+export const PROJECTOR_THEME_PRESETS: ProjectorThemePreset[] = [
+  {
+    id: "cathedral-gold",
+    nameEn: "Cathedral Gold",
+    nameMl: "സുവർണ്ണ സങ്കേതം",
+    subtitleEn: "Classic serif · Centered · Warm gold",
+    subtitleMl: "ക്ലാസിക് സെരിഫ് · സുവർണ്ണ നിറം",
+    previewBg: "linear-gradient(135deg, #1b140d 0%, #09090b 100%)",
+    previewAccent: "#e5c384",
+    patch: {
+      backdrop: "sanctuary-pavilion",
+      fontFamily: "serif",
+      textScale: "lg",
+      textAlign: "center",
+      layoutPosition: "center",
+      lineSpacing: "normal",
+      textShadowStrength: "soft",
+      uppercaseLyrics: false,
+      backdropDim: 68,
+      backdropBlur: false,
+      backdropMotion: true,
+      textReadabilityBoost: false,
+      safeMargin: "standard",
+      footerStyle: "standard",
+    },
+  },
+  {
+    id: "daylight-hall",
+    nameEn: "Daylight Hall",
+    nameMl: "പകൽ വെളിച്ചം",
+    subtitleEn: "Bright warm paper · High daylight legibility",
+    subtitleMl: "തെളിഞ്ഞ പകൽ ഹാൾ തീം",
+    previewBg: "linear-gradient(135deg, #faf6ee 0%, #ebe1cf 100%)",
+    previewAccent: "#7d5721",
+    patch: {
+      backdrop: "light-paper",
+      fontFamily: "sans",
+      textScale: "lg",
+      textAlign: "center",
+      layoutPosition: "center",
+      lineSpacing: "relaxed",
+      textShadowStrength: "none",
+      uppercaseLyrics: false,
+      backdropDim: 0,
+      backdropBlur: false,
+      textReadabilityBoost: false,
+      safeMargin: "standard",
+      footerStyle: "standard",
+    },
+  },
+  {
+    id: "modern-stage",
+    nameEn: "Modern Stage",
+    nameMl: "ആധുനിക സ്റ്റേജ്",
+    subtitleEn: "Condensed uppercase · Bold drop shadow",
+    subtitleMl: "വലിയ അക്ഷരങ്ങൾ · ആഴമുള്ള നിഴൽ",
+    previewBg: "linear-gradient(135deg, #0d1c2e 0%, #060911 100%)",
+    previewAccent: "#9ec5eb",
+    patch: {
+      backdrop: "cross-sanctuary",
+      fontFamily: "condensed",
+      textScale: "xl",
+      textAlign: "center",
+      layoutPosition: "center",
+      lineSpacing: "compact",
+      textShadowStrength: "strong",
+      uppercaseLyrics: true,
+      backdropDim: 70,
+      backdropBlur: true,
+      backdropMotion: true,
+      textReadabilityBoost: false,
+      safeMargin: "wide",
+      footerStyle: "minimal",
+    },
+  },
+  {
+    id: "broadcast-lower3rd",
+    nameEn: "Broadcast Lower-3rd",
+    nameMl: "ലൈവ് സ്ട്രീം ലോവർ-3rd",
+    subtitleEn: "Bottom bar · Clean stream-safe framing",
+    subtitleMl: "താഴെയുള്ള ബാർ · സ്ട്രീം സജ്ജം",
+    previewBg: "linear-gradient(135deg, #0b111b 0%, #151d2b 100%)",
+    previewAccent: "#34d399",
+    patch: {
+      backdrop: "starry-galilee",
+      fontFamily: "sans",
+      textScale: "md",
+      textAlign: "center",
+      layoutPosition: "lower-third",
+      lineSpacing: "normal",
+      textShadowStrength: "soft",
+      uppercaseLyrics: false,
+      backdropDim: 62,
+      backdropBlur: false,
+      broadcastTheme: "lower-third-dark",
+      safeMargin: "standard",
+      footerStyle: "minimal",
+    },
+  },
+  {
+    id: "high-contrast",
+    nameEn: "High Contrast",
+    nameMl: "ഹൈ കോൺട്രാസ്റ്റ്",
+    subtitleEn: "Pure obsidian · XL text · Accessibility boost",
+    subtitleMl: "വ്യക്തത കൂടിയ വലിയ അക്ഷരങ്ങൾ",
+    previewBg: "linear-gradient(135deg, #000000 0%, #18181b 100%)",
+    previewAccent: "#fbbf24",
+    patch: {
+      backdrop: "obsidian",
+      fontFamily: "sans",
+      textScale: "xl",
+      textAlign: "center",
+      layoutPosition: "center",
+      lineSpacing: "relaxed",
+      textShadowStrength: "strong",
+      uppercaseLyrics: false,
+      backdropDim: 82,
+      backdropBlur: true,
+      textReadabilityBoost: true,
+      safeMargin: "wide",
+      footerStyle: "standard",
+    },
+  },
+];
+
+export function extractProjectorDisplayPreferences(
+  state: ProjectorState
+): ProjectorDisplayPreferences {
+  return {
+    backdrop: state.backdrop,
+    textScale: state.textScale,
+    scriptMode: state.scriptMode,
+    layoutPosition: state.layoutPosition,
+    transitionMode: state.transitionMode,
+    transitionSpeed: state.transitionSpeed,
+    showSlideCounter: state.showSlideCounter,
+    footerStyle: state.footerStyle,
+    churchHeader: state.churchHeader,
+    churchSubtitle: state.churchSubtitle,
+    broadcastTheme: state.broadcastTheme,
+    backdropMotion: state.backdropMotion,
+    backdropDim: state.backdropDim,
+    backdropBlur: state.backdropBlur,
+    textReadabilityBoost: state.textReadabilityBoost,
+    fontFamily: state.fontFamily,
+    textAlign: state.textAlign,
+    lineSpacing: state.lineSpacing,
+    textShadowStrength: state.textShadowStrength,
+    uppercaseLyrics: state.uppercaseLyrics,
+    safeMargin: state.safeMargin,
+    stageShowClock: state.stageShowClock,
+    stageClock24h: state.stageClock24h,
+    stageShowNextSlide: state.stageShowNextSlide,
+    stageShowNotes: state.stageShowNotes,
+    remoteControlEnabled: state.remoteControlEnabled,
+  };
+}
+
+export function resetProjectorDisplayPreferences(state: ProjectorState): ProjectorState {
+  const defaults = extractProjectorDisplayPreferences(DEFAULT_PROJECTOR_STATE);
+  return {
+    ...state,
+    ...defaults,
+    updatedAt: nextMonotonicTimestamp(state.updatedAt),
+  };
+}
+
+export function parseProjectorSettingsImport(
+  rawJson: string,
+  currentState: ProjectorState
+): Partial<ProjectorDisplayPreferences> | null {
+  try {
+    const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const candidate = parsed.settings && typeof parsed.settings === "object" ? parsed.settings : parsed;
+    const normalized = normalizeProjectorState({
+      ...currentState,
+      ...(candidate as Record<string, unknown>),
+    });
+    return extractProjectorDisplayPreferences(normalized);
+  } catch {
+    return null;
+  }
 }

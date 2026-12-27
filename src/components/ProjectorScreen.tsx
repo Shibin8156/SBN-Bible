@@ -12,6 +12,7 @@ import sanctuaryPavilionImg from "../assets/images/hero_sanctuary_pavilion_17950
 import {
   CHURCH_LOGO_URL,
   CHURCH_NAME_DISPLAY,
+  CHURCH_SUBTITLE_DEFAULT,
   DEFAULT_PROJECTOR_STATE,
   PROJECTOR_PRESENCE_CHANNEL,
   PROJECTOR_ROOM_STORAGE_KEY,
@@ -520,13 +521,77 @@ export function ProjectorScreen({
   const isUpper = layoutPosition === "upper";
   const countdownText = formatCountdownRemaining(active.countdownEndsAt, nowMs);
   const speakerTimer = formatSpeakerTimer(active.speakerTimerEndsAt, nowMs);
+
+  const baseTransitionSpeed =
+    active.transitionSpeed === "fast"
+      ? 0.12
+      : active.transitionSpeed === "slow"
+        ? 0.36
+        : 0.2;
   const transitionDuration =
-    embedded || prefersReducedMotion || active.transitionMode === "instant" ? 0 : 0.2;
+    embedded || prefersReducedMotion || active.transitionMode === "instant"
+      ? 0
+      : baseTransitionSpeed;
+
+  const fontClass =
+    active.fontFamily === "serif"
+      ? "font-[family-name:var(--font-serif-en)]"
+      : active.fontFamily === "condensed"
+        ? "font-[family-name:var(--font-archive-sans)] tracking-[-0.015em]"
+        : "font-[family-name:var(--font-sans-ml)]";
+
+  const alignClass =
+    active.textAlign === "left"
+      ? "text-left"
+      : active.textAlign === "right"
+        ? "text-right"
+        : "text-center";
+
+  const leadingClass =
+    active.lineSpacing === "compact"
+      ? "!leading-[1.24]"
+      : active.lineSpacing === "relaxed"
+        ? "!leading-[1.72]"
+        : "";
+
+  const shadowClass = isLightPaper
+    ? active.textShadowStrength === "strong"
+      ? "drop-shadow-[0_1px_4px_rgba(255,255,255,0.85)]"
+      : "drop-shadow-none"
+    : active.textShadowStrength === "none"
+      ? "drop-shadow-none"
+      : active.textShadowStrength === "strong"
+        ? "drop-shadow-[0_4px_18px_rgba(0,0,0,0.92)]"
+        : "drop-shadow-[0_2px_10px_rgba(0,0,0,0.48)]";
+
+  const uppercaseClass = active.uppercaseLyrics ? "uppercase tracking-[0.04em]" : "";
+
+  const marginPaddingClass = standalone
+    ? active.safeMargin === "wide"
+      ? "h-dvh px-12 py-7 sm:px-24 sm:py-10"
+      : active.safeMargin === "tight"
+        ? "h-dvh px-4 py-3 sm:px-7 sm:py-4"
+        : "h-dvh px-8 py-5 sm:px-14 sm:py-7"
+    : embedded
+      ? active.safeMargin === "wide"
+        ? "h-full px-5 py-2.5"
+        : active.safeMargin === "tight"
+          ? "h-full px-2 py-1"
+          : "h-full px-3.5 py-2"
+      : active.safeMargin === "wide"
+        ? "h-full px-12 py-7 sm:px-20 sm:py-9"
+        : active.safeMargin === "tight"
+          ? "h-full px-4 py-3 sm:px-7 sm:py-4"
+          : "h-full px-8 py-5 sm:px-14 sm:py-7";
+
+  const effectiveDimOpacity = active.textReadabilityBoost
+    ? Math.max(0.82, (active.backdropDim ?? 66) / 100)
+    : (active.backdropDim ?? 66) / 100;
 
   let backgroundClass = "bg-[#080808] text-[#faf7f2]";
   let accentTextClass = "text-[#e5c384]";
   let subtleTextClass = "text-white/65";
-  let scrimClass = "bg-black/68";
+  let scrimBaseColor = "rgba(0,0,0,1)";
 
   if (active.backdrop === "espresso") {
     backgroundClass =
@@ -546,12 +611,11 @@ export function ProjectorScreen({
     backgroundClass = "bg-[#0a131d] text-[#f7fafd]";
     accentTextClass = "text-[#b6d7f5]";
     subtleTextClass = "text-[#dce9f5]/75";
-    scrimClass = "bg-[#07101a]/64 backdrop-blur-[1px]";
+    scrimBaseColor = "rgba(7,16,26,1)";
   } else if (matchedBackdrop?.image) {
     backgroundClass = "bg-[#110f0b] text-[#faf7f2]";
     accentTextClass = "text-[#edd097]";
     subtleTextClass = "text-[#f2e8d5]/75";
-    scrimClass = "bg-black/66 backdrop-blur-[1px]";
   }
 
   function handleToggleFullscreen() {
@@ -690,7 +754,10 @@ export function ProjectorScreen({
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      hour12: !active.stageClock24h,
     });
+    const showNextPanel = active.stageShowNextSlide !== false;
+    const showNotesPanel = active.stageShowNotes !== false;
 
     return (
       <div
@@ -746,12 +813,14 @@ export function ProjectorScreen({
                 ⏱ {countdownText}
               </span>
             )}
-            <span
-              data-testid="stage-live-clock"
-              className="font-mono-tabular text-lg sm:text-2xl font-bold text-white tabular-nums"
-            >
-              {liveClockStr}
-            </span>
+            {active.stageShowClock !== false && (
+              <span
+                data-testid="stage-live-clock"
+                className="font-mono-tabular text-lg sm:text-2xl font-bold text-white tabular-nums"
+              >
+                {liveClockStr}
+              </span>
+            )}
             {!hideFullscreenControls && (
               <button
                 type="button"
@@ -778,7 +847,7 @@ export function ProjectorScreen({
               <div className="space-y-2.5">
                 {primaryText && (
                   <p
-                    className={`whitespace-pre-line font-semibold text-white font-[family-name:var(--font-sans-ml)] ${
+                    className={`whitespace-pre-line font-semibold text-white ${fontClass} ${uppercaseClass} ${
                       secondaryText
                         ? "text-[clamp(1.3rem,2.6vw,2.4rem)] leading-[1.35]"
                         : "text-[clamp(1.6rem,3.6vw,3.3rem)] leading-[1.4]"
@@ -798,39 +867,53 @@ export function ProjectorScreen({
         </section>
 
         {/* Bottom Split: Next Slide Preview + Private Booth Whisper / Alert */}
-        <footer className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="md:col-span-2 rounded-2xl border border-slate-800 bg-[#0d1420] px-5 py-3.5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
-              Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
-            </p>
-            <p className="whitespace-pre-line text-sm sm:text-lg font-medium text-slate-200 line-clamp-3 font-[family-name:var(--font-sans-ml)]">
-              {nextPrimaryText || "End of current item — prepare next schedule item."}
-            </p>
-          </div>
-
-          <div
-            data-testid="stage-whisper-card"
-            className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
-              active.stageNote?.trim()
-                ? "border-amber-400/55 bg-amber-400/12"
-                : "border-slate-800 bg-[#0d1420]"
+        {(showNextPanel || showNotesPanel) && (
+          <footer
+            className={`shrink-0 grid grid-cols-1 gap-3 ${
+              showNextPanel && showNotesPanel ? "md:grid-cols-3" : "md:grid-cols-1"
             }`}
           >
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
-                {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
-              </p>
-              <p className="text-sm sm:text-base font-semibold text-white">
-                {active.stageNote?.trim() ||
-                  active.alertBanner?.trim() ||
-                  "No private booth cue right now."}
-              </p>
-            </div>
-            <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
-              Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
-            </p>
-          </div>
-        </footer>
+            {showNextPanel && (
+              <div
+                className={`${
+                  showNotesPanel ? "md:col-span-2" : ""
+                } rounded-2xl border border-slate-800 bg-[#0d1420] px-5 py-3.5`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                  Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
+                </p>
+                <p className="whitespace-pre-line text-sm sm:text-lg font-medium text-slate-200 line-clamp-3 font-[family-name:var(--font-sans-ml)]">
+                  {nextPrimaryText || "End of current item — prepare next schedule item."}
+                </p>
+              </div>
+            )}
+
+            {showNotesPanel && (
+              <div
+                data-testid="stage-whisper-card"
+                className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
+                  active.stageNote?.trim()
+                    ? "border-amber-400/55 bg-amber-400/12"
+                    : "border-slate-800 bg-[#0d1420]"
+                }`}
+              >
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                    {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
+                  </p>
+                  <p className="text-sm sm:text-base font-semibold text-white">
+                    {active.stageNote?.trim() ||
+                      active.alertBanner?.trim() ||
+                      "No private booth cue right now."}
+                  </p>
+                </div>
+                <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
+                  Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
+                </p>
+              </div>
+            )}
+          </footer>
+        )}
       </div>
     );
   }
@@ -872,15 +955,9 @@ export function ProjectorScreen({
       data-testid={standalone ? "projector-standalone-screen" : "projector-monitor-screen"}
       data-projector-mode={active.mode}
       onDoubleClick={handleCanvasDoubleClick}
-      className={`group relative w-full flex flex-col justify-between overflow-hidden select-none ${
-        standalone
-          ? "h-dvh px-8 py-5 sm:px-14 sm:py-7"
-          : embedded
-            ? "h-full px-3.5 py-2"
-            : "h-full px-8 py-5 sm:px-14 sm:py-7"
-      } ${backgroundClass}`}
+      className={`group relative w-full flex flex-col justify-between overflow-hidden select-none ${marginPaddingClass} ${backgroundClass}`}
     >
-      {/* Optional Scenic Backdrop + High-Contrast Scrim */}
+      {/* Optional Scenic Backdrop + Configurable Contrast Scrim & Depth Blur */}
       {backdropImage && (
         <>
           <img
@@ -888,16 +965,20 @@ export function ProjectorScreen({
             alt=""
             aria-hidden="true"
             onError={() => setFailedBackdropUrl(backdropImage)}
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-all duration-300 ${
               active.backdropMotion !== false && !prefersReducedMotion && !embedded
                 ? "explore-ken-burns"
                 : ""
-            }`}
+            } ${active.backdropBlur ? "blur-[4px] scale-[1.03]" : ""}`}
           />
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 transition-colors ${
-              active.textReadabilityBoost ? "bg-black/82 backdrop-blur-[3px]" : scrimClass
+            style={{
+              backgroundColor: scrimBaseColor,
+              opacity: effectiveDimOpacity,
+            }}
+            className={`pointer-events-none absolute inset-0 transition-opacity ${
+              active.textReadabilityBoost || active.backdropBlur ? "backdrop-blur-[2px]" : ""
             }`}
           />
         </>
@@ -1005,7 +1086,7 @@ export function ProjectorScreen({
                   embedded ? "text-[7px] sm:text-[8px]" : "text-xs sm:text-sm"
                 }`}
               >
-                &ldquo;We proclaim Christ crucified&rdquo;
+                &ldquo;{active.churchSubtitle?.trim() || CHURCH_SUBTITLE_DEFAULT}&rdquo;
               </p>
               {countdownText && (
                 <div className={embedded ? "mt-0.5 pt-1 border-t border-current/15" : "mt-3 pt-3 border-t border-current/15"}>
@@ -1083,7 +1164,7 @@ export function ProjectorScreen({
             </div>
           ) : (
             <div
-              className={`w-full max-w-5xl mx-auto text-center px-2 ${
+              className={`w-full max-w-5xl mx-auto px-2 ${alignClass} ${
                 isLowerThird
                   ? `mt-auto ${embedded ? "mb-0.5 rounded-lg" : "mb-1 sm:mb-2 rounded-2xl"} border backdrop-blur-md shadow-xl ${
                       isLightPaper
@@ -1097,7 +1178,7 @@ export function ProjectorScreen({
             >
               {isScripture && (
                 <p
-                  className={`mx-auto inline-block font-display font-semibold tracking-[0.06em] [font-variant-numeric:tabular-nums] border-b border-current/25 drop-shadow-[0_1px_6px_rgba(0,0,0,0.4)] ${accentTextClass} ${
+                  className={`inline-block font-display font-semibold tracking-[0.06em] [font-variant-numeric:tabular-nums] border-b border-current/25 ${shadowClass} ${accentTextClass} ${
                     embedded
                       ? "text-[11px] pb-0.5 mb-0.5"
                       : "text-sm sm:text-lg pb-1.5 mb-1"
@@ -1108,7 +1189,7 @@ export function ProjectorScreen({
               )}
               {showPrimary && primaryText && (
                 <p
-                  className={`whitespace-pre-line font-semibold tracking-[0.02em] [word-spacing:0.08em] drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] font-[family-name:var(--font-sans-ml)] ${getPrimaryTextClasses(
+                  className={`whitespace-pre-line font-semibold tracking-[0.02em] [word-spacing:0.08em] ${fontClass} ${leadingClass} ${shadowClass} ${uppercaseClass} ${getPrimaryTextClasses(
                     active.textScale,
                     embedded,
                     Boolean(showSecondary && secondaryText),
@@ -1121,7 +1202,7 @@ export function ProjectorScreen({
               )}
               {showSecondary && secondaryText && (
                 <p
-                  className={`whitespace-pre-line font-medium tracking-[0.03em] [word-spacing:0.06em] drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
+                  className={`whitespace-pre-line font-medium tracking-[0.03em] [word-spacing:0.06em] ${leadingClass} ${shadowClass} ${uppercaseClass} ${accentTextClass} ${getSecondaryTextClasses(
                     active.textScale,
                     embedded,
                     isLowerThird,
@@ -1150,36 +1231,44 @@ export function ProjectorScreen({
         </div>
       )}
 
-      {/* Persistent Bottom Bar: Song Title / Counter + Always-Visible "MCC Athinilam" Bottom-Right */}
-      <div
-        className={`relative z-10 shrink-0 flex items-center justify-between gap-3 pt-1.5 border-t ${
-          isLightPaper ? "border-[#1b1815]/12" : "border-white/12"
-        } ${subtleTextClass} ${embedded ? "text-[9px] sm:text-[10px]" : "text-xs sm:text-sm"}`}
-      >
-        <div className="min-w-0 flex items-center gap-2 truncate">
-          {active.mode === "live" && active.showSlideCounter && totalSlides > 0 && (
-            <>
-              <span className="truncate font-medium">
-                {active.contentKind === "scripture"
-                  ? active.songAuthor?.trim() || getProjectorFooterTitle(active)
-                  : getProjectorFooterTitle(active)}
-              </span>
-              <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
-                ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
-              </span>
-            </>
+      {/* Persistent Bottom Bar: Song Title / Counter + Church Attribution (Configurable via footerStyle) */}
+      {active.footerStyle !== "hidden" && (
+        <div
+          className={`relative z-10 shrink-0 flex items-center justify-between gap-3 pt-1.5 ${
+            active.footerStyle === "minimal"
+              ? ""
+              : `border-t ${isLightPaper ? "border-[#1b1815]/12" : "border-white/12"}`
+          } ${subtleTextClass} ${embedded ? "text-[9px] sm:text-[10px]" : "text-xs sm:text-sm"}`}
+        >
+          <div className="min-w-0 flex items-center gap-2 truncate">
+            {active.mode === "live" && active.showSlideCounter && totalSlides > 0 && (
+              <>
+                {active.footerStyle !== "minimal" && (
+                  <span className="truncate font-medium">
+                    {active.contentKind === "scripture"
+                      ? active.songAuthor?.trim() || getProjectorFooterTitle(active)
+                      : getProjectorFooterTitle(active)}
+                  </span>
+                )}
+                <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
+                  ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
+                </span>
+              </>
+            )}
+          </div>
+
+          {active.footerStyle !== "minimal" && (
+            <span
+              data-testid="projector-church-name-footer"
+              className={`shrink-0 font-display font-semibold tracking-wide ${
+                isLightPaper ? "text-[#1b1815]/85" : accentTextClass
+              }`}
+            >
+              {CHURCH_NAME_DISPLAY}
+            </span>
           )}
         </div>
-
-        <span
-          data-testid="projector-church-name-footer"
-          className={`shrink-0 font-display font-semibold tracking-wide ${
-            isLightPaper ? "text-[#1b1815]/85" : accentTextClass
-          }`}
-        >
-          {CHURCH_NAME_DISPLAY}
-        </span>
-      </div>
+      )}
 
       {/* Standalone Pre-Fullscreen Helper & Hover Fullscreen Control */}
       {standalone && !isFullscreen && !hintDismissed ? (
