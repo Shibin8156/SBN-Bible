@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "luc
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
 import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
+import { YouTubeSignLink } from "./songs/YouTubeSignLink";
 import {
   fetchSongDetailOfflineAware,
   fetchSongsCategoriesOfflineAware,
@@ -35,6 +36,7 @@ import {
   type SongsNavSection,
 } from "../lib/songs-nav";
 import { parseSongStanza } from "../lib/songs-stanza";
+import { buildSongDetailFields } from "../lib/songs-details";
 import { useMalayalamFont } from "../hooks/useMalayalamFont";
 
 interface Props {
@@ -495,6 +497,14 @@ export function SongsView({
           (currentSongIndex >= 0 ? (page - 1) * 40 + currentSongIndex + 1 : null))
     : null;
 
+  const songDetailFields = useMemo(
+    () =>
+      selectedSong
+        ? buildSongDetailFields(selectedSong, slideCount, locale)
+        : [],
+    [selectedSong, slideCount, locale]
+  );
+
   const visibleStanzas = useMemo(() => {
     if (!selectedSong) return [];
     const list: Array<{ idx: number; primaryText: string; secondaryText: string }> = [];
@@ -525,6 +535,17 @@ export function SongsView({
     }
     return list;
   }, [selectedSong, slideCount, scriptMode, hasDualScript]);
+
+  const parsedStanzas = useMemo(() => {
+    const items = visibleStanzas.map((stanza) => ({
+      idx: stanza.idx,
+      parsedPrimary: stanza.primaryText ? parseSongStanza(stanza.primaryText) : null,
+      parsedSecondary: stanza.secondaryText ? parseSongStanza(stanza.secondaryText) : null,
+    }));
+    const hasPrimaryNumbers = items.some((s) => Boolean(s.parsedPrimary?.stanzaNumber));
+    const hasSecondaryNumbers = items.some((s) => Boolean(s.parsedSecondary?.stanzaNumber));
+    return { items, hasPrimaryNumbers, hasSecondaryNumbers };
+  }, [visibleStanzas]);
 
   return (
     <div className="relative min-h-[calc(100vh-56px)] overflow-x-clip">
@@ -684,7 +705,7 @@ export function SongsView({
                 )}
               </div>
             ) : (
-              <div className="relative px-2 sm:px-14">
+              <div className="relative px-3 sm:px-14">
                 {/* Middle-Positioned Previous Song Button (<) — Desktop/Tablet */}
                 <div className="pointer-events-none absolute inset-y-2 left-1 sm:left-3 z-10 hidden sm:flex items-start">
                   <button
@@ -731,28 +752,24 @@ export function SongsView({
                     exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: ARCHIVE_EASE }}
                   >
-                    {/* Rhythmic Stanza Layout — Pure Lyrics Only */}
+                    {/* Rhythmic Stanza Layout — Uniform Aligned Lines */}
                     <div
                       data-testid="song-lyrics-body"
-                      className="space-y-2 sm:space-y-2.5"
+                      className="space-y-2.5 sm:space-y-3"
                       style={{ "--song-lyric-size": `${fontSize}px` } as CSSProperties}
                     >
-                      {visibleStanzas.map((stanza, pos) => {
-                        const parsedPrimary = stanza.primaryText
-                          ? parseSongStanza(stanza.primaryText)
-                          : null;
-                        const parsedSecondary = stanza.secondaryText
-                          ? parseSongStanza(stanza.secondaryText)
-                          : null;
+                      {parsedStanzas.items.map((stanza, pos) => {
+                        const { parsedPrimary, parsedSecondary } = stanza;
                         const isAltStanza = pos % 2 === 1;
+                        const isDualColumn = Boolean(parsedPrimary && parsedSecondary);
                         return (
                           <div
                             key={`${selectedSong.id}-stanza-${stanza.idx}`}
                             data-stanza-parity={isAltStanza ? "alt" : "base"}
-                            className={`grid gap-2.5 sm:gap-6 rounded-xl px-2.5 py-2.5 sm:px-5 sm:py-3 transition-colors ${
-                              stanza.primaryText && stanza.secondaryText
+                            className={`grid gap-3 sm:gap-6 rounded-xl px-3.5 py-3 sm:px-6 sm:py-4 text-left transition-colors ${
+                              isDualColumn
                                 ? "grid-cols-1 md:grid-cols-2 md:divide-x md:divide-[#1E3A5F]/10 dark:md:divide-[#93C5FD]/12"
-                                : "grid-cols-1 max-w-3xl mx-auto"
+                                : "grid-cols-1"
                             } ${
                               isAltStanza
                                 ? "bg-[#EEF4FC]/85 dark:bg-[#14253F]/80 border border-[#1D4ED8]/[0.09] dark:border-[#38BDF8]/[0.14]"
@@ -761,7 +778,11 @@ export function SongsView({
                           >
                             {parsedPrimary && (
                               <p
-                                className={`song-lyric-primary whitespace-pre-line ${
+                                className={`song-lyric-primary relative ${
+                                  parsedStanzas.hasPrimaryNumbers ? "pl-7 sm:pl-9" : ""
+                                } ${
+                                  isDualColumn ? "md:pr-5" : ""
+                                } ${
                                   isAltStanza
                                     ? "text-[#163B70] dark:text-[#CBE3FF]"
                                     : "text-[#0F213A] dark:text-[#F0F6FF]"
@@ -773,7 +794,7 @@ export function SongsView({
                               >
                                 {parsedPrimary.stanzaNumber && (
                                   <span
-                                    className={`font-sans font-semibold tabular-nums ${
+                                    className={`absolute left-0 top-0 w-5 sm:w-7 text-right font-sans font-semibold tabular-nums select-none ${
                                       isAltStanza
                                         ? "text-[#0284C7] dark:text-[#7DD3FC]"
                                         : "text-[#1D4ED8] dark:text-[#38BDF8]"
@@ -782,23 +803,34 @@ export function SongsView({
                                     {parsedPrimary.stanzaNumber}.
                                   </span>
                                 )}
-                                {parsedPrimary.stanzaNumber ? " " : ""}
-                                {parsedPrimary.body}
+                                {parsedPrimary.lines.map((line, lineIdx) => (
+                                  <span key={lineIdx} className="song-lyric-line">
+                                    {line}
+                                  </span>
+                                ))}
                               </p>
                             )}
                             {parsedSecondary && (
                               <p
-                                className={`song-lyric-secondary whitespace-pre-line font-sans ${
+                                className={`song-lyric-secondary relative font-sans ${
+                                  isDualColumn
+                                    ? parsedStanzas.hasSecondaryNumbers
+                                      ? "pl-7 sm:pl-9 md:pl-[3.75rem]"
+                                      : "md:pl-6"
+                                    : parsedStanzas.hasSecondaryNumbers
+                                      ? "pl-7 sm:pl-9"
+                                      : ""
+                                } ${
                                   isAltStanza
                                     ? "text-[#355A88] dark:text-[#A5C8ED]"
                                     : "text-[#3E5878] dark:text-[#BDD0E8]"
-                                } ${
-                                  stanza.primaryText ? "md:pl-6" : ""
                                 }`}
                               >
                                 {parsedSecondary.stanzaNumber && (
                                   <span
-                                    className={`font-semibold tabular-nums ${
+                                    className={`absolute left-0 top-0 ${
+                                      isDualColumn ? "md:left-6" : ""
+                                    } w-5 sm:w-7 text-right font-semibold tabular-nums select-none ${
                                       isAltStanza
                                         ? "text-[#0284C7] dark:text-[#7DD3FC]"
                                         : "text-[#1D4ED8] dark:text-[#38BDF8]"
@@ -807,8 +839,11 @@ export function SongsView({
                                     {parsedSecondary.stanzaNumber}.
                                   </span>
                                 )}
-                                {parsedSecondary.stanzaNumber ? " " : ""}
-                                {parsedSecondary.body}
+                                {parsedSecondary.lines.map((line, lineIdx) => (
+                                  <span key={lineIdx} className="song-lyric-line">
+                                    {line}
+                                  </span>
+                                ))}
                               </p>
                             )}
                           </div>
@@ -816,6 +851,56 @@ export function SongsView({
                       })}
                     </div>
 
+                    {/* Song Details Footer (excludes title; uses YouTube sign link) */}
+                    <footer
+                      data-testid="song-details-footer"
+                      className="mt-5 sm:mt-7 pt-4 sm:pt-5 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/14 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-[#5B7597] dark:text-[#7E99BC]">
+                          {isMl ? "ഗാന വിവരങ്ങൾ" : "Song Details"}
+                        </h2>
+                        <YouTubeSignLink
+                          url={selectedSong.youtubeUrl}
+                          locale={locale}
+                          testId="song-youtube-link"
+                        />
+                      </div>
+
+                      <dl className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(135px,1fr))] gap-2 sm:gap-2.5 text-xs">
+                        {songDetailFields.map((field) => (
+                          <div
+                            key={field.id}
+                            data-testid={`song-detail-${field.id}`}
+                            className="rounded-xl border border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#F8FAFD] dark:bg-[#112036]/70 px-3 py-2 min-w-0"
+                          >
+                            <dt className="text-[11px] font-medium text-[#5B7597] dark:text-[#7E99BC]">
+                              {field.label}
+                            </dt>
+                            <dd
+                              className={`mt-0.5 truncate font-semibold text-[#0F213A] dark:text-[#F0F6FF] ${
+                                field.mono ? "font-mono-tabular tabular-nums" : ""
+                              }`}
+                              title={field.value}
+                            >
+                              {field.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      {selectedSong.notes?.trim() && (
+                        <div
+                          data-testid="song-detail-notes"
+                          className="rounded-xl border border-[#1E3A5F]/8 dark:border-[#93C5FD]/10 bg-[#FAFBFD] dark:bg-[#101D32]/50 px-3 py-2 text-xs leading-relaxed text-[#445D7E] dark:text-[#9DB6D8]"
+                        >
+                          <span className="font-semibold text-[#0F213A] dark:text-[#F0F6FF] mr-1.5">
+                            {isMl ? "കുറിപ്പ്:" : "Notes:"}
+                          </span>
+                          <span>{selectedSong.notes.trim()}</span>
+                        </div>
+                      )}
+                    </footer>
                   </motion.div>
                 </AnimatePresence>
               </div>

@@ -4,7 +4,6 @@ import {
   Bookmark,
   Check,
   Copy,
-  ExternalLink,
   RotateCcw,
   Search,
   X,
@@ -13,6 +12,7 @@ import type { Locale } from "../../types/bible";
 import type { SongDetail } from "../../types/songs";
 import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../../lib/malayalam-font";
 import type { SongsCategoryFilter, SongsCollectionTab } from "../../lib/songs-nav";
+import { YouTubeSignLink } from "./YouTubeSignLink";
 
 export type ScriptMode = "both" | "primary" | "secondary";
 
@@ -409,15 +409,13 @@ export function SongsSettingsDrawer({
                     </dl>
 
                     {selectedSong.youtubeUrl && (
-                      <a
-                        href={selectedSong.youtubeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] dark:text-[#38BDF8] hover:underline pt-1"
-                      >
-                        <span>{isMl ? "YouTube-ൽ കേൾക്കുക" : "Listen on YouTube"}</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
+                      <div className="pt-1">
+                        <YouTubeSignLink
+                          url={selectedSong.youtubeUrl}
+                          locale={locale}
+                          testId="drawer-song-youtube-link"
+                        />
+                      </div>
                     )}
 
                     {selectedSong.notes && (

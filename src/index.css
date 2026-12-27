@@ -197,31 +197,39 @@ body {
 
 .song-lyric-primary,
 .song-lyric-primary.scripture-serif-ml {
-  font-size: clamp(13.25px, calc(var(--song-lyric-size, 21px) * 0.67), 24px);
-  line-height: 1.85;
-  word-spacing: 0.005em;
+  font-size: clamp(14px, calc(var(--song-lyric-size, 21px) * 0.72), 23px);
+  line-height: 1.58;
+  word-spacing: 0.015em;
   overflow-wrap: break-word;
 }
 
 .song-lyric-secondary {
-  font-size: clamp(12.5px, calc((var(--song-lyric-size, 21px) - 2px) * 0.72), 21px);
-  line-height: 1.72;
-  word-spacing: 0.005em;
+  font-size: clamp(13px, calc((var(--song-lyric-size, 21px) - 2px) * 0.74), 21px);
+  line-height: 1.56;
+  word-spacing: 0.015em;
   overflow-wrap: break-word;
+}
+
+.song-lyric-line {
+  display: block;
+}
+
+.song-lyric-line + .song-lyric-line {
+  margin-top: 0.28em;
 }
 
 @media (min-width: 640px) {
   .song-lyric-primary,
   .song-lyric-primary.scripture-serif-ml {
     font-size: var(--song-lyric-size, 21px);
-    line-height: 1.65;
-    word-spacing: 0.1em;
+    line-height: 1.62;
+    word-spacing: 0.04em;
   }
 
   .song-lyric-secondary {
     font-size: max(16px, calc(var(--song-lyric-size, 21px) - 2px));
-    line-height: 1.65;
-    word-spacing: normal;
+    line-height: 1.6;
+    word-spacing: 0.02em;
   }
 }
 
