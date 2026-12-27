@@ -5,7 +5,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Moon, Sun } from "lucide-react";
+import { Languages, Moon, Sun } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
 import type { ReturnPassageContext } from "./types/measurements";
 import { UI_COPY } from "./data/i18n";
@@ -690,7 +690,7 @@ export default function App() {
             <span aria-hidden="true" className="text-[#8e8477]">·</span>
             <span className="text-[#b5aba0]">{UI_COPY[locale].tagline}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <PWAInstallButton locale={locale} variant="footer" />
             <button
               type="button"
@@ -698,14 +698,13 @@ export default function App() {
               onClick={handleToggleTheme}
               title={theme === "dark" ? "Light Mode" : "Dark Mode"}
               aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
               {theme === "dark" ? (
                 <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
               ) : (
                 <Moon className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
               )}
-              <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
             </button>
             <button
               type="button"
@@ -713,9 +712,9 @@ export default function App() {
               onClick={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
               title={locale === "en" ? "മലയാളം (Malayalam)" : "English"}
               aria-label={locale === "en" ? "Switch to Malayalam" : "Switch to English"}
-              className="inline-flex h-8 items-center justify-center px-3 text-[11px] font-medium rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
-              {locale === "en" ? "മലയാളം" : "English"}
+              <Languages className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -220,8 +220,8 @@ export function PWAInstallButton({ locale, variant = "header" }: Props) {
         title={ariaLabel}
         aria-label={ariaLabel}
         data-testid="pwa-install-btn"
-        className={`inline-flex items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
-          isFooter ? "h-8 px-3 text-[11px]" : "h-7 w-7 sm:h-8 sm:w-auto sm:px-3 text-xs"
+        className={`inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+          isFooter ? "h-8 w-8 text-[11px]" : "h-7 w-7 sm:h-8 sm:w-auto sm:px-3 gap-1.5 text-xs"
         } ${
           isInstallable
             ? isFooter
@@ -238,7 +238,7 @@ export function PWAInstallButton({ locale, variant = "header" }: Props) {
           }`}
           aria-hidden="true"
         />
-        <span className={isFooter ? "inline" : "hidden sm:inline"}>{label}</span>
+        {!isFooter && <span className="hidden sm:inline">{label}</span>}
       </button>
 
       {isInstallable && !bannerDismissed && typeof document !== "undefined" &&

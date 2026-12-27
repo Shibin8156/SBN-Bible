@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
-import { ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Loader2, Music, Search, Settings } from "lucide-react";
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
 import { SongsSettingsDrawer, type ScriptMode } from "./songs/SongsSettingsDrawer";
@@ -634,12 +634,12 @@ export function SongsView({
               />
             </div>
 
-            {/* Song Title & Settings Icon Button inside the Sanctuary Image */}
-            <div className="relative z-20 flex min-h-[76px] sm:min-h-[104px] items-end justify-between gap-3 sm:gap-4 px-3.5 py-3 sm:px-10 sm:py-4">
+            {/* Song Title & Far-Right Icon Actions (Save & Settings) inside the Sanctuary Image */}
+            <div className="relative z-20 flex min-h-[76px] sm:min-h-[104px] items-end justify-between gap-2.5 sm:gap-4 pl-3.5 pr-2 py-2.5 sm:pl-10 sm:pr-3.5 sm:py-3.5">
               {selectedSong ? (
                 <h1
                   data-testid="song-active-title"
-                  className={`text-lg sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-[1.28] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] ${
+                  className={`min-w-0 flex-1 text-lg sm:text-3xl lg:text-4xl font-bold text-white tracking-tight leading-[1.28] sm:leading-[1.2] text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] ${
                     selectedSong.category === "malayalam"
                       ? "scripture-serif-ml"
                       : "font-display"
@@ -656,15 +656,53 @@ export function SongsView({
                   <span>{displayTitle}</span>
                 </h1>
               ) : (
-                <div />
+                <div className="flex-1" />
               )}
 
-              <div className="relative shrink-0">
+              <div className="relative ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {selectedSong && (
+                  <button
+                    type="button"
+                    data-testid="songs-header-save-btn"
+                    onClick={() => toggleSaveSong(selectedSong.id)}
+                    aria-pressed={isSelectedSaved}
+                    title={
+                      isSelectedSaved
+                        ? isMl
+                          ? "സൂക്ഷിച്ചവയിൽ നിന്ന് നീക്കം ചെയ്യുക"
+                          : "Remove from saved songs"
+                        : isMl
+                          ? "ഗാനം സൂക്ഷിക്കുക"
+                          : "Save song"
+                    }
+                    aria-label={
+                      isSelectedSaved
+                        ? isMl
+                          ? "സൂക്ഷിച്ചവയിൽ നിന്ന് നീക്കം ചെയ്യുക"
+                          : "Remove from saved songs"
+                        : isMl
+                          ? "ഗാനം സൂക്ഷിക്കുക"
+                          : "Save song"
+                    }
+                    className={`inline-flex h-10 w-10 items-center justify-center rounded-full border shadow-sm backdrop-blur-md cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#93C5FD] ${
+                      isSelectedSaved
+                        ? "border-[#93C5FD]/65 bg-[#1D4ED8]/85 text-white hover:bg-[#1D4ED8]"
+                        : "border-white/25 bg-[#081222]/55 text-white hover:bg-[#1D4ED8]/80 hover:border-white/40"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-[18px] w-[18px] shrink-0 ${isSelectedSaved ? "fill-current text-[#BFDBFE]" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   data-testid="songs-settings-btn"
                   onClick={() => setSettingsDrawerOpen(true)}
                   aria-expanded={settingsDrawerOpen}
+                  title={isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
                   aria-label={isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#081222]/55 text-white shadow-sm backdrop-blur-md hover:bg-[#1D4ED8]/80 hover:border-white/40 cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#93C5FD]"
                 >
