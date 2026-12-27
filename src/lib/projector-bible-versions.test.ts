@@ -21,6 +21,7 @@ test("PROJECTOR_BIBLE_VERSIONS includes open Malayalam and English translations 
     PROJECTOR_BIBLE_VERSIONS.some((v) => v.requiresLicenseOrImport),
     false
   );
+  assert.ok(PROJECTOR_BIBLE_VERSIONS.some((v) => v.id === "en-nkjv"));
   assert.ok(PROJECTOR_BIBLE_VERSIONS.some((v) => v.id === "en-kjv"));
   assert.ok(PROJECTOR_BIBLE_VERSIONS.some((v) => v.id === "en-bsb"));
   assert.ok(PROJECTOR_BIBLE_VERSIONS.some((v) => v.id === "ml-mcb"));
@@ -42,7 +43,8 @@ test("normalizeProjectorVersionPair deduplicates identical pairs and falls back 
   });
 });
 
-test("formatProjectionVersionLabel accurately reflects KJV, BSB, ML-WP and parallel pairs", () => {
+test("formatProjectionVersionLabel accurately reflects NKJV, KJV, BSB, ML-WP and parallel pairs", () => {
+  assert.equal(formatProjectionVersionLabel("en-nkjv", null), "NKJV");
   assert.equal(formatProjectionVersionLabel("en-kjv", null), "KJV");
   assert.equal(formatProjectionVersionLabel("en-bsb", null), "BSB");
   assert.equal(formatProjectionVersionLabel("ml-wp", null), "ML-WP");

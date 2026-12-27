@@ -95,8 +95,9 @@ export const TRANSLATIONS: TranslationMeta[] = [
     languageCode: "en",
     fullName: "New King James Version",
     nativeName: "New King James Version (NKJV)",
-    licenseType: "Open / Public Domain",
-    copyrightNotice: "New King James Version (NKJV). Open Bible dataset.",
+    licenseType: "Copyright © Thomas Nelson",
+    copyrightNotice:
+      "New King James Version (NKJV) © 1982 by Thomas Nelson. Bundled locally from the Open Bible JSON dataset.",
   },
   {
     id: "en-kjv",

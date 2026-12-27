@@ -51,6 +51,7 @@ const SHORT_NAMES: Record<string, string> = {
   "ml-fbi": "ML-FBI (Open Bible)",
   "en-web": "WEB (Modern EN)",
   "en-bsb": "BSB (Berean Standard)",
+  "en-nkjv": "NKJV (New King James)",
   "en-kjv": "KJV (1769 Classic)",
   "en-asv": "ASV (1901)",
   "en-bbe": "BBE (Basic English)",
@@ -91,6 +92,13 @@ export const PROJECTOR_VERSION_PRESETS: ProjectorVersionPreset[] = [
     labelEn: "BSB",
     labelMl: "BSB",
     primaryVersionId: "en-bsb",
+    secondaryVersionId: null,
+  },
+  {
+    id: "en-nkjv-only",
+    labelEn: "NKJV",
+    labelMl: "NKJV",
+    primaryVersionId: "en-nkjv",
     secondaryVersionId: null,
   },
   {

@@ -6,6 +6,7 @@ import {
   hasBuildRevisionChanged,
   isAppShellCacheName,
   isServerBuildNewer,
+  shouldAllowAutoReload,
 } from "./pwa-update-helpers.ts";
 
 describe("pwa-update-helpers", () => {
@@ -71,5 +72,12 @@ describe("pwa-update-helpers", () => {
     assert.equal(canTriggerAutoUpdateReload(null, 100_000), true);
     assert.equal(canTriggerAutoUpdateReload(90_000, 100_000, 30_000), false);
     assert.equal(canTriggerAutoUpdateReload(50_000, 100_000, 30_000), true);
+  });
+
+  it("blocks automatic background reloads in dev mode and embedded preview iframes", () => {
+    assert.equal(shouldAllowAutoReload({ isDev: true, isEmbeddedIframe: false, manual: false }), false);
+    assert.equal(shouldAllowAutoReload({ isDev: false, isEmbeddedIframe: true, manual: false }), false);
+    assert.equal(shouldAllowAutoReload({ isDev: false, isEmbeddedIframe: false, manual: false }), true);
+    assert.equal(shouldAllowAutoReload({ isDev: true, isEmbeddedIframe: true, manual: true }), true);
   });
 });

@@ -5,6 +5,7 @@ import {
   canTriggerAutoUpdateReload,
   isAppShellCacheName,
   isServerBuildNewer,
+  shouldAllowAutoReload,
   type AppVersionPayload,
 } from "./pwa-update-helpers";
 
@@ -249,8 +250,26 @@ async function clearAppShellCachesOnly(): Promise<void> {
   }
 }
 
+function isEmbeddedPreviewIframe(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 function triggerSingleSafeReload(forceBypassLoopGuard = false): boolean {
   if (typeof window === "undefined" || reloadInFlight) return false;
+  if (
+    !shouldAllowAutoReload({
+      isDev: Boolean(import.meta.env.DEV),
+      isEmbeddedIframe: isEmbeddedPreviewIframe(),
+      manual: forceBypassLoopGuard,
+    })
+  ) {
+    return false;
+  }
   if (!forceBypassLoopGuard) {
     try {
       const raw = window.sessionStorage.getItem(PROD_SW_RELOAD_AT_KEY);
@@ -391,6 +410,20 @@ export function initScriptureServiceWorker(): void {
     // Ignore storage access errors
   }
 
+  if (import.meta.env.DEV) {
+    // In development/preview, unregister any stale service workers and clear app-shell caches
+    // so live edits and server restarts never trap the preview iframe in stale assets or reload loops.
+    void clearAppShellCachesOnly();
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((reg) => reg.unregister().catch(() => false))))
+        .catch(() => undefined);
+    }
+    scheduleOfflinePackSync();
+    return;
+  }
+
   if ("serviceWorker" in navigator) {
     hasActiveSwController = Boolean(navigator.serviceWorker.controller);
 
@@ -440,20 +473,22 @@ export function initScriptureServiceWorker(): void {
     scheduleOfflinePackSync();
   }
 
-  const onResume = () => {
-    if (document.visibilityState !== "hidden" && navigator.onLine) {
-      void checkForAppUpdate();
-    }
-  };
-  window.addEventListener("visibilitychange", onResume);
-  window.addEventListener("focus", onResume);
-  window.addEventListener("pageshow", onResume);
-  window.addEventListener("online", onResume);
-  window.setInterval(() => {
-    if (document.visibilityState !== "hidden" && navigator.onLine) {
-      void checkForAppUpdate();
-    }
-  }, import.meta.env.DEV ? DEV_UPDATE_INTERVAL_MS : PROD_UPDATE_INTERVAL_MS);
+  if (!isEmbeddedPreviewIframe()) {
+    const onResume = () => {
+      if (document.visibilityState !== "hidden" && navigator.onLine) {
+        void checkForAppUpdate();
+      }
+    };
+    window.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
+    window.addEventListener("pageshow", onResume);
+    window.addEventListener("online", onResume);
+    window.setInterval(() => {
+      if (document.visibilityState !== "hidden" && navigator.onLine) {
+        void checkForAppUpdate();
+      }
+    }, import.meta.env.DEV ? DEV_UPDATE_INTERVAL_MS : PROD_UPDATE_INTERVAL_MS);
+  }
 
   scheduleOfflinePackSync();
 }

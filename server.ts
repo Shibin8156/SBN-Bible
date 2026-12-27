@@ -58,6 +58,7 @@ import {
 } from "./src/lib/bible-search-store.ts";
 import { getGodlyMalayalamChapter } from "./src/lib/godly-bible-store.ts";
 import { getFbiChapter } from "./src/lib/fbi-bible-store.ts";
+import { getNkjvChapter } from "./src/lib/nkjv-bible-store.ts";
 import { parseApiBibleChapterPayload } from "./src/lib/bsi-bible-parser.ts";
 import { getDeepRelatedVerses } from "./src/lib/cross-ref-store.ts";
 import {
@@ -575,39 +576,6 @@ const HELLOAO_MAP: Record<string, { remoteId: string; label: string }> = {
   "en-fbv": { remoteId: "eng_fbv", label: "HelloAO (Free Bible Version)" },
 };
 
-let openBibleNkjvCache: Array<{ abbrev: string; name: string; chapters: string[][] }> | null = null;
-
-async function fetchOpenBibleNkjvChapter(bookId: string, chapter: number): Promise<VerseEntry[] | null> {
-  try {
-    if (!openBibleNkjvCache) {
-      const resp = await fetch(
-        "https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_nkjv.json",
-        { signal: AbortSignal.timeout(12000) }
-      );
-      if (!resp.ok) return null;
-      openBibleNkjvCache = (await resp.json()) as any[];
-    }
-    if (!Array.isArray(openBibleNkjvCache)) return null;
-
-    const bookIdx = CANON_66.findIndex((b) => b.id === bookId);
-    if (bookIdx < 0 || bookIdx >= openBibleNkjvCache.length) return null;
-
-    const bookObj = openBibleNkjvCache[bookIdx];
-    const chapterArr = bookObj?.chapters?.[chapter - 1];
-    if (!Array.isArray(chapterArr)) return null;
-
-    const verses: VerseEntry[] = chapterArr.map((text: string, vIdx: number) => ({
-      verse: vIdx + 1,
-      verseKey: `${bookId}.${chapter}.${vIdx + 1}`,
-      text: typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "",
-    }));
-
-    return verses.length > 0 ? verses : null;
-  } catch {
-    return null;
-  }
-}
-
 const BIBLE_API_TRANS_MAP: Record<string, string> = {
   "en-web": "web",
   "en-kjv": "kjv",
@@ -740,12 +708,12 @@ async function getChapterVerses(
   }
 
   if (translationId === "en-nkjv") {
-    const nkjvVerses = await fetchOpenBibleNkjvChapter(book.id, chapter);
+    const nkjvVerses = getNkjvChapter(__dirname, book.id, chapter);
     if (nkjvVerses && nkjvVerses.length > 0) {
       chapterFetchCache.set(key, nkjvVerses);
       return {
         verses: nkjvVerses,
-        sourceNote: "Open Bible (New King James Version)",
+        sourceNote: "Local Bundled Open Bible (NKJV)",
       };
     }
   }

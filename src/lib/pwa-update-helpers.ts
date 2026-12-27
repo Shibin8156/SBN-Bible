@@ -50,3 +50,15 @@ export function canTriggerAutoUpdateReload(
   }
   return nowMs - lastReloadTimestampMs >= cooldownMs;
 }
+
+export function shouldAllowAutoReload(params: {
+  isDev: boolean;
+  isEmbeddedIframe: boolean;
+  manual: boolean;
+}): boolean {
+  if (params.manual) return true;
+  if (params.isDev) return false;
+  if (params.isEmbeddedIframe) return false;
+  return true;
+}
+
