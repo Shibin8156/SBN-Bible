@@ -1905,11 +1905,22 @@ export function WorshipProjectorStudio({
         }}
       />
 
-      {/* 1. Streamlined Top Header (Title, Status, Output, Present, Close) */}
-      <header className="relative z-10 shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0d111a]/95 px-3 py-1.5 sm:px-4 sm:py-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      {/* 1. Unified Compact Sign & Icon Operator Toolbar */}
+      <div
+        ref={toolbarMenusRef}
+        className="relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-1 sm:gap-2 border-b border-white/[0.08] bg-[#0d111a]/95 px-2 py-1.5 sm:px-4 sm:py-2 text-xs"
+      >
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+          {/* Broadcast Mode & Output Connection Sign */}
           <div
-            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border shrink-0 transition-colors ${
+            role="status"
+            aria-label={`${activeTitle} — ${projectorState.mode.toUpperCase()} — ${
+              outputConnected ? (isMl ? "കണക്റ്റഡ്" : "Connected") : isMl ? "തയ്യാർ" : "Ready"
+            }`}
+            title={`${activeTitle} • ${projectorState.mode.toUpperCase()} • ${
+              outputConnected ? (isMl ? "കണക്റ്റഡ്" : "Connected") : isMl ? "തയ്യാർ" : "Ready"
+            }`}
+            className={`relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border shrink-0 transition-colors ${
               projectorState.mode === "live"
                 ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
                 : projectorState.mode === "black"
@@ -1920,108 +1931,37 @@ export function WorshipProjectorStudio({
             }`}
           >
             <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+            <span
+              data-testid="projector-output-status"
+              aria-label={
+                outputConnected ? (isMl ? "കണക്റ്റഡ്" : "Connected") : isMl ? "തയ്യാർ" : "Ready"
+              }
+              className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0d111a] ${
+                outputConnected ? "bg-emerald-400" : "bg-zinc-500"
+              }`}
+            />
           </div>
-          <h2 className="truncate font-display text-sm sm:text-[15px] font-bold tracking-tight text-white">
-            {activeTitle}
-          </h2>
-          <span
-            className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold uppercase tracking-[0.1em] ${
-              projectorState.mode === "live"
-                ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                : projectorState.mode === "black"
-                  ? "border-rose-400/45 bg-rose-500/15 text-rose-300"
-                  : projectorState.mode === "logo"
-                    ? "border-violet-400/40 bg-violet-500/15 text-violet-200"
-                    : "border-[#d4b47b]/45 bg-[#d4b47b]/15 text-[#f0d8a8]"
-            }`}
-          >
-            {projectorState.mode === "live"
-              ? "ON AIR"
-              : projectorState.mode === "black"
-                ? "BLACK"
-                : projectorState.mode === "clear"
-                  ? "CLEAR"
-                  : "LOGO"}
-          </span>
-          {outputConnected ? (
-            <span
-              data-testid="projector-output-status"
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400 whitespace-nowrap shrink-0"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              <span>{isMl ? "കണക്റ്റഡ്" : "Connected"}</span>
-            </span>
-          ) : (
-            <span
-              data-testid="projector-output-status"
-              className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-zinc-400 whitespace-nowrap shrink-0"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-zinc-600" aria-hidden="true" />
-              <span>{isMl ? "തയ്യാർ" : "Ready"}</span>
-            </span>
-          )}
+
           {serverConnectedRemotes > 0 && (
             <span
               data-testid="projector-remote-count"
-              className="hidden lg:inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 whitespace-nowrap shrink-0"
+              aria-label={
+                isMl
+                  ? `${serverConnectedRemotes} ഫോൺ റിമോട്ട് കണക്റ്റഡ്`
+                  : `${serverConnectedRemotes} remote connected`
+              }
+              title={
+                isMl
+                  ? `${serverConnectedRemotes} ഫോൺ റിമോട്ട് കണക്റ്റഡ്`
+                  : `${serverConnectedRemotes} remote connected`
+              }
+              className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-violet-400/35 bg-violet-500/15 text-violet-300 shrink-0"
             >
-              <Smartphone className="h-3 w-3" aria-hidden="true" />
-              <span>{serverConnectedRemotes}</span>
+              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           )}
-        </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <a
-            href={outputPath}
-            target={restrictedPreview ? undefined : "_blank"}
-            rel={restrictedPreview ? undefined : "noopener noreferrer"}
-            data-testid="open-projector-window-link"
-            onClick={(e) => {
-              if (restrictedPreview) {
-                e.preventDefault();
-                handleOpenOutputView("projector", true);
-              }
-            }}
-            title={
-              isMl
-                ? "പ്രൊജക്ടർ ഔട്ട്പുട്ട് സ്ക്രീൻ തുറക്കുക"
-                : "Open clean slide-only Projector Output screen"
-            }
-            className="inline-flex h-7 sm:h-8 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#090c12] px-2.5 text-xs font-medium text-[#f5f2eb] hover:border-[#d4b47b]/55 hover:bg-white/[0.05] whitespace-nowrap transition-colors"
-          >
-            <Monitor className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
-            <span className="hidden xs:inline sm:inline">{isMl ? "ഔട്ട്പുട്ട്" : "Output"}</span>
-          </a>
-
-          <button
-            type="button"
-            onClick={handleEnterFullscreen}
-            title={isMl ? "ഫുൾസ്ക്രീൻ (F)" : "Present Fullscreen (F)"}
-            className="inline-flex h-7 sm:h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#d4b47b] via-[#e2c286] to-amber-400 px-2.5 sm:px-3 text-xs font-bold text-[#14100b] hover:from-[#e5c997] hover:to-amber-300 shadow-[0_6px_18px_-6px_rgba(212,180,123,0.45)] whitespace-nowrap shrink-0 cursor-pointer transition-all sbn-btn-sheen"
-          >
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isMl ? "പ്രസന്റ്" : "Present"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={isMl ? "പ്രൊജക്ടർ കൺസോൾ അടയ്ക്കുക" : "Close projector console"}
-            className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.03] text-zinc-300 hover:bg-rose-500/15 hover:border-rose-400/40 hover:text-rose-200 cursor-pointer shrink-0 transition-colors"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      </header>
-
-      {/* 2. Compact Essential Live Operator Bar (Stage Mode, Undo, Quick Find, Settings) */}
-      <div
-        ref={toolbarMenusRef}
-        className="relative z-20 shrink-0 flex items-center justify-between gap-1.5 sm:gap-2 border-b border-white/[0.08] bg-[#0a0e16]/90 px-3 py-1.5 sm:px-4 text-xs"
-      >
-        <div className="flex items-center gap-1.5 min-w-0">
-          {/* Spring-Animated Stage Mode Segmented Control */}
+          {/* Spring-Animated Stage Mode Icon Segmented Control */}
           <div
             role="group"
             aria-label={isMl ? "സ്റ്റേജ് മോഡ്" : "Stage output mode"}
@@ -2031,7 +1971,6 @@ export function WorshipProjectorStudio({
               [
                 {
                   id: "live" as const,
-                  label: isMl ? "ലൈവ്" : "Live",
                   fullLabel: isMl ? "ലൈവ്" : "Live",
                   Icon: Play,
                   activeBg: "bg-gradient-to-r from-emerald-500 to-teal-400",
@@ -2042,7 +1981,6 @@ export function WorshipProjectorStudio({
                 },
                 {
                   id: "black" as const,
-                  label: isMl ? "കറുപ്പ്" : "Black",
                   fullLabel: isMl ? "കറുപ്പ് (B)" : "Black (B)",
                   Icon: MonitorOff,
                   activeBg: "bg-gradient-to-r from-rose-600 to-pink-500",
@@ -2054,7 +1992,6 @@ export function WorshipProjectorStudio({
                 },
                 {
                   id: "clear" as const,
-                  label: isMl ? "മായ്ക്കുക" : "Clear",
                   fullLabel: isMl ? "മായ്ക്കുക (C)" : "Clear (C)",
                   Icon: Eraser,
                   activeBg: "bg-gradient-to-r from-[#d4b47b] to-amber-400",
@@ -2066,7 +2003,6 @@ export function WorshipProjectorStudio({
                 },
                 {
                   id: "logo" as const,
-                  label: isMl ? "ലോഗോ" : "Logo",
                   fullLabel: isMl ? "ലോഗോ (L)" : "Logo (L)",
                   Icon: Sparkles,
                   activeBg: "bg-gradient-to-r from-violet-500 to-indigo-500",
@@ -2077,7 +2013,7 @@ export function WorshipProjectorStudio({
                   testId: "projector-logo-btn",
                 },
               ]
-            ).map(({ id, label, fullLabel, Icon, activeBg, activeText, iconClass, onClick, testId }) => {
+            ).map(({ id, fullLabel, Icon, activeBg, activeText, iconClass, onClick, testId }) => {
               const isSelected = projectorState.mode === id;
               return (
                 <button
@@ -2088,7 +2024,7 @@ export function WorshipProjectorStudio({
                   aria-label={fullLabel}
                   aria-pressed={isSelected}
                   onClick={onClick}
-                  className={`relative inline-flex h-7 items-center gap-1.5 rounded-md px-2 sm:px-2.5 font-semibold shrink-0 cursor-pointer transition-colors ${
+                  className={`relative inline-flex h-[22px] w-[24px] sm:h-7 sm:w-8 items-center justify-center rounded-md font-semibold shrink-0 cursor-pointer transition-colors ${
                     isSelected ? activeText : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -2100,8 +2036,7 @@ export function WorshipProjectorStudio({
                       aria-hidden="true"
                     />
                   )}
-                  <Icon className={`relative z-10 h-3 w-3 ${iconClass}`} aria-hidden="true" />
-                  <span className="relative z-10 hidden sm:inline">{label}</span>
+                  <Icon className={`relative z-10 h-3.5 w-3.5 ${iconClass}`} aria-hidden="true" />
                 </button>
               );
             })}
@@ -2114,10 +2049,9 @@ export function WorshipProjectorStudio({
             onClick={handleUndo}
             title={isMl ? "പഴയപടിയാക്കുക (Ctrl+Z)" : "Undo last clear / change (Ctrl+Z)"}
             aria-label={isMl ? "പഴയപടിയാക്കുക" : "Undo last projector change"}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.1] bg-[#06090f] px-2 font-medium text-zinc-300 hover:border-sky-400/40 hover:text-white disabled:opacity-30 shrink-0 cursor-pointer transition-colors"
+            className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-[#06090f] text-zinc-300 hover:border-sky-400/40 hover:text-white disabled:opacity-30 shrink-0 cursor-pointer transition-colors"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">{isMl ? "തിരികെ" : "Undo"}</span>
           </button>
 
           {song && projectorState.contentKind !== "song" && (
@@ -2125,16 +2059,16 @@ export function WorshipProjectorStudio({
               type="button"
               onClick={handleReturnToActiveSong}
               title={isMl ? "ഗാനത്തിലേക്ക് മടങ്ങുക" : "Return to active song"}
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/12 px-2 font-semibold text-sky-200 hover:border-sky-400/70 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              aria-label={isMl ? "ഗാനത്തിലേക്ക് മടങ്ങുക" : "Return to active song"}
+              className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-sky-400/35 bg-sky-500/12 text-sky-200 hover:border-sky-400/70 shrink-0 cursor-pointer transition-colors"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span className="hidden md:inline">{isMl ? "ഗാനത്തിലേക്ക്" : "Back to Song"}</span>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        {/* Right Essential Actions: Quick Find + Unified Settings Popover */}
-        <div className="relative flex items-center gap-1.5 shrink-0">
+        {/* Right Icon Actions: Timer Sign, Quick Find, Settings, Output, Present, Close */}
+        <div className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
           {(countdownText || speakerTimer || projectorState.alertBanner.trim()) && (
             <button
               type="button"
@@ -2142,19 +2076,31 @@ export function WorshipProjectorStudio({
                 setSettingsTab("tools");
                 setDisplayMenuOpen(true);
               }}
-              title={isMl ? "സജീവ ടൈമർ / അറിയിപ്പ്" : "Active timer or stage notice"}
-              className="hidden md:inline-flex h-7 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 text-[11px] font-mono-tabular font-semibold text-amber-200 whitespace-nowrap cursor-pointer"
-            >
-              <Clock className="h-3 w-3" aria-hidden="true" />
-              <span>
-                {speakerTimer
+              aria-label={
+                speakerTimer
                   ? speakerTimer.display
                   : countdownText
                     ? countdownText
                     : isMl
-                      ? "അറിയിപ്പ്"
-                      : "Alert On"}
-              </span>
+                      ? "സജീവ ടൈമർ / അറിയിപ്പ്"
+                      : "Active timer or stage notice"
+              }
+              title={
+                speakerTimer
+                  ? speakerTimer.display
+                  : countdownText
+                    ? countdownText
+                    : isMl
+                      ? "സജീവ ടൈമർ / അറിയിപ്പ്"
+                      : "Active timer or stage notice"
+              }
+              className="relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-200 shrink-0 cursor-pointer"
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400"
+              />
             </button>
           )}
 
@@ -2162,11 +2108,11 @@ export function WorshipProjectorStudio({
             type="button"
             data-testid="projector-quick-find-btn"
             onClick={() => setQuickFindOpen(true)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#d4b47b]/35 bg-[#d4b47b]/[0.1] px-2 sm:px-2.5 font-semibold text-[#f3dfb6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/[0.18] whitespace-nowrap cursor-pointer transition-colors"
+            title={isMl ? "തിരയുക (/)" : "Quick Find (/)"}
+            aria-label={isMl ? "തിരയുക (/)" : "Quick Find (/)"}
+            className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-[#d4b47b]/35 bg-[#d4b47b]/[0.1] text-[#f3dfb6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/[0.18] shrink-0 cursor-pointer transition-colors"
           >
             <Search className="h-3.5 w-3.5 text-[#e5c990]" aria-hidden="true" />
-            <span className="sm:hidden">{isMl ? "തിരയുക" : "Find"}</span>
-            <span className="hidden sm:inline">{isMl ? "തിരയുക (/)" : "Quick Find (/)"}</span>
           </button>
 
           <button
@@ -2180,20 +2126,65 @@ export function WorshipProjectorStudio({
               setAlertDraft(projectorState.alertBanner);
               setDisplayMenuOpen((open) => !open);
             }}
-            className={`relative inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 font-semibold shrink-0 cursor-pointer transition-colors ${
+            className={`relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border shrink-0 cursor-pointer transition-colors ${
               displayMenuOpen
                 ? "border-violet-400/60 bg-violet-500/20 text-violet-100"
                 : "border-white/[0.12] bg-[#06090f] text-zinc-200 hover:border-violet-400/45 hover:text-white"
             }`}
           >
             <Settings className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
-            <span>{isMl ? "സെറ്റിംഗ്സ്" : "Settings"}</span>
             {(countdownText || speakerTimer || projectorState.alertBanner.trim()) && (
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-amber-400"
+                className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400"
               />
             )}
+          </button>
+
+          <a
+            href={outputPath}
+            target={restrictedPreview ? undefined : "_blank"}
+            rel={restrictedPreview ? undefined : "noopener noreferrer"}
+            data-testid="open-projector-window-link"
+            onClick={(e) => {
+              if (restrictedPreview) {
+                e.preventDefault();
+                handleOpenOutputView("projector", true);
+              }
+            }}
+            aria-label={
+              isMl
+                ? "പ്രൊജക്ടർ ഔട്ട്പുട്ട് സ്ക്രീൻ തുറക്കുക"
+                : "Open clean slide-only Projector Output screen"
+            }
+            title={
+              isMl
+                ? "പ്രൊജക്ടർ ഔട്ട്പുട്ട് സ്ക്രീൻ തുറക്കുക"
+                : "Open clean slide-only Projector Output screen"
+            }
+            className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-[#090c12] text-[#f5f2eb] hover:border-[#d4b47b]/55 hover:bg-white/[0.05] shrink-0 transition-colors"
+          >
+            <Monitor className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+          </a>
+
+          <button
+            type="button"
+            onClick={handleEnterFullscreen}
+            aria-label={isMl ? "ഫുൾസ്ക്രീൻ (F)" : "Present Fullscreen (F)"}
+            title={isMl ? "ഫുൾസ്ക്രീൻ (F)" : "Present Fullscreen (F)"}
+            className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg bg-gradient-to-r from-[#d4b47b] via-[#e2c286] to-amber-400 text-[#14100b] hover:from-[#e5c997] hover:to-amber-300 shadow-[0_6px_18px_-6px_rgba(212,180,123,0.45)] shrink-0 cursor-pointer transition-all sbn-btn-sheen"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isMl ? "പ്രൊജക്ടർ കൺസോൾ അടയ്ക്കുക" : "Close projector console"}
+            title={isMl ? "പ്രൊജക്ടർ കൺസോൾ അടയ്ക്കുക" : "Close projector console"}
+            className="inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.03] text-zinc-300 hover:bg-rose-500/15 hover:border-rose-400/40 hover:text-rose-200 cursor-pointer shrink-0 transition-colors"
+          >
+            <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           </button>
 
           {displayMenuOpen && (
@@ -4008,11 +3999,11 @@ export function WorshipProjectorStudio({
           aria-modal="true"
           aria-label={isMl ? "പ്രൊജക്ടർ ക്വിക്ക് സ്വിച്ചർ" : "Quick Projector Switcher"}
           data-testid="projector-quick-find-modal"
-          className="fixed inset-0 z-[65] flex items-start justify-center bg-black/65 backdrop-blur-xs p-4 pt-14 sm:pt-20"
+          className="fixed inset-0 z-[65] flex items-start justify-center bg-black/75 backdrop-blur-sm p-2.5 sm:p-5 pt-4 sm:pt-8"
         >
-          <div className="w-full max-w-2xl rounded-2xl border border-white/[0.12] bg-[#141418] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
-            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#111114] px-4 py-3">
-              <div className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#0d0d10] p-0.5">
+          <div className="w-full max-w-5xl rounded-2xl border border-white/[0.14] bg-[#141418] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#111114] px-3 sm:px-6 py-2.5 sm:py-3">
+              <div className="inline-flex items-center rounded-xl border border-white/[0.1] bg-[#0d0d10] p-1 min-w-0 overflow-x-auto">
                 {(
                   [
                     { id: "songs", en: "Songs (4,936)", ml: "ഗാനങ്ങൾ", Icon: Music },
@@ -4027,13 +4018,13 @@ export function WorshipProjectorStudio({
                       type="button"
                       data-testid={`quick-tab-${id}`}
                       onClick={() => setQuickTab(id)}
-                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                      className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         active
                           ? "bg-[#d4b47b] text-[#09090b]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
                       <span>{isMl ? ml : en}</span>
                     </button>
                   );
@@ -4044,18 +4035,18 @@ export function WorshipProjectorStudio({
                 type="button"
                 onClick={() => setQuickFindOpen(false)}
                 aria-label="Close quick switcher"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
+                className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-4 overflow-y-auto space-y-3">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
               {quickTab === "songs" && (
                 <>
                   <div className="relative">
                     <Search
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#d4b47b]"
+                      className="pointer-events-none absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 h-5 w-5 sm:h-6 sm:w-6 text-[#d4b47b]"
                       aria-hidden="true"
                     />
                     <input
@@ -4081,16 +4072,16 @@ export function WorshipProjectorStudio({
                           ? "ഗാനം, Manglish, അല്ലെങ്കിൽ ബൈബിൾ വാക്യം (John 3:16)..."
                           : "Search songs, Manglish, or Bible ref (Romans 8:28)..."
                       }
-                      className="w-full rounded-xl border border-white/[0.1] bg-[#0d0d10] pl-9 pr-9 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
+                      className="w-full rounded-2xl border-2 border-[#d4b47b]/35 bg-[#0a0b0f] pl-12 sm:pl-14 pr-12 sm:pr-14 py-4 sm:py-5 text-base sm:text-xl font-medium text-white placeholder:text-zinc-500 shadow-[0_14px_38px_-14px_rgba(0,0,0,0.9)] focus:border-[#d4b47b] focus:ring-2 focus:ring-[#d4b47b]/25 focus:outline-none transition-colors"
                     />
                     {quickSongQuery && (
                       <button
                         type="button"
                         onClick={() => setQuickSongQuery("")}
                         aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear song search"}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                        className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <X className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -4098,9 +4089,9 @@ export function WorshipProjectorStudio({
                   {quickSongBibleRef && (
                     <div
                       data-testid="quick-find-bible-jump-banner"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d4b47b]/45 bg-[#d4b47b]/12 px-3.5 py-2.5 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d4b47b]/45 bg-[#d4b47b]/12 px-4 py-3 text-sm"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <BookOpen className="h-4 w-4 text-[#d4b47b] shrink-0" aria-hidden="true" />
                         <div className="min-w-0">
                           <p className="font-semibold text-[#faf6ef] truncate">
@@ -4112,7 +4103,7 @@ export function WorshipProjectorStudio({
                                 }`
                               : ""}
                           </p>
-                          <p className="text-[11px] text-zinc-400">
+                          <p className="text-xs text-zinc-400">
                             {isMl ? "ബൈബിൾ പ്രൊജക്ഷൻ · Enter അമർത്തുക" : "Bible Passage · Press Enter to Go Live"}
                           </p>
                         </div>
@@ -4122,12 +4113,12 @@ export function WorshipProjectorStudio({
                         data-testid="quick-find-bible-jump-go-btn"
                         disabled={bibleLoading}
                         onClick={() => void projectQuickBibleJumpTarget(quickSongBibleRef)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#d4b47b] px-3 py-1.5 text-[11px] font-bold text-[#09090b] hover:bg-[#e1c693] disabled:opacity-50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#d4b47b] px-3.5 py-2 text-xs font-bold text-[#09090b] hover:bg-[#e1c693] disabled:opacity-50 cursor-pointer shrink-0"
                       >
                         {bibleLoading ? (
-                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                         ) : (
-                          <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                          <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                         )}
                         <span>{isMl ? "പ്രൊജക്ട്" : "Go Live"}</span>
                       </button>
@@ -4135,31 +4126,31 @@ export function WorshipProjectorStudio({
                   )}
 
                   {quickSongLoading ? (
-                    <div className="flex items-center justify-center py-8 text-xs text-zinc-400 gap-2">
+                    <div className="flex items-center justify-center py-10 text-sm text-zinc-400 gap-2">
                       <Loader2 className="h-4 w-4 animate-spin text-[#d4b47b]" />
                       <span>{isMl ? "തിരയുന്നു..." : "Searching archive..."}</span>
                     </div>
                   ) : quickSongResults.length === 0 ? (
                     !quickSongBibleRef && (
-                      <p className="py-8 text-center text-xs text-zinc-400">
+                      <p className="py-10 text-center text-sm text-zinc-400">
                         {isMl ? "ഗാനങ്ങളൊന്നും കണ്ടെത്തിയില്ല." : "No matching songs found."}
                       </p>
                     )
                   ) : (
-                    <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0d0d10] max-h-80 overflow-y-auto">
+                    <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0d0d10] max-h-[52vh] overflow-y-auto">
                       {quickSongResults.map((item) => {
                         const queued = setlist.some((s) => s.id === item.id);
                         return (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs hover:bg-white/[0.04]"
+                            className="flex items-center justify-between gap-3 px-4 py-3 text-xs sm:text-sm hover:bg-white/[0.04]"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-zinc-100 scripture-ml">
                                 {item.nativeTitle || item.title}
                               </p>
                               {item.matchedLine && quickSongQuery.trim() && (
-                                <p className="truncate text-[11px] text-[#f0dec0]/85 scripture-ml">
+                                <p className="truncate text-xs text-[#f0dec0]/85 scripture-ml">
                                   {findHighlightedParts(
                                     item.matchedLine,
                                     quickSongQuery.trim(),
@@ -4175,7 +4166,7 @@ export function WorshipProjectorStudio({
                                   )}
                                 </p>
                               )}
-                              <p className="truncate text-[11px] text-zinc-400">
+                              <p className="truncate text-[11px] sm:text-xs text-zinc-400">
                                 {item.nativeTitle && item.nativeTitle !== item.title
                                   ? `${item.title} · `
                                   : ""}
@@ -4189,7 +4180,7 @@ export function WorshipProjectorStudio({
                                   type="button"
                                   disabled={queued}
                                   onClick={() => onAddSongToSetlist(item)}
-                                  className="rounded-lg border border-white/[0.1] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-[#d4b47b]/60 disabled:opacity-45 cursor-pointer"
+                                  className="rounded-lg border border-white/[0.1] px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:border-[#d4b47b]/60 disabled:opacity-45 cursor-pointer"
                                 >
                                   {queued ? (isMl ? "ചേർത്തു" : "Queued") : isMl ? "+ ക്രമം" : "+ Queue"}
                                 </button>
@@ -4200,7 +4191,7 @@ export function WorshipProjectorStudio({
                                   void handleGoLiveSong(item);
                                   setQuickFindOpen(false);
                                 }}
-                                className="rounded-lg bg-[#d4b47b] px-2.5 py-1 text-[11px] font-bold text-[#09090b] hover:bg-[#e1c693] cursor-pointer"
+                                className="rounded-lg bg-[#d4b47b] px-3 py-1.5 text-xs font-bold text-[#09090b] hover:bg-[#e1c693] cursor-pointer"
                               >
                                 {isMl ? "പ്രൊജക്ട്" : "Go Live"}
                               </button>
@@ -4214,7 +4205,42 @@ export function WorshipProjectorStudio({
               )}
 
               {quickTab === "bible" && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 h-5 w-5 sm:h-6 sm:w-6 text-[#d4b47b]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      data-testid="quick-bible-ref-input"
+                      value={bibleQuery}
+                      onChange={(e) => {
+                        setBibleError(null);
+                        setBibleQuery(e.target.value);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleProjectBiblePassage();
+                      }}
+                      placeholder="John 3:16, love, sneham, nalla idayan..."
+                      aria-label="Bible verse reference or keyword search"
+                      className="w-full rounded-2xl border-2 border-[#d4b47b]/35 bg-[#0a0b0f] pl-12 sm:pl-14 pr-12 sm:pr-14 py-4 sm:py-5 text-base sm:text-xl font-medium text-white placeholder:text-zinc-500 shadow-[0_14px_38px_-14px_rgba(0,0,0,0.9)] focus:border-[#d4b47b] focus:ring-2 focus:ring-[#d4b47b]/25 focus:outline-none transition-colors"
+                    />
+                    {bibleQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBibleError(null);
+                          setBibleQuery("");
+                        }}
+                        aria-label={isMl ? "തിരയൽ മായ്ക്കുക" : "Clear Bible search"}
+                        className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                      >
+                        <X className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
                   <ProjectorRecentVersesStrip
                     locale={locale}
                     items={recentVerses}
@@ -4250,7 +4276,7 @@ export function WorshipProjectorStudio({
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                     <span>{isMl ? "ശ്രമിക്കാം:" : "Try:"}</span>
                     {QUICK_VERSE_SEARCH_SUGGESTIONS.slice(0, 4).map((s) => (
                       <button
@@ -4267,22 +4293,6 @@ export function WorshipProjectorStudio({
                     ))}
                   </div>
 
-                  <input
-                    type="text"
-                    data-testid="quick-bible-ref-input"
-                    value={bibleQuery}
-                    onChange={(e) => {
-                      setBibleError(null);
-                      setBibleQuery(e.target.value);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void handleProjectBiblePassage();
-                    }}
-                    placeholder="John 3:16, love, sneham, nalla idayan..."
-                    aria-label="Bible verse reference or keyword search"
-                    className="w-full rounded-xl border border-white/[0.1] bg-[#0d0d10] px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-[#d4b47b]/70 focus:outline-none"
-                  />
-
                   <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12] p-3">
                     <ProjectorBibleVersionControls
                       locale={locale}
@@ -4295,7 +4305,7 @@ export function WorshipProjectorStudio({
 
                   {!parsePassageRefOrRange(bibleQuery.trim(), CANON_66) &&
                     bibleQuery.trim().length >= 2 && (
-                      <div className="rounded-xl border border-white/[0.08] bg-[#0d0d10] max-h-60 overflow-y-auto divide-y divide-white/[0.06]">
+                      <div className="rounded-xl border border-white/[0.08] bg-[#0d0d10] max-h-[42vh] overflow-y-auto divide-y divide-white/[0.06]">
                         {quickBibleSearching ? (
                           <div className="flex items-center justify-center gap-2 py-6 text-xs text-zinc-400">
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d4b47b]" />
