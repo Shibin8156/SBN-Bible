@@ -430,7 +430,7 @@ export function SbnLiveShowcaseSection({
             <div className="lg:col-span-8 min-w-0 w-full flex flex-col justify-between gap-3 rounded-2xl border border-[#d4b47b]/25 bg-[#090806]/96 p-3 sm:p-4 shadow-[0_28px_60px_-22px_rgba(0,0,0,0.88)]">
               {/* Top Console Bar: Mode Switch Tabs + Counter */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 min-w-0">
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 max-w-full">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 w-full sm:w-auto min-w-0 max-w-full">
                   {OUTPUT_MODES.map(({ id, labelEn, labelMl, Icon }) => {
                     const active = outputMode === id;
                     return (
@@ -438,8 +438,8 @@ export function SbnLiveShowcaseSection({
                         key={id}
                         type="button"
                         onClick={() => handleSelectMode(id)}
-                        className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                          active ? "text-[#14100b]" : "text-zinc-400 hover:text-zinc-100"
+                        className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-2.5 py-2 sm:py-1.5 text-[11px] font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
+                          active ? "text-[#14100b]" : "text-zinc-400 hover:text-zinc-100 bg-white/[0.03] sm:bg-transparent"
                         }`}
                       >
                         {active && (
@@ -449,8 +449,8 @@ export function SbnLiveShowcaseSection({
                             className="absolute inset-0 rounded-lg bg-[#d4b47b]"
                           />
                         )}
-                        <Icon className="relative z-10 h-3 w-3" aria-hidden="true" />
-                        <span className="relative z-10">{isMl ? labelMl : labelEn}</span>
+                        <Icon className="relative z-10 h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="relative z-10 truncate">{isMl ? labelMl : labelEn}</span>
                       </button>
                     );
                   })}

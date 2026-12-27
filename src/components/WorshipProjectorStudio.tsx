@@ -3178,14 +3178,16 @@ export function WorshipProjectorStudio({
             <div
               role="tablist"
               aria-label="Projector workspace sources"
-              className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto max-w-full"
+              className="grid grid-cols-4 sm:flex sm:items-center gap-0.5 sm:gap-1 w-full sm:w-auto max-w-full"
             >
               {(
                 [
                   {
                     id: "cues",
                     en: `Live Cues (${totalSlides})`,
+                    enShort: `Cues (${totalSlides})`,
                     ml: `സ്ലൈഡുകൾ (${totalSlides})`,
+                    mlShort: `സ്ലൈഡ്`,
                     Icon: Play,
                     activeIcon: "text-emerald-400",
                     indicatorBg: "bg-gradient-to-r from-emerald-400 to-[#d4b47b]",
@@ -3193,7 +3195,9 @@ export function WorshipProjectorStudio({
                   {
                     id: "bible",
                     en: "Bible (66)",
+                    enShort: "Bible",
                     ml: "ബൈബിൾ",
+                    mlShort: "ബൈബിൾ",
                     Icon: BookOpen,
                     activeIcon: "text-[#e5c990]",
                     indicatorBg: "bg-gradient-to-r from-[#d4b47b] to-amber-400",
@@ -3201,7 +3205,9 @@ export function WorshipProjectorStudio({
                   {
                     id: "songs",
                     en: "Songs (4,936)",
+                    enShort: "Songs",
                     ml: "ഗാനങ്ങൾ",
+                    mlShort: "ഗാനം",
                     Icon: Music,
                     activeIcon: "text-sky-400",
                     indicatorBg: "bg-gradient-to-r from-sky-400 to-cyan-300",
@@ -3209,13 +3215,15 @@ export function WorshipProjectorStudio({
                   {
                     id: "notes",
                     en: "Stage Notes",
+                    enShort: "Notes",
                     ml: "കുറിപ്പുകൾ",
+                    mlShort: "കുറിപ്പ്",
                     Icon: FileText,
                     activeIcon: "text-amber-400",
                     indicatorBg: "bg-gradient-to-r from-amber-400 to-violet-400",
                   },
                 ] as const
-              ).map(({ id, en, ml, Icon, activeIcon, indicatorBg }) => {
+              ).map(({ id, en, enShort, ml, mlShort, Icon, activeIcon, indicatorBg }) => {
                 const active = leftTab === id;
                 return (
                   <button
@@ -3225,15 +3233,16 @@ export function WorshipProjectorStudio({
                     aria-selected={active}
                     data-testid={`projector-source-tab-${id}`}
                     onClick={() => setLeftTab(id)}
-                    className={`relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`relative inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
                       active ? "text-white" : "text-zinc-400 hover:text-zinc-100"
                     }`}
                   >
                     <Icon
-                      className={`h-3.5 w-3.5 transition-colors ${active ? activeIcon : "text-zinc-500"}`}
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${active ? activeIcon : "text-zinc-500"}`}
                       aria-hidden="true"
                     />
-                    <span>{isMl ? ml : en}</span>
+                    <span className="hidden sm:inline">{isMl ? ml : en}</span>
+                    <span className="sm:hidden truncate">{isMl ? mlShort : enShort}</span>
                     {active && (
                       <motion.span
                         layoutId="sbn-studio-tab-indicator"

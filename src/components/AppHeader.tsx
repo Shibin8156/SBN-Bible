@@ -149,7 +149,7 @@ export function AppHeader({
   return (
     <>
       <header
-        className={`no-print sticky top-0 z-40 border-b backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`no-print sticky top-0 z-40 pt-[env(safe-area-inset-top)] border-b backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           chromeHidden ? "max-md:-translate-y-full max-md:pointer-events-none" : "translate-y-0"
         } ${
           isSongsMode
@@ -159,14 +159,14 @@ export function AppHeader({
               : "border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/88 dark:bg-[#12100e]/88"
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1.5 sm:gap-2 lg:gap-4 px-2.5 sm:px-5 lg:px-6">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1 sm:gap-2 lg:gap-4 px-2 sm:px-5 lg:px-6 min-w-0">
           {/* Zone 1 (Top Left): SBN BIBLE Primary Brand Tab */}
           <button
             type="button"
             data-testid="sbn-bible-brand-tab"
             onClick={handleBibleBrandClick}
             aria-current={isBibleMode ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+            className={`inline-flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-full border px-1.5 sm:px-2.5 py-1 whitespace-nowrap shrink cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
               isBibleMode
                 ? "border-[#9a743b]/45 bg-[#eae3d7]/90 dark:border-[#d4b47b]/45 dark:bg-[#24201b] text-[#1b1815] dark:text-[#f4efe6] shadow-xs"
                 : "border-transparent bg-transparent text-[#574f46] dark:text-[#c7bfb4] hover:border-[#1b1815]/14 dark:hover:border-white/15 hover:text-[#1b1815] dark:hover:text-white"
@@ -175,13 +175,13 @@ export function AppHeader({
             <img
               src={sbnBibleLogoUrl}
               alt="SBN BIBLE emblem"
-              className={`h-6 w-6 sm:h-7 sm:w-7 rounded-full border object-cover shadow-xs ${
+              className={`h-6 w-6 sm:h-7 sm:w-7 shrink-0 rounded-full border object-cover shadow-xs ${
                 isBibleMode
                   ? "border-[#9a743b]/60 dark:border-[#d4b47b]/60"
                   : "border-[#1b1815]/15 dark:border-white/15"
               }`}
             />
-            <span className="font-display text-[11px] sm:text-sm font-bold tracking-[0.07em] sm:tracking-[0.1em] uppercase">
+            <span className="font-display text-[10.5px] sm:text-sm font-bold tracking-[0.04em] sm:tracking-[0.1em] uppercase truncate">
               {copy.brand}
             </span>
           </button>
@@ -277,13 +277,13 @@ export function AppHeader({
           </nav>
 
           {/* Zone 3 (Top Right): SBN SONGS Brand Tab + SBN Live Projection Launcher */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               data-testid="sbn-songs-brand-tab"
               onClick={handleSongsBrandClick}
               aria-current={isSongsMode ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 rounded-full border px-2 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8] ${
+              className={`inline-flex items-center gap-1 sm:gap-2 rounded-full border px-1.5 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8] ${
                 isSongsMode
                   ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120] shadow-sm"
                   : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
@@ -298,8 +298,8 @@ export function AppHeader({
               >
                 <Music className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
-              <span className="font-display text-[11px] sm:text-sm font-bold tracking-[0.07em] sm:tracking-[0.1em] uppercase">
-                SBN SONGS
+              <span className="font-display text-[10.5px] sm:text-sm font-bold tracking-[0.04em] sm:tracking-[0.1em] uppercase">
+                <span className="hidden min-[380px]:inline">SBN </span>SONGS
               </span>
             </button>
 
@@ -312,7 +312,7 @@ export function AppHeader({
               }}
               aria-label={locale === "ml" ? "SBN ലൈവ് പ്രൊജക്ടർ തുറക്കുക" : "Open SBN Live Projector"}
               title={locale === "ml" ? "SBN ലൈവ് (ബൈബിൾ & ഗാനങ്ങൾ)" : "SBN Live — Bible & Song Projection"}
-              className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[#c7a46b]/45 bg-[#1b1815] dark:bg-[#f3efe8] px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-bold tracking-[0.04em] text-[#f4efe6] dark:text-[#1b1815] shadow-xs hover:border-[#d4b47b] hover:opacity-92 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 rounded-full border border-[#c7a46b]/45 bg-[#1b1815] dark:bg-[#f3efe8] px-2 sm:px-3.5 text-[10.5px] sm:text-xs font-bold tracking-[0.03em] sm:tracking-[0.04em] text-[#f4efe6] dark:text-[#1b1815] shadow-xs hover:border-[#d4b47b] hover:opacity-92 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
               <Radio className="h-3.5 w-3.5 text-[#d4b47b] dark:text-[#9a743b] shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">SBN Live</span>
@@ -339,8 +339,12 @@ export function AppHeader({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute bottom-[68px] inset-x-3 rounded-[26px] border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/96 dark:bg-[#1c1916]/96 backdrop-blur-2xl p-4 shadow-2xl space-y-3"
+              className="absolute bottom-[calc(64px+env(safe-area-inset-bottom))] inset-x-2.5 rounded-t-[26px] rounded-b-[20px] border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/96 dark:bg-[#1c1916]/96 backdrop-blur-2xl px-4 pt-2.5 pb-4 shadow-2xl space-y-3"
             >
+              <div
+                aria-hidden="true"
+                className="mx-auto h-1 w-10 rounded-full bg-[#1b1815]/18 dark:bg-white/20"
+              />
               <div className="flex items-center justify-between px-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
                   {locale === "ml" ? "കൂടുതൽ ഉപകരണങ്ങൾ" : "Study Studio & Tools"}
@@ -401,7 +405,7 @@ export function AppHeader({
       {/* Compact 5-Slot Mobile Bottom Navigation — Context-Aware for Bible or Songs */}
       <nav
         aria-label={isSongsMode ? "Mobile songs navigation" : "Mobile navigation"}
-        className={`no-print fixed bottom-0 inset-x-0 z-40 flex md:hidden h-[60px] pb-[env(safe-area-inset-bottom)] border-t backdrop-blur-2xl backdrop-saturate-150 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`no-print fixed bottom-0 inset-x-0 z-40 flex md:hidden min-h-[calc(58px+env(safe-area-inset-bottom))] pt-1 pb-[env(safe-area-inset-bottom)] border-t backdrop-blur-2xl backdrop-saturate-150 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           chromeHidden ? "translate-y-full pointer-events-none" : "translate-y-0"
         } ${
           isSongsMode

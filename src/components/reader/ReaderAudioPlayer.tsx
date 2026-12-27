@@ -89,7 +89,7 @@ export function ReaderBottomCapsule({
     <div
       data-testid="reader-bottom-capsule"
       aria-hidden={!visible}
-      className={`no-print md:hidden fixed bottom-[68px] inset-x-0 z-30 flex justify-center px-3 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`no-print md:hidden fixed bottom-[calc(66px+env(safe-area-inset-bottom))] inset-x-0 z-30 flex justify-center px-3 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         visible ? "translate-y-0" : "translate-y-[calc(100%+5.5rem)]"
       }`}
     >

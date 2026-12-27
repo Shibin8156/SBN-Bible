@@ -417,7 +417,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
+      className={`min-h-dvh w-full overflow-x-clip flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
         activeTab === "songs"
           ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
           : activeTab === "bible"
@@ -500,7 +500,7 @@ export default function App() {
         chromeHidden={activeTab === "bible" && readerChromeHidden}
       />
 
-      <main className="flex-1 pb-4 md:pb-6">
+      <main className="flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -637,7 +637,7 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-20 md:py-4 text-xs">
+      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-4 text-xs">
         <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 lg:px-6">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-display font-semibold tracking-wider text-[#f4efe6]">

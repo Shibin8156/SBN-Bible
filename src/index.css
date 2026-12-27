@@ -23,12 +23,32 @@
   --band-dark-elevated: #26221d;
 }
 
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: #ffffff;
   color: #000000;
+  min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 767px) {
+  select,
+  input,
+  textarea {
+    max-width: 100%;
+  }
 }
 
 .dark body {

@@ -581,7 +581,7 @@ export function StudyMentorView({
 
         <form onSubmit={handleGenerate} className="relative z-10 space-y-3">
           {/* Step 1: Jewel-Toned Study Mode Tabs */}
-          <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar rounded-full border border-white/12 bg-[#111419]/55 p-1 max-w-full">
+          <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-2xl sm:rounded-full border border-white/12 bg-[#111419]/55 p-1 w-full sm:w-auto max-w-full">
             {STUDY_MODE_LIST.map((tab) => {
               const active = entryType === tab.id;
               return (
@@ -1171,13 +1171,13 @@ export function StudyMentorView({
           </div>
 
           {/* Step 3: Compact Translation, Language, Voice Mic & Generate */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-white/12 bg-white/[0.04] p-1 max-w-full">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5 min-w-0">
+            <div className="flex w-full sm:w-auto min-w-0 flex-wrap sm:flex-nowrap items-center gap-1.5 rounded-2xl sm:rounded-full border border-white/12 bg-white/[0.04] p-1.5 sm:p-1 max-w-full">
               <select
                 aria-label="Scripture translation"
                 value={translationId}
                 onChange={(e) => setTranslationId(e.target.value)}
-                className="h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-2.5 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92] cursor-pointer"
+                className="h-9 sm:h-8 w-full sm:w-auto sm:max-w-[260px] min-w-0 truncate rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92] cursor-pointer"
               >
                 <optgroup label="English Editions">
                   {TRANSLATIONS.filter((t) => t.languageCode === "en" && !t.requiresLicenseOrImport).map((t) => (
@@ -1195,26 +1195,28 @@ export function StudyMentorView({
                 </optgroup>
               </select>
 
-              <select
-                aria-label="Study output language"
-                value={studyLanguage}
-                onChange={(e) => setStudyLanguage(e.target.value as Locale)}
-                className="h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-2.5 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] cursor-pointer"
-              >
-                <option value="en">English</option>
-                <option value="ml">മലയാളം (Malayalam)</option>
-              </select>
+              <div className="flex w-full sm:w-auto min-w-0 flex-1 items-center gap-1.5">
+                <select
+                  aria-label="Study output language"
+                  value={studyLanguage}
+                  onChange={(e) => setStudyLanguage(e.target.value as Locale)}
+                  className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] cursor-pointer"
+                >
+                  <option value="en">English</option>
+                  <option value="ml">മലയാളം (Malayalam)</option>
+                </select>
 
-              <VoiceMicButton
-                locale={studyLanguage}
-                compact
-                onTranscript={(text) => {
-                  setError(null);
-                  handleVoiceTranscript(text);
-                }}
-                onError={(msg) => setError(msg)}
-                className="h-8 shrink-0 !py-1 !rounded-full !border-white/10 !bg-white/[0.06] !text-[#f4efe6] hover:!border-[#c7a46b]"
-              />
+                <VoiceMicButton
+                  locale={studyLanguage}
+                  compact
+                  onTranscript={(text) => {
+                    setError(null);
+                    handleVoiceTranscript(text);
+                  }}
+                  onError={(msg) => setError(msg)}
+                  className="h-9 sm:h-8 shrink-0 !py-1 !rounded-full !border-white/10 !bg-white/[0.06] !text-[#f4efe6] hover:!border-[#c7a46b]"
+                />
+              </div>
             </div>
 
             <button

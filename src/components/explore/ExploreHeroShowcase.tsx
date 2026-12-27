@@ -523,8 +523,8 @@ export function ExploreHeroShowcase({
         )}
       </AnimatePresence>
 
-      {/* 3. Upgraded Icon-Equipped Navigation Dock with Prev/Next Controls */}
-      <div className="flex items-center gap-1.5 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_30px_-14px_rgba(27,24,21,0.4)]">
+      {/* 3. Upgraded Icon-Equipped Navigation Dock (Responsive Grid on Mobile, Arrowed Dock on Desktop) */}
+      <div className="flex items-center gap-1.5 rounded-2xl md:rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5 shadow-[0_14px_30px_-14px_rgba(27,24,21,0.4)]">
         <button
           type="button"
           data-testid="explore-prev-section-btn"
@@ -533,7 +533,7 @@ export function ExploreHeroShowcase({
             onChangeSection(getAdjacentExploreSection(activeSection, -1));
             scrollTabsBy(-160);
           }}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#d6cec2] hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
+          className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#d6cec2] hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -542,7 +542,7 @@ export function ExploreHeroShowcase({
           ref={tabBarRef}
           role="tablist"
           aria-label={isMl ? "ഗവേഷണ വിഭാഗങ്ങൾ" : "Explore sections"}
-          className="flex flex-1 flex-nowrap items-center justify-between gap-0.5 overflow-x-auto no-scrollbar"
+          className="grid grid-cols-3 sm:grid-cols-4 md:flex md:flex-1 md:flex-nowrap items-center md:justify-between gap-1 md:gap-0.5 w-full md:overflow-x-auto no-scrollbar"
         >
           {sectionTabs.map((tab) => {
             const isActive = activeSection === tab.id;
@@ -555,7 +555,7 @@ export function ExploreHeroShowcase({
                 type="button"
                 data-testid={`explore-tab-${tab.id}`}
                 onClick={() => onChangeSection(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`relative inline-flex items-center justify-center md:justify-start gap-1 sm:gap-1.5 rounded-xl md:rounded-full px-2 sm:px-3 py-2 md:py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
                   isActive
                     ? "text-[#1b1815]"
                     : "text-[#d6cec2] hover:text-white"
@@ -565,7 +565,7 @@ export function ExploreHeroShowcase({
                   <motion.span
                     layoutId="exploreSubTabIndicator"
                     transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                    className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                    className="absolute inset-0 rounded-xl md:rounded-full bg-[#f3efe8] shadow-xs"
                   />
                 )}
                 <Icon
@@ -574,7 +574,7 @@ export function ExploreHeroShowcase({
                   }`}
                   aria-hidden="true"
                 />
-                <span className="relative z-10">{tab.label}</span>
+                <span className="relative z-10 truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -588,7 +588,7 @@ export function ExploreHeroShowcase({
             onChangeSection(getAdjacentExploreSection(activeSection, 1));
             scrollTabsBy(160);
           }}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#d6cec2] hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
+          className="hidden md:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#d6cec2] hover:bg-white/10 hover:text-white cursor-pointer transition-colors"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

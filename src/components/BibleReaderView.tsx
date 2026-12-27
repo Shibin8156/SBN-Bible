@@ -2370,9 +2370,9 @@ export function BibleReaderView({
       {/* Clean Auto-Hiding Reader Toolbar (Minimal on Mobile, Full Workspace on Desktop) */}
       <div
         data-testid="reader-top-toolbar"
-        className={`no-print sticky top-14 z-30 border-b border-black/10 dark:border-white/12 bg-white/95 dark:bg-black/95 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 border-b border-black/10 dark:border-white/12 bg-white/95 dark:bg-black/95 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           chromeHidden
-            ? "max-md:-translate-y-[calc(100%+3.5rem)] max-md:pointer-events-none"
+            ? "max-md:-translate-y-[calc(100%+3.5rem+env(safe-area-inset-top))] max-md:pointer-events-none"
             : "translate-y-0"
         }`}
       >
@@ -3541,7 +3541,7 @@ export function BibleReaderView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="no-print fixed bottom-[66px] md:bottom-4 inset-x-0 z-40 mx-auto max-w-[460px] px-2.5 sm:px-3 flex flex-col gap-1.5 pointer-events-none"
+            className="no-print fixed bottom-[calc(66px+env(safe-area-inset-bottom))] md:bottom-4 inset-x-0 z-40 mx-auto max-w-[460px] px-2.5 sm:px-3 flex flex-col gap-1.5 pointer-events-none"
           >
             {/* Unified Bookmark & Verse Actions Sheet */}
             {(() => {
