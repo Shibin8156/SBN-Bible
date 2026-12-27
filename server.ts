@@ -43,6 +43,7 @@ import {
 } from "./src/lib/songs-store.ts";
 import {
   applyRemoteProjectorCommand,
+  normalizeProjectorState,
   sanitizeProjectorRoomId,
   type ProjectorRemoteCommand,
   type ProjectorState,
@@ -2153,9 +2154,15 @@ function countClientsByRole(room: ProjectorRoomChannel | undefined): {
 function broadcastRoomState(room: ProjectorRoomChannel): void {
   if (!room.state) return;
   const frame = `data: ${JSON.stringify({ state: room.state })}\n\n`;
-  for (const client of room.clients.keys()) {
-    if (!client.writableEnded) {
+  for (const client of Array.from(room.clients.keys())) {
+    if (client.writableEnded || client.destroyed) {
+      room.clients.delete(client);
+      continue;
+    }
+    try {
       client.write(frame);
+    } catch {
+      room.clients.delete(client);
     }
   }
 }
@@ -2176,7 +2183,13 @@ function getOrCreateProjectorRoom(roomId: string): ProjectorRoomChannel {
       }
     }
     if (!evictKey) {
-      evictKey = projectorRooms.keys().next().value ?? null;
+      oldestTs = Infinity;
+      for (const [k, entry] of projectorRooms.entries()) {
+        if (entry.updatedAt < oldestTs) {
+          oldestTs = entry.updatedAt;
+          evictKey = k;
+        }
+      }
     }
     if (evictKey) {
       projectorRooms.delete(evictKey);
@@ -2206,12 +2219,23 @@ app.post("/api/projector/state", (req, res) => {
     return;
   }
 
-  const nextState = incoming as ProjectorState;
+  const nextState = normalizeProjectorState(incoming);
   const room = getOrCreateProjectorRoom(roomId);
   const prevTs = typeof room.state?.updatedAt === "number" ? room.state.updatedAt : 0;
-  const nextTs = typeof nextState.updatedAt === "number" ? nextState.updatedAt : 0;
+  const nextTs = nextState.updatedAt;
+  const prevHasSlides =
+    Boolean(room.state) &&
+    Math.max(room.state!.slides.length, room.state!.slidesSecondary.length) > 0;
+  const nextHasSlides =
+    Math.max(nextState.slides.length, nextState.slidesSecondary.length) > 0;
 
-  if (!room.state || nextTs === 0 || nextTs >= prevTs) {
+  // Never let a freshly opened empty tab (updatedAt === 0, no slides) wipe an active live room
+  const isEmptyInitialPublish = nextTs === 0 && !nextHasSlides && prevHasSlides;
+  const shouldAccept =
+    !isEmptyInitialPublish &&
+    (!room.state || (nextTs > 0 && nextTs >= prevTs) || (nextTs === 0 && prevTs === 0));
+
+  if (shouldAccept) {
     room.state = nextState;
     room.updatedAt = Date.now();
     broadcastRoomState(room);
@@ -2219,7 +2243,7 @@ app.post("/api/projector/state", (req, res) => {
 
   const counts = countClientsByRole(room);
   res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true, room: roomId, ...counts });
+  res.json({ ok: true, room: roomId, ...counts, updatedAt: room.state?.updatedAt ?? 0 });
 });
 
 app.post("/api/projector/command", (req, res) => {
@@ -2252,7 +2276,7 @@ app.post("/api/projector/command", (req, res) => {
     return;
   }
 
-  room.state = result.state;
+  room.state = normalizeProjectorState(result.state);
   room.updatedAt = Date.now();
   broadcastRoomState(room);
 
@@ -2283,22 +2307,36 @@ app.get("/api/projector/stream", (req, res) => {
   room.clients.set(res, role);
   room.updatedAt = Date.now();
 
-  if (room.state) {
-    res.write(`data: ${JSON.stringify({ state: room.state })}\n\n`);
-  } else {
-    res.write(": connected\n\n");
+  try {
+    if (room.state) {
+      res.write(`data: ${JSON.stringify({ state: room.state })}\n\n`);
+    } else {
+      res.write(": connected\n\n");
+    }
+  } catch {
+    room.clients.delete(res);
+    return;
   }
 
+  const cleanup = () => {
+    clearInterval(heartbeat);
+    room.clients.delete(res);
+  };
+
   const heartbeat = setInterval(() => {
-    if (!res.writableEnded) {
+    if (res.writableEnded || res.destroyed) {
+      cleanup();
+      return;
+    }
+    try {
       res.write(": ping\n\n");
+    } catch {
+      cleanup();
     }
   }, 20000);
 
-  req.on("close", () => {
-    clearInterval(heartbeat);
-    room.clients.delete(res);
-  });
+  req.on("close", cleanup);
+  res.on("error", cleanup);
 });
 
 app.get("/api/projector/status", (req, res) => {
@@ -2316,6 +2354,7 @@ app.get("/api/projector/status", (req, res) => {
     room: roomId,
     ...counts,
     hasState: Boolean(room?.state),
+    updatedAt: room?.state?.updatedAt ?? 0,
   });
 });
 

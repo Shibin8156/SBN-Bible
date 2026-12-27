@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_PROJECTOR_STATE,
+  CHURCH_NAME_DISPLAY,
   addScheduleItem,
   addSongToSetlist,
   buildBibleVerseSlides,
@@ -12,15 +13,19 @@ import {
   clampSlideIndex,
   createSongScheduleItem,
   customSongToDetail,
+  extractRoomStateFromChannelMessage,
   formatCountdownRemaining,
   generateShortProjectorRoomCode,
   getDisplayExtensionStatus,
   getNextScheduleItem,
   getNextSetlistSong,
   getProjectorFooterTitle,
+  getRoomProjectorStorageKey,
   mergeSetlistIntoSchedule,
   moveScheduleItem,
   moveSetlistSong,
+  nextMonotonicTimestamp,
+  normalizeProjectorState,
   parseWorshipScheduleImport,
   removeScheduleItem,
   removeSongFromSetlist,
@@ -337,5 +342,69 @@ test("splitLyricsToSlides and customSongToDetail build clean custom worship song
   assert.equal(detail.categoryLabelEn, "Custom Song");
 });
 
+test("getRoomProjectorStorageKey scopes keys cleanly and case-insensitively", () => {
+  const keyA = getRoomProjectorStorageKey("MCC-01");
+  const keyB = getRoomProjectorStorageKey("mcc-01");
+  const keyC = getRoomProjectorStorageKey("SANCTUARY-2");
+  assert.equal(keyA, keyB);
+  assert.notEqual(keyA, keyC);
+  assert.ok(keyA.includes("mcc-01"));
+  assert.equal(getRoomProjectorStorageKey("bad/room"), "sbn_projector_live_state_v2");
+});
 
+test("nextMonotonicTimestamp advances strictly even on same-millisecond updates or clock skew", () => {
+  assert.equal(nextMonotonicTimestamp(1000, 1000), 1001);
+  assert.equal(nextMonotonicTimestamp(2000, 1500), 2001);
+  assert.equal(nextMonotonicTimestamp(1000, 5000), 5000);
+});
 
+test("normalizeProjectorState sanitizes invalid enums, non-string slides, legacy header, and out-of-range slideIndex", () => {
+  const normalized = normalizeProjectorState({
+    mode: "invalid-mode",
+    contentKind: "unknown",
+    layoutPosition: "sideways",
+    transitionMode: "explode",
+    textScale: "giant",
+    scriptMode: "triple",
+    broadcastTheme: "neon",
+    backdrop: "missing-bg",
+    churchHeader: "SBN BIBLE · Church Worship",
+    slides: ["Line 1", 42, null, "Line 2"],
+    slidesSecondary: [true, "Ml 1"],
+    slideIndex: 99,
+  });
+
+  assert.equal(normalized.mode, "live");
+  assert.equal(normalized.contentKind, "song");
+  assert.equal(normalized.layoutPosition, "center");
+  assert.equal(normalized.transitionMode, "fade");
+  assert.equal(normalized.textScale, DEFAULT_PROJECTOR_STATE.textScale);
+  assert.equal(normalized.scriptMode, DEFAULT_PROJECTOR_STATE.scriptMode);
+  assert.equal(normalized.broadcastTheme, DEFAULT_PROJECTOR_STATE.broadcastTheme);
+  assert.equal(normalized.backdrop, DEFAULT_PROJECTOR_STATE.backdrop);
+  assert.equal(normalized.churchHeader, CHURCH_NAME_DISPLAY);
+  assert.deepEqual(normalized.slides, ["Line 1", "Line 2"]);
+  assert.deepEqual(normalized.slidesSecondary, ["Ml 1"]);
+  assert.equal(normalized.slideIndex, 1);
+});
+
+test("extractRoomStateFromChannelMessage enforces room isolation and rejects unwrapped payloads", () => {
+  const rawState: ProjectorState = {
+    ...DEFAULT_PROJECTOR_STATE,
+    songTitle: "Psalm 23",
+    slides: ["1 The Lord is my shepherd"],
+    updatedAt: 1234,
+  };
+  assert.equal(extractRoomStateFromChannelMessage(rawState, "ROOM-1"), null);
+  assert.equal(
+    extractRoomStateFromChannelMessage({ room: "ROOM-2", state: rawState }, "ROOM-1"),
+    null
+  );
+  const matched = extractRoomStateFromChannelMessage(
+    { room: "room-1", state: rawState },
+    "ROOM-1"
+  );
+  assert.ok(matched);
+  assert.equal(matched.songTitle, "Psalm 23");
+  assert.equal(matched.updatedAt, 1234);
+});

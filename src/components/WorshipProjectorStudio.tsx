@@ -104,6 +104,7 @@ import {
   loadWorshipSchedule,
   mergeSetlistIntoSchedule,
   moveScheduleItem,
+  nextMonotonicTimestamp,
   parseWorshipScheduleImport,
   publishProjectorState,
   readStoredProjectorState,
@@ -189,8 +190,15 @@ export function WorshipProjectorStudio({
   const isMl = locale === "ml";
   const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
 
+  // Room-scoped Output URL, Stage View URL, Broadcast URL, Phone Remote URL & QR Pairing
+  const roomId = useMemo(() => getOrCreateProjectorRoomId(), []);
+  const outputPath = useMemo(() => buildProjectorOutputPath(roomId, "projector"), [roomId]);
+  const stageOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "stage"), [roomId]);
+  const broadcastOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "broadcast"), [roomId]);
+  const remoteControlPath = useMemo(() => buildProjectorOutputPath(roomId, "remote"), [roomId]);
+
   const [projectorState, setProjectorState] = useState<ProjectorState>(() => {
-    const stored = readStoredProjectorState();
+    const stored = readStoredProjectorState(roomId);
     if (song) {
       const patch = buildProjectorSongPatch(song);
       const total = Math.max(song.slides.length, song.slidesSecondary.length);
@@ -212,8 +220,8 @@ export function WorshipProjectorStudio({
         contentKind: "scripture",
         songTitle: "John 3:16",
         songAuthor: "World English Bible (WEB)",
-        slides: ["1 For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."],
-        slidesSecondary: ["1 എന്തെന്നാൽ ദൈവം തന്റെ ഏകജാതനായ പുത്രനിൽ വിശ്വസിക്കുന്ന ഏവരും നശിച്ചുപോകാതെ നിത്യജീവൻ പ്രാപിക്കേണ്ടതിന് അവനെ നൽകിപ്പോന്നു ലോകത്തെ അത്രയധികം സ്നേഹിച്ചു."],
+        slides: ["16 For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life."],
+        slidesSecondary: ["16 എന്തെന്നാൽ ദൈവം തന്റെ ഏകജാതനായ പുത്രനിൽ വിശ്വസിക്കുന്ന ഏവരും നശിച്ചുപോകാതെ നിത്യജീവൻ പ്രാപിക്കേണ്ടതിന് അവനെ നൽകിപ്പോന്നു ലോകത്തെ അത്രയധികം സ്നേഹിച്ചു."],
         mode: "live",
         slideIndex: 0,
       };
@@ -223,6 +231,8 @@ export function WorshipProjectorStudio({
       slideIndex: clampSlideIndex(base.slideIndex, storedTotal),
     };
   });
+  const projectorStateRef = useRef<ProjectorState>(projectorState);
+  projectorStateRef.current = projectorState;
 
   const [singleFullscreenOpen, setSingleFullscreenOpen] = useState(false);
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
@@ -241,6 +251,7 @@ export function WorshipProjectorStudio({
   });
   const [undoStack, setUndoStack] = useState<ProjectorState[]>([]);
   const lastRemoteAppliedAtRef = useRef<number>(0);
+  const lastOutputPongAtRef = useRef<number>(0);
 
   // VerseView Unified Schedule, Custom Songs, Slide Editor & Auto-Loop
   const [schedule, setSchedule] = useState<WorshipScheduleItem[]>(() =>
@@ -248,7 +259,7 @@ export function WorshipProjectorStudio({
   );
   const [activeScheduleId, setActiveScheduleId] = useState<string | null>(() => {
     if (song) return `song-${song.id}`;
-    const stored = readStoredProjectorState();
+    const stored = readStoredProjectorState(roomId);
     return stored?.songId ? `song-${stored.songId}` : null;
   });
   const [customSongs, setCustomSongs] = useState<CustomSongRecord[]>(() =>
@@ -259,13 +270,6 @@ export function WorshipProjectorStudio({
   const [editSecondaryDraft, setEditSecondaryDraft] = useState("");
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<0 | 5 | 8 | 12>(0);
   const [scheduleImportStatus, setScheduleImportStatus] = useState<string | null>(null);
-
-  // Room-scoped Output URL, Stage View URL, Broadcast URL, Phone Remote URL & QR Pairing
-  const roomId = useMemo(() => getOrCreateProjectorRoomId(), []);
-  const outputPath = useMemo(() => buildProjectorOutputPath(roomId, "projector"), [roomId]);
-  const stageOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "stage"), [roomId]);
-  const broadcastOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "broadcast"), [roomId]);
-  const remoteControlPath = useMemo(() => buildProjectorOutputPath(roomId, "remote"), [roomId]);
   const [setupQrTarget, setSetupQrTarget] = useState<"remote" | "output">("remote");
   const [displayStatus, setDisplayStatus] = useState<DisplayExtensionStatus>(() =>
     getDisplayExtensionStatus(typeof window !== "undefined" ? window.screen : null)
@@ -393,7 +397,7 @@ export function WorshipProjectorStudio({
         return {
           ...prev,
           slideIndex: (prev.slideIndex + 1) % count,
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         };
       });
     }, autoLoopSeconds * 1000);
@@ -424,20 +428,32 @@ export function WorshipProjectorStudio({
     );
   }, [roomId]);
 
-  // Real BroadcastChannel presence ping-pong with open /?projector=1 tabs
+  // Real room-scoped BroadcastChannel presence ping-pong with open /?projector=1 tabs
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     let bc: BroadcastChannel | null = null;
     try {
+      const normalizedRoom = roomId.toLowerCase();
       bc = new BroadcastChannel(PROJECTOR_PRESENCE_CHANNEL);
       bc.onmessage = (event) => {
-        if (event.data?.type === "pong") {
-          setLastOutputPongAt(Date.now());
+        if (event.data?.type !== "pong") return;
+        const pongRoom =
+          typeof event.data?.room === "string" ? event.data.room.trim().toLowerCase() : "";
+        if (pongRoom && pongRoom !== normalizedRoom) return;
+        const now = Date.now();
+        const isFreshJoin = now - lastOutputPongAtRef.current > 8000;
+        lastOutputPongAtRef.current = now;
+        setLastOutputPongAt(now);
+        if (isFreshJoin) {
+          const current = projectorStateRef.current;
+          if (current.slides.length > 0 || current.slidesSecondary.length > 0 || current.updatedAt > 0) {
+            publishProjectorState(current, roomId);
+          }
         }
       };
-      bc.postMessage({ type: "ping", timestamp: Date.now() });
+      bc.postMessage({ type: "ping", room: roomId, timestamp: Date.now() });
       const interval = window.setInterval(() => {
-        bc?.postMessage({ type: "ping", timestamp: Date.now() });
+        bc?.postMessage({ type: "ping", room: roomId, timestamp: Date.now() });
       }, 4000);
       return () => {
         window.clearInterval(interval);
@@ -446,7 +462,7 @@ export function WorshipProjectorStudio({
     } catch {
       return;
     }
-  }, []);
+  }, [roomId]);
 
   // Poll server room SSE client count so cross-partition / separate browser output windows show Connected
   useEffect(() => {
@@ -626,7 +642,16 @@ export function WorshipProjectorStudio({
         setProjectorState((prev) => ({
           ...prev,
           ...buildProjectorSongPatch(customSongToDetail(customMatch)),
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+        }));
+        return;
+      }
+      if (song && song.id === summary.id) {
+        setProjectorState((prev) => ({
+          ...prev,
+          ...buildProjectorSongPatch(song),
+          mode: "live",
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
         return;
       }
@@ -648,7 +673,7 @@ export function WorshipProjectorStudio({
           ...prev,
           ...buildProjectorSongPatch(normalizedDetail),
           mode: "live",
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
       } catch {
         // Keep current projector state if song fetch fails offline
@@ -656,7 +681,7 @@ export function WorshipProjectorStudio({
         setLoadingSongId(null);
       }
     },
-    [customSongs, onSelectSetlistSong]
+    [customSongs, song, onSelectSetlistSong]
   );
 
   const handleGoLiveSong = useCallback(
@@ -668,7 +693,7 @@ export function WorshipProjectorStudio({
           ...prev,
           ...buildProjectorSongPatch(customDetail),
           mode: "live",
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
       } else {
         void handleSelectAnySong(summary);
@@ -695,7 +720,7 @@ export function WorshipProjectorStudio({
             slides: item.slides,
             slidesSecondary: item.slidesSecondary,
           }),
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
       } else {
         const hasSec = Boolean(
@@ -714,7 +739,7 @@ export function WorshipProjectorStudio({
           slideIndex: 0,
           mode: "live",
           scriptMode: hasSec ? "both" : "primary",
-          updatedAt: Date.now(),
+          updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
       }
       setLeftTab("cues");
@@ -734,12 +759,14 @@ export function WorshipProjectorStudio({
     const nextSecondary = editSecondaryDraft.trim()
       ? splitLyricsToSlides(editSecondaryDraft)
       : [];
+    const totalSlidesCount = Math.max(nextSlides.length, nextSecondary.length);
     setProjectorState((prev) => ({
       ...prev,
       slides: nextSlides,
       slidesSecondary: nextSecondary,
-      slideIndex: clampSlideIndex(prev.slideIndex, nextSlides.length),
-      updatedAt: Date.now(),
+      slideIndex: clampSlideIndex(prev.slideIndex, totalSlidesCount),
+      scriptMode: nextSecondary.length === 0 ? "primary" : prev.scriptMode,
+      updatedAt: nextMonotonicTimestamp(prev.updatedAt),
     }));
     if (projectorState.songId && projectorState.songId < 0) {
       setCustomSongs((prev) =>
@@ -806,31 +833,27 @@ export function WorshipProjectorStudio({
 
   const updateState = useCallback(
     (updater: (prev: ProjectorState) => ProjectorState, recordUndo = true) => {
-      setProjectorState((prev) => {
-        const next = {
-          ...updater(prev),
-          updatedAt: Date.now(),
-        };
-        if (recordUndo) {
-          setUndoStack((stack) => [...stack.slice(-19), prev]);
-        }
-        return next;
-      });
+      const snapshot = projectorStateRef.current;
+      if (recordUndo) {
+        setUndoStack((stack) => [...stack.slice(-19), snapshot]);
+      }
+      setProjectorState((prev) => ({
+        ...updater(prev),
+        updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+      }));
     },
     []
   );
 
   const handleUndo = useCallback(() => {
-    setUndoStack((stack) => {
-      if (stack.length === 0) return stack;
-      const previous = stack[stack.length - 1];
-      setProjectorState({
-        ...previous,
-        updatedAt: Date.now(),
-      });
-      return stack.slice(0, -1);
-    });
-  }, []);
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((stack) => stack.slice(0, -1));
+    setProjectorState((prev) => ({
+      ...previous,
+      updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+    }));
+  }, [undoStack]);
 
   const handleGoToSlide = useCallback(
     (index: number) => {
@@ -951,6 +974,7 @@ export function WorshipProjectorStudio({
       ...prev,
       ...buildProjectorSongPatch(song),
       slideIndex: 0,
+      updatedAt: nextMonotonicTimestamp(prev.updatedAt),
     }));
   }, [song]);
 
@@ -1102,10 +1126,12 @@ export function WorshipProjectorStudio({
       setPrimaryBibleVersionId(normalized.primaryVersionId);
       setSecondaryBibleVersionId(normalized.secondaryVersionId);
 
-      // If Scripture is currently live on Live Cues and auto-sync is ON, re-project it seamlessly!
+      // If Scripture is currently live and auto-sync is ON, re-project it seamlessly!
+      // (When leftTab === "bible", ProjectorBibleNavigator handles full-chapter sync,
+      // but single-verse / range selections still need syncing here.)
       if (
         autoSyncBibleLive &&
-        leftTab === "cues" &&
+        (leftTab === "cues" || Boolean(activeScriptureMeta?.verseSelection)) &&
         projectorState.contentKind === "scripture" &&
         activeScriptureMeta
       ) {
@@ -1165,7 +1191,7 @@ export function WorshipProjectorStudio({
               slidesSecondary,
             }),
             slideIndex: clampSlideIndex(prev.slideIndex, slides.length),
-            updatedAt: Date.now(),
+            updatedAt: nextMonotonicTimestamp(prev.updatedAt),
           }));
         } finally {
           setLiveVersionSwitching(false);
@@ -1230,7 +1256,7 @@ export function WorshipProjectorStudio({
         slides: [`${hit.verse} ${primaryText}`],
         slidesSecondary: secondaryText ? [`${hit.verse} ${secondaryText}`] : [],
       }),
-      updatedAt: Date.now(),
+      updatedAt: nextMonotonicTimestamp(prev.updatedAt),
     }));
     setBibleError(null);
     setQuickFindOpen(false);
@@ -1322,7 +1348,7 @@ export function WorshipProjectorStudio({
           slides,
           slidesSecondary,
         }),
-        updatedAt: Date.now(),
+        updatedAt: nextMonotonicTimestamp(prev.updatedAt),
       }));
       setBibleLoading(false);
       setQuickFindOpen(false);
@@ -1364,7 +1390,7 @@ export function WorshipProjectorStudio({
         title: customTitle,
         bodyText: customBody,
       }),
-      updatedAt: Date.now(),
+      updatedAt: nextMonotonicTimestamp(prev.updatedAt),
     }));
     setQuickFindOpen(false);
   }
@@ -3125,11 +3151,15 @@ export function WorshipProjectorStudio({
                 onChangeAutoSyncLive={setAutoSyncBibleLive}
                 onProjectScripture={(patch, slideIdx = 0, meta) => {
                   if (meta) setActiveScriptureMeta(meta);
+                  const total = Math.max(
+                    patch.slides?.length ?? 0,
+                    patch.slidesSecondary?.length ?? 0
+                  );
                   setProjectorState((prev) => ({
                     ...prev,
                     ...patch,
-                    slideIndex: clampSlideIndex(slideIdx, patch.slides?.length ?? 1),
-                    updatedAt: Date.now(),
+                    slideIndex: clampSlideIndex(slideIdx, total),
+                    updatedAt: nextMonotonicTimestamp(prev.updatedAt),
                   }));
                 }}
                 onAddScheduleItem={handleAddScheduleItem}
@@ -3150,7 +3180,7 @@ export function WorshipProjectorStudio({
                   setProjectorState((prev) => ({
                     ...prev,
                     ...patch,
-                    updatedAt: Date.now(),
+                    updatedAt: nextMonotonicTimestamp(prev.updatedAt),
                   }));
                   setLeftTab("cues");
                 }}
@@ -3933,7 +3963,7 @@ export function WorshipProjectorStudio({
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="font-mono-tabular tabular-nums px-1 text-[11px]">
-              {safeSlideIndex + 1}/{totalSlides}
+              {totalSlides > 0 ? `${safeSlideIndex + 1}/${totalSlides}` : "0/0"}
             </span>
             <button
               type="button"
@@ -3980,11 +4010,17 @@ export function WorshipProjectorStudio({
             >
               L
             </button>
-            {nextSetlistSong && (
+            {nextScheduleItem && (
               <button
                 type="button"
-                onClick={() => void handleGoLiveSong(nextSetlistSong)}
-                title={`Next Song: ${nextSetlistSong.nativeTitle || nextSetlistSong.title}`}
+                onClick={() => handleProjectScheduleItem(nextScheduleItem)}
+                title={`Next: ${
+                  nextScheduleItem.kind === "song"
+                    ? nextScheduleItem.song.nativeTitle || nextScheduleItem.song.title
+                    : nextScheduleItem.kind === "scripture"
+                      ? nextScheduleItem.reference
+                      : nextScheduleItem.title
+                }`}
                 className="rounded-lg border border-[#d4b47b]/40 bg-[#d4b47b]/20 px-2 py-1 text-[11px] font-semibold text-[#f0dec0] hover:bg-[#d4b47b]/35 cursor-pointer max-w-[110px] truncate"
               >
                 Next →

@@ -235,7 +235,7 @@ export function ProjectorQuickReferencePicker({
             data-testid="quick-picker-project-ch-btn"
             disabled={versesLoading || verses.length === 0}
             onClick={() => {
-              onProjectVerse(1);
+              onProjectVerse(verses[0]?.verse ?? 1);
               onClose();
             }}
             className="inline-flex items-center gap-1 rounded-md border border-[#d4b47b]/40 bg-[#d4b47b]/12 px-2.5 py-1 text-[11px] font-semibold text-[#f0dec0] hover:bg-[#d4b47b]/22 disabled:opacity-40 cursor-pointer transition-colors"
@@ -522,7 +522,11 @@ export function ProjectorQuickReferencePicker({
               className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-[260px] sm:max-h-[240px] overflow-y-auto overscroll-contain pr-0.5"
             >
               {verseNumbers.map((verseNum) => {
-                const slideIdx = Math.floor((verseNum - 1) / versesPerSlide);
+                const actualIdx = Math.max(
+                  0,
+                  verses.findIndex((v) => v.verse === verseNum)
+                );
+                const slideIdx = Math.floor(actualIdx / versesPerSlide);
                 const isLive = isViewingLiveChapter && activeSlideIndex === slideIdx;
                 return (
                   <button

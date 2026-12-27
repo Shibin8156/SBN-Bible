@@ -319,16 +319,15 @@ export function ProjectorBibleNavigator({
         ctx.pendingJumpVerse.chapter === selectedChapter &&
         pVerses.length > 0
       ) {
-        const targetVerse = Math.max(
-          1,
-          Math.min(pVerses.length, ctx.pendingJumpVerse.verse)
-        );
+        const foundIdx = pVerses.findIndex((v) => v.verse >= ctx.pendingJumpVerse!.verse);
+        const versePos = foundIdx >= 0 ? foundIdx : Math.max(0, pVerses.length - 1);
+        const targetVerse = pVerses[versePos].verse;
         const { slides, slidesSecondary } = buildBibleVerseSlides({
           primaryVerses: pVerses,
           secondaryVerses: sVerses,
           versesPerSlide: ctx.versesPerSlide,
         });
-        const idx = Math.max(0, Math.floor((targetVerse - 1) / ctx.versesPerSlide));
+        const idx = Math.max(0, Math.floor(versePos / ctx.versesPerSlide));
         const patch = buildProjectorScripturePatch({
           reference: ctx.chapterReference,
           versionLabel: ctx.versionLabel,
@@ -433,7 +432,9 @@ export function ProjectorBibleNavigator({
   function handleProjectFromVerse(verseNumber: number) {
     if (primaryVerses.length === 0) return;
     const { slides, slidesSecondary } = buildChapterSlides();
-    const idx = Math.max(0, Math.floor((verseNumber - 1) / versesPerSlide));
+    const foundIdx = primaryVerses.findIndex((v) => v.verse >= verseNumber);
+    const versePos = foundIdx >= 0 ? foundIdx : 0;
+    const idx = Math.max(0, Math.floor(versePos / versesPerSlide));
     const patch = buildProjectorScripturePatch({
       reference: chapterReference,
       versionLabel,
@@ -513,13 +514,13 @@ export function ProjectorBibleNavigator({
     const next: 1 | 2 = versesPerSlide === 1 ? 2 : 1;
     onChangeVersesPerSlide(next);
     if (autoSyncLive && isViewingLiveChapter && primaryVerses.length > 0) {
-      const approxVerse = activeSlideIndex * versesPerSlide + 1;
+      const approxPos = Math.min(primaryVerses.length - 1, Math.max(0, activeSlideIndex * versesPerSlide));
       const { slides, slidesSecondary } = buildBibleVerseSlides({
         primaryVerses,
         secondaryVerses,
         versesPerSlide: next,
       });
-      const nextIdx = Math.max(0, Math.floor((approxVerse - 1) / next));
+      const nextIdx = Math.max(0, Math.floor(approxPos / next));
       const patch = buildProjectorScripturePatch({
         reference: chapterReference,
         versionLabel,
@@ -1184,8 +1185,8 @@ export function ProjectorBibleNavigator({
               <span className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-zinc-500 pr-1">
                 {isMl ? "വാക്യം" : "Jump"}
               </span>
-              {primaryVerses.map((v) => {
-                const slideIdxForVerse = Math.floor((v.verse - 1) / versesPerSlide);
+              {primaryVerses.map((v, vIdx) => {
+                const slideIdxForVerse = Math.floor(vIdx / versesPerSlide);
                 const isLive = isViewingLiveChapter && activeSlideIndex === slideIdxForVerse;
                 return (
                   <button
@@ -1216,8 +1217,8 @@ export function ProjectorBibleNavigator({
             ) : error ? (
               <p className="py-8 text-center text-xs text-rose-400">{error}</p>
             ) : (
-              primaryVerses.map((v) => {
-                const slideIdxForVerse = Math.floor((v.verse - 1) / versesPerSlide);
+              primaryVerses.map((v, vIdx) => {
+                const slideIdxForVerse = Math.floor(vIdx / versesPerSlide);
                 const isLive = isViewingLiveChapter && activeSlideIndex === slideIdxForVerse;
                 const sec = secondaryMap.get(v.verse);
                 return (

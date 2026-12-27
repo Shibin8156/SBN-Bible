@@ -30,14 +30,16 @@ import {
 export function RemoteControllerView() {
   const [roomId, setRoomId] = useState<string>(() => getOrCreateProjectorRoomId());
   const [roomInput, setRoomInput] = useState("");
-  const [liveState, setLiveState] = useState<ProjectorState>(() => readStoredProjectorState());
+  const [liveState, setLiveState] = useState<ProjectorState>(() =>
+    readStoredProjectorState(getOrCreateProjectorRoomId())
+  );
   const [connected, setConnected] = useState(false);
   const [sending, setSending] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    setLiveState(readStoredProjectorState());
+    setLiveState(readStoredProjectorState(roomId));
     return subscribeProjectorState(
       (next) => {
         setLiveState(next);
@@ -57,15 +59,20 @@ export function RemoteControllerView() {
   const totalSlides = getSlideCountFromState(liveState);
   const safeIndex = clampSlideIndex(liveState.slideIndex, totalSlides);
   const isScripture = liveState.contentKind === "scripture";
+  const rawCurrent =
+    liveState.slides[safeIndex]?.trim() || liveState.slidesSecondary[safeIndex]?.trim() || "";
   const currentText = isScripture
-    ? liveState.slides[safeIndex]?.trim() || ""
-    : stripProjectorStanzaNumbers(liveState.slides[safeIndex]?.trim() || "");
-  const nextText =
+    ? rawCurrent
+    : stripProjectorStanzaNumbers(rawCurrent);
+  const rawNext =
     safeIndex + 1 < totalSlides
-      ? isScripture
-        ? liveState.slides[safeIndex + 1]?.trim() || ""
-        : stripProjectorStanzaNumbers(liveState.slides[safeIndex + 1]?.trim() || "")
+      ? liveState.slides[safeIndex + 1]?.trim() || liveState.slidesSecondary[safeIndex + 1]?.trim() || ""
       : "";
+  const nextText = rawNext
+    ? isScripture
+      ? rawNext
+      : stripProjectorStanzaNumbers(rawNext)
+    : "";
   const speakerTimer = formatSpeakerTimer(liveState.speakerTimerEndsAt, nowMs);
   const countdownText = formatCountdownRemaining(liveState.countdownEndsAt, nowMs);
   const isLocked = liveState.remoteControlEnabled === false;
@@ -233,7 +240,7 @@ export function RemoteControllerView() {
           <button
             type="button"
             data-testid="remote-prev-btn"
-            disabled={isLocked || sending || safeIndex <= 0}
+            disabled={isLocked || sending || totalSlides === 0 || safeIndex <= 0}
             onClick={() => void dispatchCommand({ type: "step", delta: -1 })}
             className="inline-flex h-16 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-[#121a28] text-base font-bold text-slate-100 hover:border-slate-500 disabled:opacity-35 cursor-pointer"
           >
@@ -243,7 +250,7 @@ export function RemoteControllerView() {
           <button
             type="button"
             data-testid="remote-next-btn"
-            disabled={isLocked || sending || safeIndex >= totalSlides - 1}
+            disabled={isLocked || sending || totalSlides === 0 || safeIndex >= totalSlides - 1}
             onClick={() => void dispatchCommand({ type: "step", delta: 1 })}
             className="inline-flex h-16 items-center justify-center gap-2 rounded-2xl bg-amber-400 text-base font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-35 cursor-pointer shadow-lg"
           >

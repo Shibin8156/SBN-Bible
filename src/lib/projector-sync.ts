@@ -63,6 +63,18 @@ export const PROJECTOR_STORAGE_KEY = "sbn_projector_live_state_v2";
 export const PROJECTOR_ROOM_STORAGE_KEY = "sbn_projector_room_v1";
 export const WORSHIP_SETLIST_STORAGE_KEY = "sbn_worship_setlist_v1";
 
+export function getRoomProjectorStorageKey(roomId?: string): string {
+  const safe = sanitizeProjectorRoomId(roomId);
+  if (!safe) return PROJECTOR_STORAGE_KEY;
+  return `${PROJECTOR_STORAGE_KEY}:${safe.toLowerCase()}`;
+}
+
+export function nextMonotonicTimestamp(prevUpdatedAt: number, nowMs: number = Date.now()): number {
+  const safePrev = Number.isFinite(prevUpdatedAt) ? prevUpdatedAt : 0;
+  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  return Math.max(safeNow, safePrev + 1);
+}
+
 export function sanitizeProjectorRoomId(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -160,6 +172,136 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   updatedAt: 0,
 };
 
+const VALID_DISPLAY_MODES = new Set<ProjectorDisplayMode>(["live", "black", "clear", "logo"]);
+const VALID_CONTENT_KINDS = new Set<ProjectorContentKind>(["song", "scripture", "custom"]);
+const VALID_LAYOUT_POSITIONS = new Set<ProjectorLayoutPosition>(["center", "upper", "lower-third"]);
+const VALID_TRANSITION_MODES = new Set<ProjectorTransitionMode>(["fade", "instant"]);
+const VALID_TEXT_SCALES = new Set<ProjectorTextScale>(["sm", "md", "lg", "xl"]);
+const VALID_SCRIPT_MODES = new Set<ProjectorScriptMode>(["both", "primary", "secondary"]);
+const VALID_BROADCAST_THEMES = new Set<ProjectorBroadcastTheme>([
+  "lower-third-dark",
+  "chroma-green",
+  "transparent-key",
+]);
+const VALID_BACKDROPS = new Set<ProjectorBackdropId>([
+  "obsidian",
+  "espresso",
+  "sanctuary-blue",
+  "light-paper",
+  "cross-sanctuary",
+  "starry-galilee",
+  "olive-sanctuary",
+  "galilee-dawn",
+  "jerusalem-light",
+  "shepherd-valley",
+  "sinai-horizon",
+  "sanctuary-pavilion",
+]);
+
+function coerceStringArray(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input.filter((item): item is string => typeof item === "string");
+}
+
+function coerceString(input: unknown, fallback = ""): string {
+  return typeof input === "string" ? input : fallback;
+}
+
+function coerceNullableNumber(input: unknown): number | null {
+  return typeof input === "number" && Number.isFinite(input) ? input : null;
+}
+
+export function normalizeProjectorState(raw: unknown): ProjectorState {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return DEFAULT_PROJECTOR_STATE;
+  }
+  const p = raw as Partial<ProjectorState>;
+  const slides = coerceStringArray(p.slides);
+  const slidesSecondary = coerceStringArray(p.slidesSecondary);
+  const totalSlides = Math.max(slides.length, slidesSecondary.length);
+  const rawHeader = coerceString(p.churchHeader, CHURCH_NAME_DISPLAY);
+  const churchHeader =
+    !rawHeader.trim() || rawHeader === "SBN BIBLE · Church Worship"
+      ? CHURCH_NAME_DISPLAY
+      : rawHeader;
+
+  return {
+    songId: typeof p.songId === "number" && Number.isFinite(p.songId) ? p.songId : null,
+    contentKind:
+      p.contentKind && VALID_CONTENT_KINDS.has(p.contentKind)
+        ? p.contentKind
+        : DEFAULT_PROJECTOR_STATE.contentKind,
+    songTitle: coerceString(p.songTitle),
+    songNativeTitle: coerceString(p.songNativeTitle),
+    songAuthor: coerceString(p.songAuthor),
+    songKey: coerceString(p.songKey),
+    slides,
+    slidesSecondary,
+    slideIndex: clampSlideIndex(typeof p.slideIndex === "number" ? p.slideIndex : 0, totalSlides),
+    mode:
+      p.mode && VALID_DISPLAY_MODES.has(p.mode) ? p.mode : DEFAULT_PROJECTOR_STATE.mode,
+    backdrop:
+      p.backdrop && VALID_BACKDROPS.has(p.backdrop)
+        ? p.backdrop
+        : DEFAULT_PROJECTOR_STATE.backdrop,
+    textScale:
+      p.textScale && VALID_TEXT_SCALES.has(p.textScale)
+        ? p.textScale
+        : DEFAULT_PROJECTOR_STATE.textScale,
+    scriptMode:
+      p.scriptMode && VALID_SCRIPT_MODES.has(p.scriptMode)
+        ? p.scriptMode
+        : DEFAULT_PROJECTOR_STATE.scriptMode,
+    layoutPosition:
+      p.layoutPosition && VALID_LAYOUT_POSITIONS.has(p.layoutPosition)
+        ? p.layoutPosition
+        : DEFAULT_PROJECTOR_STATE.layoutPosition,
+    transitionMode:
+      p.transitionMode && VALID_TRANSITION_MODES.has(p.transitionMode)
+        ? p.transitionMode
+        : DEFAULT_PROJECTOR_STATE.transitionMode,
+    showSlideCounter: typeof p.showSlideCounter === "boolean" ? p.showSlideCounter : true,
+    churchHeader,
+    alertBanner: coerceString(p.alertBanner),
+    stageNote: coerceString(p.stageNote),
+    speakerTimerEndsAt: coerceNullableNumber(p.speakerTimerEndsAt),
+    speakerTimerLabel: coerceString(p.speakerTimerLabel, "Speaker Timer"),
+    broadcastTheme:
+      p.broadcastTheme && VALID_BROADCAST_THEMES.has(p.broadcastTheme)
+        ? p.broadcastTheme
+        : DEFAULT_PROJECTOR_STATE.broadcastTheme,
+    backdropMotion: typeof p.backdropMotion === "boolean" ? p.backdropMotion : true,
+    textReadabilityBoost:
+      typeof p.textReadabilityBoost === "boolean" ? p.textReadabilityBoost : false,
+    remoteControlEnabled:
+      typeof p.remoteControlEnabled === "boolean" ? p.remoteControlEnabled : true,
+    countdownEndsAt: coerceNullableNumber(p.countdownEndsAt),
+    countdownLabel: coerceString(p.countdownLabel, "Worship Service Begins In"),
+    updatedAt: typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt) ? p.updatedAt : 0,
+  };
+}
+
+export interface ProjectorChannelEnvelope {
+  room: string;
+  state: ProjectorState;
+}
+
+export function extractRoomStateFromChannelMessage(
+  data: unknown,
+  expectedRoomId: string
+): ProjectorState | null {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const expectedKey = expectedRoomId.trim().toLowerCase();
+  const maybeEnv = data as { room?: unknown; state?: unknown };
+  if (typeof maybeEnv.room === "string" && maybeEnv.state && typeof maybeEnv.state === "object") {
+    if (maybeEnv.room.trim().toLowerCase() !== expectedKey) {
+      return null;
+    }
+    return normalizeProjectorState(maybeEnv.state);
+  }
+  return null;
+}
+
 export function clampSlideIndex(index: number, totalSlides: number): number {
   if (totalSlides <= 0 || !Number.isFinite(index)) return 0;
   return Math.max(0, Math.min(totalSlides - 1, Math.floor(index)));
@@ -235,7 +377,7 @@ export function stepProjectorSlide(state: ProjectorState, delta: number): Projec
     ...state,
     slideIndex: nextIdx,
     mode: "live",
-    updatedAt: Date.now(),
+    updatedAt: nextMonotonicTimestamp(state.updatedAt),
   };
 }
 
@@ -836,23 +978,18 @@ export const WORSHIP_STAGE_TEMPLATES: WorshipStageTemplate[] = [
   },
 ];
 
-export function readStoredProjectorState(): ProjectorState {
+export function readStoredProjectorState(roomId?: string): ProjectorState {
   if (typeof window === "undefined") return DEFAULT_PROJECTOR_STATE;
   try {
+    const safeRoom = sanitizeProjectorRoomId(roomId);
+    if (safeRoom) {
+      const scopedRaw = window.localStorage.getItem(getRoomProjectorStorageKey(safeRoom));
+      if (!scopedRaw) return DEFAULT_PROJECTOR_STATE;
+      return normalizeProjectorState(JSON.parse(scopedRaw));
+    }
     const raw = window.localStorage.getItem(PROJECTOR_STORAGE_KEY);
     if (!raw) return DEFAULT_PROJECTOR_STATE;
-    const parsed = JSON.parse(raw) as Partial<ProjectorState>;
-    const normalizedHeader =
-      !parsed.churchHeader || parsed.churchHeader === "SBN BIBLE · Church Worship"
-        ? CHURCH_NAME_DISPLAY
-        : parsed.churchHeader;
-    return {
-      ...DEFAULT_PROJECTOR_STATE,
-      ...parsed,
-      churchHeader: normalizedHeader,
-      slides: Array.isArray(parsed.slides) ? parsed.slides : [],
-      slidesSecondary: Array.isArray(parsed.slidesSecondary) ? parsed.slidesSecondary : [],
-    };
+    return normalizeProjectorState(JSON.parse(raw));
   } catch {
     return DEFAULT_PROJECTOR_STATE;
   }
@@ -860,27 +997,31 @@ export function readStoredProjectorState(): ProjectorState {
 
 export function publishProjectorState(state: ProjectorState, roomId?: string): void {
   if (typeof window === "undefined") return;
+  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
+  const normalized = normalizeProjectorState(state);
+  const serialized = JSON.stringify(normalized);
   try {
-    window.localStorage.setItem(PROJECTOR_STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(getRoomProjectorStorageKey(activeRoom), serialized);
+    window.localStorage.setItem(PROJECTOR_STORAGE_KEY, serialized);
   } catch {
     // Ignore storage quota errors
   }
   if (typeof BroadcastChannel !== "undefined") {
     try {
       const ch = new BroadcastChannel(PROJECTOR_CHANNEL_NAME);
-      ch.postMessage(state);
+      const envelope: ProjectorChannelEnvelope = { room: activeRoom, state: normalized };
+      ch.postMessage(envelope);
       ch.close();
     } catch {
       // Fallback to storage & server SSE
     }
   }
-  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
   if (typeof navigator === "undefined" || navigator.onLine) {
     try {
       void fetch("/api/projector/state", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: activeRoom, state }),
+        body: JSON.stringify({ room: activeRoom, state: normalized }),
         keepalive: true,
       }).catch(() => {});
     } catch {
@@ -909,30 +1050,39 @@ export async function sendRemoteProjectorCommand(
       return {
         ok: false,
         error: data?.error || "Unable to send remote command.",
-        state: data?.state,
+        state: data?.state ? normalizeProjectorState(data.state) : undefined,
       };
     }
     if (data?.state) {
+      const normalized = normalizeProjectorState(data.state);
+      const serialized = JSON.stringify(normalized);
       try {
-        window.localStorage.setItem(PROJECTOR_STORAGE_KEY, JSON.stringify(data.state));
+        window.localStorage.setItem(getRoomProjectorStorageKey(activeRoom), serialized);
+        window.localStorage.setItem(PROJECTOR_STORAGE_KEY, serialized);
       } catch {
         // Ignore storage restrictions
       }
       if (typeof BroadcastChannel !== "undefined") {
         try {
           const ch = new BroadcastChannel(PROJECTOR_CHANNEL_NAME);
-          ch.postMessage(data.state);
+          const envelope: ProjectorChannelEnvelope = { room: activeRoom, state: normalized };
+          ch.postMessage(envelope);
           ch.close();
         } catch {
           // Ignore BroadcastChannel error
         }
       }
+      return { ok: true, state: normalized };
     }
-    return { ok: true, state: data?.state };
+    return { ok: true };
   } catch {
-    // Offline/local fallback via stored state + BroadcastChannel
-    const current = readStoredProjectorState();
-    const res = applyRemoteProjectorCommand(current, command);
+    // Offline/local fallback via room-scoped stored state + BroadcastChannel
+    const current = readStoredProjectorState(activeRoom);
+    const res = applyRemoteProjectorCommand(
+      current,
+      command,
+      nextMonotonicTimestamp(current.updatedAt)
+    );
     if (!res.applied) {
       return { ok: false, error: res.reason };
     }
@@ -949,23 +1099,38 @@ export function subscribeProjectorState(
 ): () => void {
   if (typeof window === "undefined") return () => {};
 
+  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
+  const roomStorageKey = getRoomProjectorStorageKey(activeRoom);
   let latestUpdatedAt = 0;
-  const emit = (raw: Partial<ProjectorState> | null | undefined) => {
-    if (!raw || typeof raw !== "object") return;
-    const incomingUpdatedAt = typeof raw.updatedAt === "number" ? raw.updatedAt : 0;
+  let sseOpen = false;
+  let lastLocalSyncAt = 0;
+
+  const updateConnection = () => {
+    const localFresh = lastLocalSyncAt > 0 && Date.now() - lastLocalSyncAt < 10000;
+    onConnectionChange?.(sseOpen || localFresh);
+  };
+
+  const emit = (raw: unknown, source: "sse" | "local") => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+    const normalized = normalizeProjectorState(raw);
+    const incomingUpdatedAt = normalized.updatedAt;
+    // Allow newer updates or server-authoritative resets (incomingUpdatedAt > 0 && diff > 60s backwards only from SSE)
     if (incomingUpdatedAt > 0 && incomingUpdatedAt < latestUpdatedAt) {
-      return;
+      const backwardsSkewMs = latestUpdatedAt - incomingUpdatedAt;
+      if (source !== "sse" || backwardsSkewMs < 5000) {
+        return;
+      }
     }
-    if (incomingUpdatedAt > latestUpdatedAt) {
+    if (incomingUpdatedAt > 0) {
       latestUpdatedAt = incomingUpdatedAt;
     }
-    onConnectionChange?.(true);
-    onState({
-      ...DEFAULT_PROJECTOR_STATE,
-      ...raw,
-      slides: Array.isArray(raw.slides) ? raw.slides : [],
-      slidesSecondary: Array.isArray(raw.slidesSecondary) ? raw.slidesSecondary : [],
-    });
+    if (source === "local") {
+      lastLocalSyncAt = Date.now();
+    } else {
+      sseOpen = true;
+    }
+    updateConnection();
+    onState(normalized);
   };
 
   let bc: BroadcastChannel | null = null;
@@ -973,7 +1138,10 @@ export function subscribeProjectorState(
     try {
       bc = new BroadcastChannel(PROJECTOR_CHANNEL_NAME);
       bc.onmessage = (event) => {
-        emit(event.data as Partial<ProjectorState>);
+        const roomState = extractRoomStateFromChannelMessage(event.data, activeRoom);
+        if (roomState) {
+          emit(roomState, "local");
+        }
       };
     } catch {
       bc = null;
@@ -981,9 +1149,9 @@ export function subscribeProjectorState(
   }
 
   const onStorage = (e: StorageEvent) => {
-    if (e.key === PROJECTOR_STORAGE_KEY && e.newValue) {
+    if (e.key === roomStorageKey && e.newValue) {
       try {
-        emit(JSON.parse(e.newValue) as Partial<ProjectorState>);
+        emit(JSON.parse(e.newValue), "local");
       } catch {
         // Ignore malformed payload
       }
@@ -992,7 +1160,6 @@ export function subscribeProjectorState(
   window.addEventListener("storage", onStorage);
 
   let es: EventSource | null = null;
-  const activeRoom = sanitizeProjectorRoomId(roomId) || getOrCreateProjectorRoomId();
   const connectStream = () => {
     if (typeof EventSource === "undefined") return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
@@ -1002,16 +1169,18 @@ export function subscribeProjectorState(
         `/api/projector/stream?room=${encodeURIComponent(activeRoom)}&role=${encodeURIComponent(role)}`
       );
       es.onopen = () => {
-        onConnectionChange?.(true);
+        sseOpen = true;
+        updateConnection();
       };
       es.onerror = () => {
-        onConnectionChange?.(false);
+        sseOpen = false;
+        updateConnection();
       };
       es.onmessage = (event) => {
         try {
-          const parsed = JSON.parse(event.data) as { state?: Partial<ProjectorState> };
+          const parsed = JSON.parse(event.data) as { state?: unknown };
           if (parsed?.state) {
-            emit(parsed.state);
+            emit(parsed.state, "sse");
           }
         } catch {
           // Ignore keepalive or malformed frame
@@ -1022,10 +1191,12 @@ export function subscribeProjectorState(
     }
   };
   const disconnectStream = () => {
+    sseOpen = false;
     if (es) {
       es.close();
       es = null;
     }
+    updateConnection();
   };
   connectStream();
   window.addEventListener("online", connectStream);
@@ -1038,9 +1209,6 @@ export function subscribeProjectorState(
     window.removeEventListener("storage", onStorage);
     if (bc) {
       bc.close();
-    }
-    if (es) {
-      es.close();
     }
   };
 }

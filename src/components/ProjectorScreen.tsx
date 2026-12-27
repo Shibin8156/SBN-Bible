@@ -126,15 +126,85 @@ export const PROJECTOR_BACKDROPS: {
   },
 ];
 
+function computeTextDensityLevel(
+  primaryText: string,
+  secondaryText: string
+): 0 | 1 | 2 {
+  const pLen = primaryText.length;
+  const sLen = secondaryText.length;
+  const totalLen = pLen + sLen;
+  const lineCount =
+    (primaryText ? primaryText.split(/\r?\n/).length : 0) +
+    (secondaryText ? secondaryText.split(/\r?\n/).length : 0);
+
+  if (totalLen > 340 || lineCount >= 9) return 2;
+  if (totalLen > 190 || lineCount >= 6) return 1;
+  return 0;
+}
+
+function extractSlideVerseNumbers(text: string): number[] {
+  if (!text) return [];
+  const nums: number[] = [];
+  const lines = text.split(/\r?\n/);
+  for (const line of lines) {
+    const match = line.match(/^\s*(\d{1,3})\s+\S/);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > 0 && !nums.includes(n)) {
+        nums.push(n);
+      }
+    }
+  }
+  return nums;
+}
+
+function formatScriptureSlideReference(
+  songTitle: string,
+  primaryText: string,
+  secondaryText: string
+): string {
+  const title = songTitle.trim();
+  const verseNums = extractSlideVerseNumbers(primaryText);
+  const effectiveNums =
+    verseNums.length > 0 ? verseNums : extractSlideVerseNumbers(secondaryText);
+  if (!title || effectiveNums.length === 0) return title;
+
+  const isContiguous = effectiveNums.every(
+    (n, i) => i === 0 || n === effectiveNums[i - 1] + 1
+  );
+  const versePart =
+    effectiveNums.length === 1
+      ? String(effectiveNums[0])
+      : isContiguous
+        ? `${effectiveNums[0]}–${effectiveNums[effectiveNums.length - 1]}`
+        : effectiveNums.join(", ");
+
+  const colonIdx = title.indexOf(":");
+  if (colonIdx > 0) {
+    const bookAndChapter = title.slice(0, colonIdx).trim();
+    if (/\d+$/.test(bookAndChapter)) {
+      return `${bookAndChapter}:${versePart}`;
+    }
+    return title;
+  }
+  if (/\d+$/.test(title)) {
+    return `${title}:${versePart}`;
+  }
+  return title;
+}
+
 function getPrimaryTextClasses(
   scale: ProjectorTextScale,
   embedded: boolean,
   dualActive: boolean,
-  isLowerThird: boolean
+  isLowerThird: boolean,
+  density: 0 | 1 | 2 = 0
 ): string {
   if (embedded) {
     if (isLowerThird) {
-      return "text-[7px] sm:text-[8.5px] leading-[1.24]";
+      return density === 2
+        ? "text-[6.5px] sm:text-[7.5px] leading-[1.2]"
+        : "text-[7px] sm:text-[8.5px] leading-[1.24]";
     }
     if (dualActive) {
       switch (scale) {
@@ -149,6 +219,7 @@ function getPrimaryTextClasses(
           return "text-[9.5px] sm:text-[11px] leading-[1.26]";
       }
     }
+    if (density === 2) return "text-[8px] sm:text-[9.5px] leading-[1.26]";
     switch (scale) {
       case "sm":
         return "text-[9px] sm:text-[11px] leading-[1.35]";
@@ -163,6 +234,8 @@ function getPrimaryTextClasses(
   }
 
   if (isLowerThird) {
+    if (density === 2) return "text-[clamp(0.9rem,1.5vw,1.2rem)] leading-[1.38]";
+    if (density === 1) return "text-[clamp(1rem,1.85vw,1.45rem)] leading-[1.4]";
     switch (scale) {
       case "sm":
         return "text-[clamp(1rem,1.9vw,1.5rem)] leading-[1.48]";
@@ -177,6 +250,8 @@ function getPrimaryTextClasses(
   }
 
   if (dualActive) {
+    if (density === 2) return "text-[clamp(1rem,1.95vw,1.65rem)] leading-[1.42]";
+    if (density === 1) return "text-[clamp(1.15rem,2.35vw,1.95rem)] leading-[1.46]";
     switch (scale) {
       case "sm":
         return "text-[clamp(1.15rem,2.3vw,1.9rem)] leading-[1.54]";
@@ -189,6 +264,9 @@ function getPrimaryTextClasses(
         return "text-[clamp(1.45rem,3.1vw,2.6rem)] leading-[1.5]";
     }
   }
+
+  if (density === 2) return "text-[clamp(1.15rem,2.3vw,1.95rem)] leading-[1.44]";
+  if (density === 1) return "text-[clamp(1.4rem,2.85vw,2.4rem)] leading-[1.5]";
 
   switch (scale) {
     case "sm":
@@ -206,7 +284,8 @@ function getPrimaryTextClasses(
 function getSecondaryTextClasses(
   scale: ProjectorTextScale,
   embedded: boolean,
-  isLowerThird: boolean
+  isLowerThird: boolean,
+  density: 0 | 1 | 2 = 0
 ): string {
   if (embedded) {
     return isLowerThird
@@ -221,8 +300,13 @@ function getSecondaryTextClasses(
   }
 
   if (isLowerThird) {
-    return "text-[clamp(0.9rem,1.6vw,1.28rem)] leading-[1.42]";
+    return density === 2
+      ? "text-[clamp(0.8rem,1.35vw,1.08rem)] leading-[1.34]"
+      : "text-[clamp(0.9rem,1.6vw,1.28rem)] leading-[1.42]";
   }
+
+  if (density === 2) return "text-[clamp(0.85rem,1.4vw,1.18rem)] leading-[1.4]";
+  if (density === 1) return "text-[clamp(0.95rem,1.65vw,1.35rem)] leading-[1.44]";
 
   switch (scale) {
     case "sm":
@@ -253,7 +337,7 @@ export function ProjectorScreen({
     standalone ? getOrCreateProjectorRoomId() : "default-room"
   );
   const [liveState, setLiveState] = useState<ProjectorState>(() =>
-    standalone ? readStoredProjectorState() : state ?? DEFAULT_PROJECTOR_STATE
+    standalone ? readStoredProjectorState(getOrCreateProjectorRoomId()) : state ?? DEFAULT_PROJECTOR_STATE
   );
   const [sseConnected, setSseConnected] = useState(false);
   const [roomDraft, setRoomDraft] = useState("");
@@ -261,11 +345,13 @@ export function ProjectorScreen({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
   const [hintDimmed, setHintDimmed] = useState(false);
+  const [failedBackdropUrl, setFailedBackdropUrl] = useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     if (!standalone) return;
-    setLiveState(readStoredProjectorState());
+    setLiveState(readStoredProjectorState(activeRoomId));
     return subscribeProjectorState(
       (next) => {
         setLiveState(next);
@@ -281,18 +367,29 @@ export function ProjectorScreen({
     return () => window.clearTimeout(timer);
   }, [standalone, isFullscreen, hintDismissed]);
 
-  // Real BroadcastChannel presence responder when external output tab (/?projector=1) is open
+  // Room-scoped BroadcastChannel presence responder when external output tab (/?projector=1) is open
   useEffect(() => {
     if (!standalone || typeof BroadcastChannel === "undefined") return;
     let bc: BroadcastChannel | null = null;
     try {
       bc = new BroadcastChannel(PROJECTOR_PRESENCE_CHANNEL);
       const sendPong = () => {
-        bc?.postMessage({ type: "pong", timestamp: Date.now() });
+        bc?.postMessage({
+          type: "pong",
+          room: activeRoomId,
+          view: viewParam || "projector",
+          timestamp: Date.now(),
+        });
       };
       bc.onmessage = (event) => {
         if (event.data?.type === "ping") {
-          sendPong();
+          const pingRoom =
+            typeof event.data?.room === "string"
+              ? event.data.room.trim().toLowerCase()
+              : null;
+          if (!pingRoom || pingRoom === activeRoomId.trim().toLowerCase()) {
+            sendPong();
+          }
         }
       };
       sendPong();
@@ -304,7 +401,7 @@ export function ProjectorScreen({
     } catch {
       return;
     }
-  }, [standalone]);
+  }, [standalone, activeRoomId, viewParam]);
 
   useEffect(() => {
     if (!standalone) return;
@@ -312,6 +409,11 @@ export function ProjectorScreen({
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         if (document.fullscreenElement) {
@@ -331,6 +433,34 @@ export function ProjectorScreen({
 
   const active = standalone ? liveState : state ?? liveState;
 
+  // Ensure OBS / vMix Alpha Key & Chroma Key have true transparent / pure-green document background
+  useEffect(() => {
+    if (!standalone || typeof document === "undefined") return;
+    const prevHtmlBg = document.documentElement.style.backgroundColor;
+    const prevBodyBg = document.body.style.backgroundColor;
+    if (isBroadcastView) {
+      const theme = active.broadcastTheme || "lower-third-dark";
+      const bg =
+        theme === "transparent-key"
+          ? "transparent"
+          : theme === "chroma-green"
+            ? "#00b140"
+            : "#070b11";
+      document.documentElement.style.backgroundColor = bg;
+      document.body.style.backgroundColor = bg;
+    } else if (isStageView) {
+      document.documentElement.style.backgroundColor = "#070b11";
+      document.body.style.backgroundColor = "#070b11";
+    } else {
+      document.documentElement.style.backgroundColor = "#000000";
+      document.body.style.backgroundColor = "#000000";
+    }
+    return () => {
+      document.documentElement.style.backgroundColor = prevHtmlBg;
+      document.body.style.backgroundColor = prevBodyBg;
+    };
+  }, [standalone, isBroadcastView, isStageView, active.broadcastTheme]);
+
   // Tick smoothly whenever a countdown/speaker timer is active or Stage Monitor clock is shown
   useEffect(() => {
     if (!active.countdownEndsAt && !active.speakerTimerEndsAt && !isStageView) return;
@@ -349,12 +479,23 @@ export function ProjectorScreen({
   const isScripture = active.contentKind === "scripture";
   const primaryText = isScripture ? rawPrimary : stripProjectorStanzaNumbers(rawPrimary);
   const secondaryText = isScripture ? rawSecondary : stripProjectorStanzaNumbers(rawSecondary);
-  const hasSecondary = active.slidesSecondary.some((line) => line.trim().length > 0);
+  const slideHasPrimary = primaryText.length > 0;
+  const slideHasSecondary = secondaryText.length > 0;
 
+  // Never render a blank slide when secondary script is missing on the active slide
   const showPrimary =
-    active.scriptMode === "both" || active.scriptMode === "primary" || !hasSecondary;
+    active.scriptMode === "both" ||
+    active.scriptMode === "primary" ||
+    !slideHasSecondary;
   const showSecondary =
-    hasSecondary && (active.scriptMode === "both" || active.scriptMode === "secondary");
+    slideHasSecondary &&
+    (active.scriptMode === "both" ||
+      active.scriptMode === "secondary" ||
+      !slideHasPrimary);
+  const textDensity = computeTextDensityLevel(
+    showPrimary ? primaryText : "",
+    showSecondary ? secondaryText : ""
+  );
 
   const isLightPaper = active.backdrop === "light-paper";
   const matchedBackdrop = PROJECTOR_BACKDROPS.find((b) => b.id === active.backdrop);
@@ -459,13 +600,13 @@ export function ProjectorScreen({
       >
         {!hideBroadcastText && (
           <motion.div
-            key={`broadcast-${active.contentKind}-${active.songId ?? "x"}-${safeIndex}`}
+            key={`broadcast-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`}
             initial={transitionDuration === 0 ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
             className={`w-full max-w-6xl mx-auto rounded-2xl px-6 py-4 sm:px-9 sm:py-5 text-center ${
               isChromaGreen
-                ? "bg-black/78 border border-white/15 shadow-2xl"
+                ? "bg-black/82 border border-white/15"
                 : isTransparentKey
                   ? "bg-black/72 border border-white/15 shadow-2xl backdrop-blur-md"
                   : "bg-[#0b111b]/94 border border-white/14 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-md"
@@ -687,8 +828,11 @@ export function ProjectorScreen({
     );
   }
 
-  const backdropImage = matchedBackdrop?.image || null;
-  const slideKey = `${active.mode}-${active.contentKind}-${active.songId ?? "x"}-${safeIndex}`;
+  const backdropImage =
+    matchedBackdrop?.image && matchedBackdrop.image !== failedBackdropUrl
+      ? matchedBackdrop.image
+      : null;
+  const slideKey = `${active.mode}-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`;
 
   return (
     <div
@@ -710,6 +854,7 @@ export function ProjectorScreen({
             src={backdropImage}
             alt=""
             aria-hidden="true"
+            onError={() => setFailedBackdropUrl(backdropImage)}
             className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${
               active.backdropMotion !== false && !prefersReducedMotion && !embedded
                 ? "explore-ken-burns"
@@ -745,22 +890,34 @@ export function ProjectorScreen({
 
       {/* Top-Center Persistent Church Logo */}
       <div className="relative z-10 shrink-0 flex justify-center">
-        <div
-          className={`inline-flex items-center justify-center rounded-xl bg-[#faf7f2]/95 shadow-md ${
-            isLightPaper
-              ? "border border-[#1b1815]/12"
-              : "border border-white/25"
-          } ${embedded ? "p-0.5 rounded-md" : "p-1"}`}
-        >
-          <img
-            src={CHURCH_LOGO_URL}
-            alt={CHURCH_NAME_DISPLAY}
+        {logoFailed ? (
+          <span
             data-testid="projector-church-logo"
-            className={`${
-              embedded ? "h-6 sm:h-7 w-auto" : "h-12 sm:h-14 lg:h-16 w-auto"
-            } rounded-lg object-contain`}
-          />
-        </div>
+            className={`font-display font-bold tracking-wide ${
+              embedded ? "text-[10px]" : "text-sm sm:text-base"
+            } ${accentTextClass}`}
+          >
+            {CHURCH_NAME_DISPLAY}
+          </span>
+        ) : (
+          <div
+            className={`inline-flex items-center justify-center rounded-xl bg-[#faf7f2]/95 shadow-md ${
+              isLightPaper
+                ? "border border-[#1b1815]/12"
+                : "border border-white/25"
+            } ${embedded ? "p-0.5 rounded-md" : "p-1"}`}
+          >
+            <img
+              src={CHURCH_LOGO_URL}
+              alt={CHURCH_NAME_DISPLAY}
+              data-testid="projector-church-logo"
+              onError={() => setLogoFailed(true)}
+              className={`${
+                embedded ? "h-6 sm:h-7 w-auto" : "h-12 sm:h-14 lg:h-16 w-auto"
+              } rounded-lg object-contain`}
+            />
+          </div>
+        )}
       </div>
 
       {/* Main Content Area by Mode (non-blocking transition so preview never hangs) */}
@@ -908,11 +1065,10 @@ export function ProjectorScreen({
               {isScripture && (
                 <p
                   className={`font-semibold uppercase tracking-[0.18em] ${accentTextClass} ${
-                    embedded ? "text-[7px]" : "text-xs sm:text-sm"
+                    embedded ? "text-[11px]" : "text-xs sm:text-sm"
                   }`}
                 >
-                  {active.songTitle}
-                  {active.songAuthor ? ` · ${active.songAuthor}` : ""}
+                  {formatScriptureSlideReference(active.songTitle, primaryText, secondaryText)}
                 </p>
               )}
               {showPrimary && primaryText && (
@@ -921,7 +1077,8 @@ export function ProjectorScreen({
                     active.textScale,
                     embedded,
                     Boolean(showSecondary && secondaryText),
-                    isLowerThird
+                    isLowerThird,
+                    textDensity
                   )}`}
                 >
                   {primaryText}
@@ -932,7 +1089,8 @@ export function ProjectorScreen({
                   className={`whitespace-pre-line font-medium tracking-[0.03em] [word-spacing:0.06em] drop-shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${accentTextClass} ${getSecondaryTextClasses(
                     active.textScale,
                     embedded,
-                    isLowerThird
+                    isLowerThird,
+                    textDensity
                   )}`}
                 >
                   {secondaryText}
@@ -946,14 +1104,14 @@ export function ProjectorScreen({
       {active.alertBanner?.trim() && (
         <div
           data-testid="projector-alert-banner"
-          className={`relative z-20 shrink-0 mb-1.5 mx-auto flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-center shadow-lg ${
+          className={`relative z-20 shrink-0 mb-1.5 mx-auto max-w-5xl flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-center shadow-lg ${
             isLightPaper
               ? "border-[#1D4ED8]/35 bg-[#1D4ED8] text-white"
               : "border-amber-300/45 bg-amber-400 text-slate-950"
           } ${embedded ? "text-[8px] px-2 py-0.5" : "text-xs sm:text-sm font-bold"}`}
         >
           <Bell className={embedded ? "h-2.5 w-2.5 shrink-0" : "h-4 w-4 shrink-0"} aria-hidden="true" />
-          <span>{active.alertBanner.trim()}</span>
+          <span className="truncate">{active.alertBanner.trim()}</span>
         </div>
       )}
 
@@ -967,10 +1125,9 @@ export function ProjectorScreen({
           {active.mode === "live" && active.showSlideCounter && totalSlides > 0 && (
             <>
               <span className="truncate font-medium">
-                {getProjectorFooterTitle(active)}
-                {active.contentKind === "scripture" && active.songAuthor
-                  ? ` · ${active.songAuthor}`
-                  : ""}
+                {active.contentKind === "scripture"
+                  ? active.songAuthor?.trim() || getProjectorFooterTitle(active)
+                  : getProjectorFooterTitle(active)}
               </span>
               <span className="font-mono-tabular tabular-nums shrink-0 font-semibold opacity-80">
                 ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
@@ -997,15 +1154,20 @@ export function ProjectorScreen({
             hintDimmed ? "opacity-35 group-hover:opacity-100 focus-within:opacity-100" : "opacity-95"
           }`}
         >
-          {sseConnected && (
+          <span
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold pr-1.5 border-r border-white/15 font-mono-tabular ${
+              sseConnected ? "text-emerald-400" : "text-amber-300"
+            }`}
+            title={sseConnected ? `Connected to Room ${activeRoomId}` : `Connecting to Room ${activeRoomId}`}
+          >
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 pr-1 border-r border-white/15"
-              title={`Connected to Room ${activeRoomId}`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-              <span className="hidden md:inline">Synced</span>
-            </span>
-          )}
+              className={`h-1.5 w-1.5 rounded-full ${
+                sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-300"
+              }`}
+              aria-hidden="true"
+            />
+            <span>{activeRoomId}</span>
+          </span>
           <span className="hidden sm:inline text-slate-300">
             Drag to Screen 2 · Double-click or press
           </span>
@@ -1028,19 +1190,24 @@ export function ProjectorScreen({
           </button>
         </div>
       ) : standalone ? (
-        <button
-          type="button"
-          onClick={handleToggleFullscreen}
-          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity absolute top-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm cursor-pointer"
-        >
-          {isFullscreen ? (
-            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-          <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen (F)"}</span>
-        </button>
+        <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity absolute top-4 right-4 z-30 flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/75 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
+          <span className="font-mono-tabular text-[11px] text-white/75 pr-1 border-r border-white/15">
+            {activeRoomId}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            className="inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen (F)"}</span>
+          </button>
+        </div>
       ) : null}
     </div>
   );
