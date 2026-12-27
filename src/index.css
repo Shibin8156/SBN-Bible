@@ -225,13 +225,21 @@ body {
   border-radius: 18px 56px 22px 22px;
 }
 
+html,
+body,
+*,
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 @keyframes explore-ken-burns {
@@ -297,6 +305,136 @@ body {
 
 .explore-card-sheen:hover::after {
   animation: explore-sheen 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sbn-beam-drift {
+  0% {
+    transform: translate3d(-6%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(10%, -2%, 0) rotate(-10deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(-6%, 0, 0) rotate(-14deg);
+    opacity: 0.55;
+  }
+}
+
+.sbn-beam-drift {
+  animation: sbn-beam-drift 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sbn-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.sbn-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 248, 224, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+}
+
+.sbn-btn-sheen:hover::after {
+  animation: explore-sheen 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sbn-signal-dash {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+
+.sbn-signal-flow {
+  stroke-dasharray: 6 6;
+  animation: sbn-signal-dash 1.8s linear infinite;
+}
+
+@keyframes sbn-progress-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.sbn-progress-fill {
+  transform-origin: left center;
+  animation: sbn-progress-sweep 4.5s linear forwards;
+}
+
+@keyframes sbn-spotlight-sweep {
+  0%, 100% {
+    transform: translate3d(-10%, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(12%, -3%, 0) scale(1.06);
+    opacity: 0.85;
+  }
+}
+
+.sbn-spotlight-sweep {
+  animation: sbn-spotlight-sweep 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sbn-stage-grid {
+  background-image:
+    linear-gradient(rgba(212, 180, 123, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 180, 123, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.sbn-studio-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.sbn-slide-active-glow {
+  box-shadow:
+    0 0 0 1px rgba(212, 180, 123, 0.5),
+    0 10px 28px -10px rgba(16, 185, 129, 0.28),
+    0 4px 14px -4px rgba(212, 180, 123, 0.24);
+}
+
+.sbn-monitor-frame-live {
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.35),
+    0 12px 36px -14px rgba(16, 185, 129, 0.32);
+}
+
+.sbn-monitor-frame-black {
+  box-shadow:
+    0 0 0 1px rgba(244, 63, 94, 0.4),
+    0 12px 36px -14px rgba(244, 63, 94, 0.32);
+}
+
+.sbn-monitor-frame-clear {
+  box-shadow:
+    0 0 0 1px rgba(212, 180, 123, 0.4),
+    0 12px 36px -14px rgba(212, 180, 123, 0.3);
+}
+
+.sbn-monitor-frame-logo {
+  box-shadow:
+    0 0 0 1px rgba(167, 139, 250, 0.38),
+    0 12px 36px -14px rgba(139, 92, 246, 0.3);
 }
 
 @media (prefers-reduced-motion: reduce) {

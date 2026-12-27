@@ -92,9 +92,9 @@ export function ProjectorStageNotesTab({
       className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto pr-1"
     >
       {/* Private Booth Whisper -> Stage Monitor & Remote Only (Hidden from Audience) */}
-      <div className="rounded-xl border border-[#d4b47b]/30 bg-[#d4b47b]/[0.06] p-3.5 space-y-2.5">
+      <div className="rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-500/[0.12] via-[#131116] to-violet-500/[0.06] p-4 space-y-2.5 shadow-lg">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300">
             <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {isMl ? "സ്റ്റേജ് വിസ്പർ (സ്റ്റേജിൽ മാത്രം)" : "Stage Whisper (Hidden from Audience)"}
@@ -147,7 +147,7 @@ export function ProjectorStageNotesTab({
             type="button"
             data-testid="send-stage-whisper-btn"
             onClick={() => onSendStageWhisper(whisperDraft.trim())}
-            className="rounded-lg bg-[#d4b47b] px-3.5 py-2 text-xs font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer whitespace-nowrap transition-colors"
+            className="rounded-lg bg-gradient-to-r from-amber-400 to-[#d4b47b] px-3.5 py-2 text-xs font-bold text-[#14100b] hover:from-amber-300 hover:to-[#e5c997] cursor-pointer whitespace-nowrap transition-all sbn-btn-sheen"
           >
             {isMl ? "അയയ്ക്കുക" : "Send to Stage"}
           </button>
@@ -159,17 +159,17 @@ export function ProjectorStageNotesTab({
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
           {isMl ? "സഭാ പ്രാർത്ഥനകളും ക്രമങ്ങളും" : "Church Worship Templates (EN + ML)"}
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {WORSHIP_STAGE_TEMPLATES.map((tpl) => (
             <div
               key={tpl.id}
-              className="rounded-xl border border-white/[0.08] bg-[#16161a] p-3 flex items-center justify-between gap-2 hover:border-white/15 transition-colors"
+              className="rounded-xl border border-violet-400/20 bg-gradient-to-br from-[#161722] to-[#11131b] p-3 flex items-center justify-between gap-2 hover:border-violet-400/55 transition-colors"
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[#f5f2eb]">
+                <p className="truncate text-xs font-semibold text-white">
                   {isMl ? tpl.labelMl : tpl.labelEn}
                 </p>
-                <p className="truncate text-[11px] text-zinc-500">
+                <p className="truncate text-[11px] text-violet-300/80">
                   {tpl.slides.length} slides · Bilingual
                 </p>
               </div>
@@ -187,7 +187,7 @@ export function ProjectorStageNotesTab({
                   }
                   title="Add template to Schedule"
                   aria-label={`Add ${tpl.labelEn} to Schedule`}
-                  className="rounded-md border border-white/[0.1] p-1.5 text-zinc-300 hover:border-[#d4b47b]/60 hover:text-[#d4b47b] cursor-pointer transition-colors"
+                  className="rounded-md border border-violet-400/25 bg-violet-500/[0.08] p-1.5 text-violet-200 hover:border-violet-400/65 hover:bg-violet-500/[0.18] cursor-pointer transition-colors"
                 >
                   <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -210,7 +210,7 @@ export function ProjectorStageNotesTab({
                       updatedAt: Date.now(),
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded-md bg-[#d4b47b] px-2.5 py-1.5 text-[11px] font-bold text-[#14100b] hover:bg-[#e5c997] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-[#d4b47b] to-amber-400 px-2.5 py-1.5 text-[11px] font-bold text-[#14100b] hover:from-[#e5c997] hover:to-amber-300 cursor-pointer transition-colors"
                 >
                   <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                   <span>{isMl ? "ലൈവ്" : "Go Live"}</span>

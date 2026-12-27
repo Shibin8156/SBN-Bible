@@ -20,7 +20,6 @@ import {
   type WorshipScheduleItem,
 } from "../../lib/projector-sync";
 import {
-  QUICK_VERSE_SEARCH_SUGGESTIONS,
   findHighlightedParts,
   type BibleSearchScope,
   type BibleVerseSearchHit,
@@ -54,6 +53,15 @@ import {
   ProjectorQuickReferencePicker,
   type QuickPickerStep,
 } from "./ProjectorQuickReferencePicker";
+import {
+  ProjectorRecentVersesStrip,
+  type LiveScripturePinCandidate,
+} from "./ProjectorRecentVersesStrip";
+import {
+  formatRecentVerseReference,
+  type RecentProjectorVerse,
+  type UpsertRecentVerseInput,
+} from "../../lib/recent-projector-verses";
 
 export interface ActiveScriptureMeta {
   bookSlug: string;
@@ -82,6 +90,17 @@ interface ProjectorBibleNavigatorProps {
     meta?: ActiveScriptureMeta
   ) => void;
   onAddScheduleItem: (item: WorshipScheduleItem) => void;
+  recentVerses?: RecentProjectorVerse[];
+  activeVerseId?: string | null;
+  livePinCandidate?: LiveScripturePinCandidate | null;
+  loadingRecentVerseId?: string | null;
+  onRecordRecentVerse?: (input: UpsertRecentVerseInput) => void;
+  onProjectRecentVerse?: (entry: RecentProjectorVerse) => void;
+  onTogglePinRecentVerse?: (id: string) => void;
+  onPinLiveVerse?: () => void;
+  onRemoveRecentVerse?: (id: string) => void;
+  onClearUnpinnedRecentVerses?: () => void;
+  onQueueRecentVerse?: (entry: RecentProjectorVerse) => void;
 }
 
 const SCOPE_OPTIONS: Array<{ id: BibleSearchScope; en: string; ml: string }> = [
@@ -109,6 +128,17 @@ export function ProjectorBibleNavigator({
   onChangeAutoSyncLive,
   onProjectScripture,
   onAddScheduleItem,
+  recentVerses = [],
+  activeVerseId,
+  livePinCandidate,
+  loadingRecentVerseId,
+  onRecordRecentVerse,
+  onProjectRecentVerse,
+  onTogglePinRecentVerse,
+  onPinLiveVerse,
+  onRemoveRecentVerse,
+  onClearUnpinnedRecentVerses,
+  onQueueRecentVerse,
 }: ProjectorBibleNavigatorProps) {
   const isMl = locale === "ml";
   const pair = useMemo(
@@ -275,6 +305,9 @@ export function ProjectorBibleNavigator({
     chapterReference,
     versionLabel,
     onProjectScripture,
+    onRecordRecentVerse,
+    primaryVersionId: pair.primaryVersionId,
+    secondaryVersionId: pair.secondaryVersionId,
     pendingJumpVerse,
     isMl,
   });
@@ -286,6 +319,9 @@ export function ProjectorBibleNavigator({
     chapterReference,
     versionLabel,
     onProjectScripture,
+    onRecordRecentVerse,
+    primaryVersionId: pair.primaryVersionId,
+    secondaryVersionId: pair.secondaryVersionId,
     pendingJumpVerse,
     isMl,
   };
@@ -338,6 +374,29 @@ export function ProjectorBibleNavigator({
         ctx.onProjectScripture(patch, idx, {
           bookSlug: selectedBook.slug,
           chapter: selectedChapter,
+        });
+        const primaryEntry = pVerses[versePos];
+        const secondaryEntry = sVerses.find((v) => v.verse === targetVerse);
+        const primaryIsMl = isMalayalamPrimary(ctx.primaryVersionId);
+        const secondaryIsMl = ctx.secondaryVersionId
+          ? isMalayalamPrimary(ctx.secondaryVersionId)
+          : false;
+        ctx.onRecordRecentVerse?.({
+          bookSlug: selectedBook.slug,
+          chapter: selectedChapter,
+          verse: targetVerse,
+          referenceEn: formatRecentVerseReference(selectedBook.slug, selectedChapter, targetVerse, undefined, "en"),
+          referenceMl: formatRecentVerseReference(selectedBook.slug, selectedChapter, targetVerse, undefined, "ml"),
+          snippetEn: !primaryIsMl
+            ? primaryEntry?.text
+            : !secondaryIsMl
+              ? secondaryEntry?.text
+              : undefined,
+          snippetMl: primaryIsMl
+            ? primaryEntry?.text
+            : secondaryIsMl
+              ? secondaryEntry?.text
+              : undefined,
         });
         window.requestAnimationFrame(() => {
           verseRowRefs.current
@@ -434,6 +493,7 @@ export function ProjectorBibleNavigator({
     const { slides, slidesSecondary } = buildChapterSlides();
     const foundIdx = primaryVerses.findIndex((v) => v.verse >= verseNumber);
     const versePos = foundIdx >= 0 ? foundIdx : 0;
+    const resolvedVerseNum = primaryVerses[versePos]?.verse ?? verseNumber;
     const idx = Math.max(0, Math.floor(versePos / versesPerSlide));
     const patch = buildProjectorScripturePatch({
       reference: chapterReference,
@@ -444,6 +504,41 @@ export function ProjectorBibleNavigator({
     onProjectScripture(patch, idx, {
       bookSlug: selectedBook.slug,
       chapter: selectedChapter,
+    });
+    const primaryIsMl = isMalayalamPrimary(pair.primaryVersionId);
+    const secondaryIsMl = pair.secondaryVersionId
+      ? isMalayalamPrimary(pair.secondaryVersionId)
+      : false;
+    const primaryEntry = primaryVerses[versePos];
+    const secondaryText = secondaryMap.get(resolvedVerseNum);
+    onRecordRecentVerse?.({
+      bookSlug: selectedBook.slug,
+      chapter: selectedChapter,
+      verse: resolvedVerseNum,
+      referenceEn: formatRecentVerseReference(
+        selectedBook.slug,
+        selectedChapter,
+        resolvedVerseNum,
+        undefined,
+        "en"
+      ),
+      referenceMl: formatRecentVerseReference(
+        selectedBook.slug,
+        selectedChapter,
+        resolvedVerseNum,
+        undefined,
+        "ml"
+      ),
+      snippetEn: !primaryIsMl
+        ? primaryEntry?.text
+        : !secondaryIsMl
+          ? secondaryText
+          : undefined,
+      snippetMl: primaryIsMl
+        ? primaryEntry?.text
+        : secondaryIsMl
+          ? secondaryText
+          : undefined,
     });
     verseRowRefs.current
       .get(verseNumber)
@@ -585,6 +680,15 @@ export function ProjectorBibleNavigator({
         chapter: hit.chapter,
         verseSelection: String(hit.verse),
       });
+      onRecordRecentVerse?.({
+        bookSlug: hit.bookSlug,
+        chapter: hit.chapter,
+        verse: hit.verse,
+        referenceEn: hit.referenceEn,
+        referenceMl: hit.referenceMl,
+        snippetEn: hit.textEn,
+        snippetMl: hit.textMl,
+      });
     } finally {
       setProjectingHitKey(null);
     }
@@ -689,23 +793,6 @@ export function ProjectorBibleNavigator({
             ))}
           </div>
         </div>
-
-        {/* Clean Unboxed Quick Starters */}
-        {!isSearchActive && !pickerStep && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
-            <span className="text-zinc-500">{isMl ? "ഉദാ:" : "Try:"}</span>
-            {QUICK_VERSE_SEARCH_SUGGESTIONS.slice(0, 5).map((s) => (
-              <button
-                key={s.query}
-                type="button"
-                onClick={() => setVerseSearchQuery(s.query)}
-                className="text-zinc-400 hover:text-[#d4b47b] hover:underline underline-offset-2 cursor-pointer transition-colors"
-              >
-                {isMl ? s.labelMl : s.labelEn}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Mode A: Live Full-Bible + Manglish Search Results */}
@@ -949,6 +1036,58 @@ export function ProjectorBibleNavigator({
       ) : (
         /* Mode B: Fast Breadcrumb Book / Chapter / Verse + Versions Navigator */
         <>
+          {(recentVerses.length > 0 || livePinCandidate) && (
+            <div className="shrink-0 border-b border-white/[0.06] pb-2">
+              <ProjectorRecentVersesStrip
+                locale={locale}
+                items={recentVerses}
+                activeVerseId={activeVerseId}
+                livePinCandidate={livePinCandidate}
+                loadingVerseId={loadingRecentVerseId}
+                variant="navigator"
+                onProjectVerse={(entry) => {
+                  if (onProjectRecentVerse) {
+                    onProjectRecentVerse(entry);
+                  } else {
+                    const targetBook = CANON_66.find((b) => b.slug === entry.bookSlug);
+                    if (targetBook) {
+                      handleQuickJump(
+                        {
+                          book: targetBook,
+                          chapter: entry.chapter,
+                          verse: entry.verse,
+                          endVerse: entry.endVerse,
+                          hasExplicitVerse: true,
+                        },
+                        true
+                      );
+                    }
+                  }
+                }}
+                onOpenChapter={(entry) => {
+                  const targetBook = CANON_66.find((b) => b.slug === entry.bookSlug);
+                  if (targetBook) {
+                    handleQuickJump(
+                      {
+                        book: targetBook,
+                        chapter: entry.chapter,
+                        verse: entry.verse,
+                        endVerse: entry.endVerse,
+                        hasExplicitVerse: true,
+                      },
+                      true
+                    );
+                  }
+                }}
+                onQueueVerse={onQueueRecentVerse}
+                onTogglePin={(id) => onTogglePinRecentVerse?.(id)}
+                onPinLiveVerse={onPinLiveVerse}
+                onRemove={(id) => onRemoveRecentVerse?.(id)}
+                onClearUnpinned={() => onClearUnpinnedRecentVerses?.()}
+              />
+            </div>
+          )}
+
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.07]">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <button

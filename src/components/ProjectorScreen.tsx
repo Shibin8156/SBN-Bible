@@ -35,6 +35,7 @@ interface ProjectorScreenProps {
   state?: ProjectorState;
   standalone?: boolean;
   embedded?: boolean;
+  hideFullscreenControls?: boolean;
   viewMode?: "projector" | "stage" | "broadcast";
   roomIdOverride?: string;
 }
@@ -332,6 +333,7 @@ export function ProjectorScreen({
   state,
   standalone = false,
   embedded = false,
+  hideFullscreenControls = false,
   viewMode,
   roomIdOverride,
 }: ProjectorScreenProps) {
@@ -604,7 +606,7 @@ export function ProjectorScreen({
         data-testid="projector-broadcast-screen"
         data-broadcast-theme={broadcastTheme}
         onDoubleClick={handleCanvasDoubleClick}
-        className={`relative h-dvh w-full flex flex-col justify-end p-5 sm:p-10 overflow-hidden select-none ${
+        className={`relative ${hideFullscreenControls ? "h-full" : "h-dvh"} w-full flex flex-col justify-end p-5 sm:p-10 overflow-hidden select-none ${
           isChromaGreen
             ? "bg-[#00b140]"
             : isTransparentKey
@@ -612,7 +614,7 @@ export function ProjectorScreen({
               : "bg-[#070b11]"
         }`}
       >
-        {!hideBroadcastText && (
+        {!hideBroadcastText ? (
           <motion.div
             key={`broadcast-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`}
             initial={transitionDuration === 0 ? false : { opacity: 0, y: 12 }}
@@ -643,21 +645,36 @@ export function ProjectorScreen({
               </p>
             )}
           </motion.div>
+        ) : (
+          !isChromaGreen &&
+          !isTransparentKey &&
+          active.mode === "live" && (
+            <div className="w-full max-w-2xl mx-auto rounded-2xl border border-white/12 bg-[#0b111b]/90 px-6 py-4 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d4b47b]">
+                {CHURCH_NAME_DISPLAY} · Broadcast Overlay
+              </p>
+              <p className="mt-1 text-sm text-zinc-300">
+                Ready for live slides · Room {activeRoomId} · {!standalone || sseConnected ? "Synced" : "Syncing"}
+              </p>
+            </div>
+          )
         )}
 
         {/* Subtle Broadcast Indicator (hover-only so clean on stream) */}
-        <div className="opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-white/20 bg-black/80 px-2.5 py-1 text-[11px] text-slate-200">
-          <span className="font-mono-tabular">
-            Broadcast · {activeRoomId} · {sseConnected ? "Synced" : "Syncing"}
-          </span>
-          <button
-            type="button"
-            onClick={handleToggleFullscreen}
-            className="rounded bg-white/15 px-2 py-0.5 font-semibold text-white hover:bg-white/25 cursor-pointer"
-          >
-            {isFullscreen ? "Exit" : "Fullscreen"}
-          </button>
-        </div>
+        {!hideFullscreenControls && (
+          <div className="opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg border border-white/20 bg-black/80 px-2.5 py-1 text-[11px] text-slate-200">
+            <span className="font-mono-tabular">
+              Broadcast · {activeRoomId} · {!standalone || sseConnected ? "Synced" : "Syncing"}
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="rounded bg-white/15 px-2 py-0.5 font-semibold text-white hover:bg-white/25 cursor-pointer"
+            >
+              {isFullscreen ? "Exit" : "Fullscreen"}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -679,7 +696,7 @@ export function ProjectorScreen({
       <div
         data-testid="projector-stage-monitor"
         onDoubleClick={handleCanvasDoubleClick}
-        className="h-dvh w-full bg-[#070b11] text-slate-100 flex flex-col justify-between p-4 sm:p-7 gap-4 overflow-hidden select-none"
+        className={`${hideFullscreenControls ? "h-full" : "h-dvh"} w-full bg-[#070b11] text-slate-100 flex flex-col justify-between p-4 sm:p-7 gap-4 overflow-hidden select-none`}
       >
         {/* Top Confidence Bar */}
         <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3">
@@ -735,13 +752,15 @@ export function ProjectorScreen({
             >
               {liveClockStr}
             </span>
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
-            >
-              {isFullscreen ? "Exit" : "Fullscreen (F)"}
-            </button>
+            {!hideFullscreenControls && (
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                {isFullscreen ? "Exit" : "Fullscreen (F)"}
+              </button>
+            )}
           </div>
         </header>
 
@@ -753,7 +772,7 @@ export function ProjectorScreen({
             </p>
             {totalSlides === 0 ? (
               <p className="text-xl sm:text-2xl text-slate-400">
-                Waiting for Console ({sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
+                Waiting for Console ({!standalone || sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -808,7 +827,7 @@ export function ProjectorScreen({
               </p>
             </div>
             <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
-              Room: {activeRoomId} · {sseConnected ? "Live Synced" : "Syncing..."}
+              Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
             </p>
           </div>
         </footer>

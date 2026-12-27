@@ -322,8 +322,8 @@ export function ProjectorSongsBrowserTab({
               onClick={() => setCategory(cat.id)}
               className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                 category === cat.id
-                  ? "bg-white/[0.12] text-[#f5f2eb] font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-sky-500/20 text-sky-200 border border-sky-400/40 font-semibold"
+                  : "border border-transparent text-zinc-400 hover:text-sky-200 hover:bg-sky-500/[0.08]"
               }`}
             >
               {isMl ? cat.ml : cat.en}
@@ -495,8 +495,8 @@ export function ProjectorSongsBrowserTab({
                   key={item.id}
                   className={`flex items-center justify-between gap-2.5 px-3 py-2.5 text-xs rounded-lg transition-colors ${
                     isLive
-                      ? "bg-[#d4b47b]/[0.12] ring-1 ring-inset ring-[#d4b47b]/40"
-                      : "hover:bg-white/[0.035]"
+                      ? "bg-emerald-500/[0.14] ring-1 ring-inset ring-emerald-400/45"
+                      : "hover:bg-sky-500/[0.06]"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -511,7 +511,7 @@ export function ProjectorSongsBrowserTab({
                           hasMalayalamChars(item.matchedLine) ? "ml" : "en"
                         ).map((seg, i) =>
                           seg.highlight ? (
-                            <mark key={i} className="rounded bg-[#d4b47b]/25 px-0.5 text-[#f2d7a4]">
+                            <mark key={i} className="rounded bg-sky-500/25 px-0.5 text-sky-200">
                               {seg.text}
                             </mark>
                           ) : (
@@ -520,12 +520,14 @@ export function ProjectorSongsBrowserTab({
                         )}
                       </p>
                     )}
-                    <p className="truncate text-[11px] text-zinc-500">
+                    <p className="truncate text-[11px] text-zinc-400">
                       {item.nativeTitle && item.nativeTitle !== item.title
                         ? `${item.title} · `
                         : ""}
-                      {isMl ? item.categoryLabelMl : item.categoryLabelEn} ·{" "}
-                      <span className="font-mono-tabular">{item.slideCount}</span> slides
+                      <span className="text-sky-300/85">
+                        {isMl ? item.categoryLabelMl : item.categoryLabelEn}
+                      </span>{" "}
+                      · <span className="font-mono-tabular">{item.slideCount}</span> slides
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -533,9 +535,9 @@ export function ProjectorSongsBrowserTab({
                       type="button"
                       disabled={queued}
                       onClick={() => onQueueSong(item)}
-                      className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 disabled:opacity-40 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-sky-100 hover:border-sky-400/60 hover:bg-sky-500/[0.16] disabled:opacity-40 cursor-pointer transition-colors"
                     >
-                      <ListPlus className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                      <ListPlus className="h-3 w-3 text-sky-300" aria-hidden="true" />
                       <span>{queued ? (isMl ? "ചേർത്തു" : "Queued") : isMl ? "ക്രമം" : "Queue"}</span>
                     </button>
                     <button
@@ -543,8 +545,8 @@ export function ProjectorSongsBrowserTab({
                       onClick={() => onGoLiveSong(item)}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
                         isLive
-                          ? "bg-emerald-500 text-[#09110d]"
-                          : "bg-white/[0.08] text-[#f5f2eb] hover:bg-[#d4b47b] hover:text-[#14100b]"
+                          ? "bg-emerald-500 text-[#05140d]"
+                          : "bg-sky-500/20 border border-sky-400/40 text-sky-100 hover:bg-sky-400 hover:text-[#06121d]"
                       }`}
                     >
                       <Play className="h-3 w-3 fill-current" aria-hidden="true" />

@@ -19,6 +19,7 @@ import {
 import { ALL_PATTERN_STUDIES } from "../data/patterns-data";
 import { DailyVerseCard, getDailyVerseEntry } from "./DailyVerseCard";
 import { CurvedBibleArchiveHero } from "./CurvedBibleArchiveHero";
+import { SbnLiveShowcaseSection } from "./SbnLiveShowcaseSection";
 import { getDateSeedKey } from "../data/daily-verses";
 import {
   ArrowRight,
@@ -30,9 +31,7 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Languages,
-  Monitor,
   Music,
-  Radio,
   Scale,
   Search,
 } from "lucide-react";
@@ -47,7 +46,6 @@ import heroScrollImg from "../assets/images/hero_scroll_manuscript_1794744524575
 import placeJerusalemImg from "../assets/images/place_jerusalem_courtyard_1794744525484.jpg";
 import templeReconImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
 import charKingDavidHarpImg from "../assets/images/char_king_david_harp_1794761048316.jpg";
-import projectorCrossLightImg from "../assets/images/projector_cross_light_1796440009727.jpg";
 
 interface Props {
   locale: Locale;
@@ -514,141 +512,9 @@ export function HomeView({
         </motion.button>
       </section>
 
-      {/* Dedicated SBN Live Banner — Unified Bible & Song Projection */}
+      {/* Upgraded Interactive SBN Live Showcase — Unified Bible & Song Projection */}
       {onOpenSbnLive && (
-        <section className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pb-4 sm:pb-5">
-          <motion.div
-            data-testid="sbn-live-home-banner"
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={VIEWPORT_REVEAL}
-            transition={{ duration: 0.42, ease: ARCHIVE_EASE }}
-            className="group relative rounded-[26px] border border-[#d4b47b]/30 bg-[#12100d] text-[#f4efe6] shadow-[0_24px_56px_-22px_rgba(18,16,13,0.58)] overflow-hidden"
-          >
-            {/* Atmospheric sanctuary light backdrop matching the real projector theme */}
-            <img
-              src={projectorCrossLightImg}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-32 transition-transform duration-700 ease-out group-hover:scale-105"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/96 via-[#120f0c]/88 to-[#120f0c]/72"
-            />
-
-            <div className="relative z-10 grid gap-6 lg:grid-cols-12 items-center px-5 py-6 sm:px-8 sm:py-7">
-              {/* Left Copy & Clear Action Hierarchy */}
-              <div className="lg:col-span-7 space-y-3 min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#d4b47b]">
-                  <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{locale === "ml" ? "സഭാ പ്രൊജക്ഷൻ സ്റ്റുഡിയോ" : "SBN Live Studio"}</span>
-                </div>
-
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#faf6ef] leading-[1.12] text-balance">
-                  {locale === "ml"
-                    ? "ബൈബിളും ഗാനങ്ങളും ഒരേ സ്ക്രീനിൽ പ്രൊജക്ട് ചെയ്യുക"
-                    : "Project Bible & Songs Together"}
-                </h2>
-
-                <p className="max-w-xl text-xs sm:text-sm text-[#d4cbc0] leading-relaxed">
-                  {locale === "ml"
-                    ? "പ്രേക്ഷകർക്കും സ്റ്റേജിനും ലൈവ് സ്ട്രീമിനും വേണ്ടിയുള്ള ശാന്തവും എളുപ്പവുമായ പ്രൊജക്ടർ കൺസോൾ — ഫോൺ റിമോട്ട് സൗകര്യത്തോടെ."
-                    : "A calm, unified church projection console for Audience, Stage Monitor, and OBS livestream — controlled live from your laptop or phone."}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-tabular text-[11px] text-[#b7ada0]">
-                  <span className="whitespace-nowrap">{locale === "ml" ? "66 ബൈബിൾ പുസ്തകങ്ങൾ" : "66 Bible Books"}</span>
-                  <span aria-hidden="true" className="text-[#72685b]">·</span>
-                  <span className="whitespace-nowrap">{locale === "ml" ? "4,936 ഗാനങ്ങൾ" : "4,936 Songs"}</span>
-                  <span aria-hidden="true" className="hidden sm:inline text-[#72685b]">·</span>
-                  <span className="whitespace-nowrap">{locale === "ml" ? "3 ഔട്ട്പുട്ടുകൾ + റിമോട്ട്" : "3 Outputs + Phone Remote"}</span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
-                  <button
-                    type="button"
-                    data-testid="sbn-live-home-open-btn"
-                    onClick={() => onOpenSbnLive("cues")}
-                    className="inline-flex items-center gap-2.5 rounded-full bg-[#d4b47b] pl-5 pr-2 py-2 text-xs sm:text-sm font-bold text-[#14100b] shadow-md hover:bg-[#e5c997] whitespace-nowrap cursor-pointer transition-colors"
-                  >
-                    <span>{locale === "ml" ? "SBN ലൈവ് തുറക്കുക" : "Open SBN Live"}</span>
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#14100b] text-[#d4b47b]">
-                      <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-testid="sbn-live-home-bible-btn"
-                      onClick={() => onOpenSbnLive("bible")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f4efe6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/14 whitespace-nowrap cursor-pointer transition-colors"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
-                      <span>{locale === "ml" ? "ബൈബിൾ" : "Project Bible"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="sbn-live-home-songs-btn"
-                      onClick={() => onOpenSbnLive("songs")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f4efe6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/14 whitespace-nowrap cursor-pointer transition-colors"
-                    >
-                      <Music className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
-                      <span>{locale === "ml" ? "ഗാനങ്ങൾ" : "Project Songs"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Interactive 16:9 Stage Preview Frame */}
-              <div className="lg:col-span-5">
-                <button
-                  type="button"
-                  onClick={() => onOpenSbnLive("cues")}
-                  aria-label={locale === "ml" ? "SBN ലൈവ് പ്രൊജക്ടർ തുറക്കുക" : "Launch SBN Live Studio"}
-                  className="group/screen relative block w-full text-left rounded-2xl border border-[#d4b47b]/35 bg-[#090807] p-1.5 shadow-[0_20px_44px_-16px_rgba(0,0,0,0.75)] hover:border-[#d4b47b]/75 transition-colors cursor-pointer"
-                >
-                  <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-[#0e0b08]">
-                    <img
-                      src={projectorCrossLightImg}
-                      alt=""
-                      aria-hidden="true"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover opacity-65 transition-transform duration-700 ease-out group-hover/screen:scale-105"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/30"
-                    />
-                    <div className="absolute inset-x-4 inset-y-3 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-[10px] font-mono-tabular uppercase tracking-[0.16em]">
-                        <span className="text-emerald-300 font-semibold">Live Preview</span>
-                        <span className="text-[#e7dfd3]/80">16:9 Stage</span>
-                      </div>
-                      <div className="space-y-1 text-center px-1">
-                        <p className="scripture-ml text-xs sm:text-sm font-semibold text-[#faf6ef] leading-relaxed drop-shadow-sm">
-                          “യഹോവ എന്റെ ഇടയനാകുന്നു; എനിക്കു കുറവുണ്ടാകയില്ല.”
-                        </p>
-                        <p className="text-[11px] text-[#e7dfd3]/85 font-medium">
-                          The Lord is my shepherd; I shall not want.
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-[#d4b47b] font-medium">
-                        <span>{locale === "ml" ? "സങ്കീർത്തനങ്ങൾ 23:1" : "Psalm 23:1"}</span>
-                        <span className="text-[#e7dfd3]/70">Audience · Stage · OBS</span>
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        </section>
+        <SbnLiveShowcaseSection locale={locale} onOpenSbnLive={onOpenSbnLive} />
       )}
 
       {/* Featured Verse Wallpaper Card — Positioned Above Explore Modules */}
