@@ -65,7 +65,6 @@ export function CurvedBibleArchiveHero({
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isHoveringCenter, setIsHoveringCenter] = useState<boolean>(false);
-  const [hoveredBookIdx, setHoveredBookIdx] = useState<number | null>(null);
   const [interactionNonce, setInteractionNonce] = useState<number>(0);
   const [coverTapMode, setCoverTapMode] = useState<"read" | "overview">(() => {
     if (typeof window === "undefined") return "read";
@@ -588,7 +587,6 @@ export function CurvedBibleArchiveHero({
     p.targetTiltX = 0;
     p.targetTiltY = 0;
     p.hoverSlot = -1;
-    setHoveredBookIdx(null);
     if (p.dragging) {
       p.dragging = false;
       setIsDragging(false);
@@ -683,11 +681,9 @@ export function CurvedBibleArchiveHero({
                 aria-label={`${book.bookNumber}. ${locale === "ml" ? book.nameMl : book.nameEn}`}
                 onPointerEnter={() => {
                   physRef.current.hoverSlot = idx;
-                  if (idx !== activeIndex) setHoveredBookIdx(idx);
                 }}
                 onPointerLeave={() => {
                   if (physRef.current.hoverSlot === idx) physRef.current.hoverSlot = -1;
-                  setHoveredBookIdx((prev) => (prev === idx ? null : prev));
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -701,7 +697,6 @@ export function CurvedBibleArchiveHero({
                     jumpToIndex(idx);
                   }
                 }}
-                title={`${String(book.bookNumber).padStart(2, "0")}. ${book.nameEn} (${book.nameMl})`}
                 className="bible-spine-card absolute top-0 left-0 cursor-pointer overflow-hidden rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               >
                 <BibleSpineFace book={book} locale={locale} />
@@ -761,31 +756,6 @@ export function CurvedBibleArchiveHero({
             </div>
           </div>
         </div>
-
-        {/* Floating Frosted Side-Spine Hover Preview */}
-        {hoveredBookIdx !== null && hoveredBookIdx !== activeIndex && CANON_ARCHIVE[hoveredBookIdx] && (
-          <div className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-[165]">
-            <div className="glass-card rounded-xl px-3.5 py-1.5 flex items-center gap-2 text-xs shadow-lg">
-              <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: CANON_ARCHIVE[hoveredBookIdx].plateAccent }}
-                aria-hidden="true"
-              />
-              <span className="font-mono-tabular font-semibold text-slate-600 dark:text-slate-300">
-                #{String(CANON_ARCHIVE[hoveredBookIdx].bookNumber).padStart(2, "0")}
-              </span>
-              <span className="font-semibold text-slate-900 dark:text-white">
-                {locale === "ml"
-                  ? CANON_ARCHIVE[hoveredBookIdx].nameMl
-                  : CANON_ARCHIVE[hoveredBookIdx].nameEn}
-              </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                · {CANON_ARCHIVE[hoveredBookIdx].chapterCount}{" "}
-                {locale === "ml" ? "അധ്യാ." : "ch"} · {CANON_ARCHIVE[hoveredBookIdx].testament}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* 4. Clean Centered Book Summary & Actions */}

@@ -1399,15 +1399,6 @@ export function BigBibleCenterFace({
           onPrimaryAction();
         }
       }}
-      title={
-        tapMode === "read"
-          ? locale === "ml"
-            ? `${book.nameMl} വായിക്കാൻ തൊടുക`
-            : `Tap to read ${book.nameEn}`
-          : locale === "ml"
-          ? `${book.nameMl} വിവരങ്ങൾ കാണാൻ തൊടുക`
-          : `Tap to open ${book.nameEn} overview`
-      }
       aria-label={
         tapMode === "read"
           ? locale === "ml"
