@@ -698,7 +698,7 @@ export function SongsView({
                       }
                     }}
                     aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
-                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                    className="pointer-events-auto sticky top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/90 dark:bg-[#13233B]/90 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm backdrop-blur-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
                   >
                     <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -717,7 +717,7 @@ export function SongsView({
                       }
                     }}
                     aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
-                    className="pointer-events-auto sticky top-[54vh] -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/95 dark:bg-[#13233B]/95 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
+                    className="pointer-events-auto sticky top-1/2 -translate-y-1/2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#1E3A5F]/14 dark:border-[#93C5FD]/18 bg-[#F4F8FD]/90 dark:bg-[#13233B]/90 text-[#0F213A] dark:text-[#F0F6FF] shadow-sm backdrop-blur-sm hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] hover:text-[#1D4ED8] dark:hover:text-[#38BDF8] disabled:opacity-25 cursor-pointer transition-colors"
                   >
                     <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -816,48 +816,6 @@ export function SongsView({
                       })}
                     </div>
 
-                    {/* Compact Prev/Next Song Bar — Mobile only (keeps full lyric line width unobstructed) */}
-                    <div className="flex sm:hidden items-center justify-between gap-2 pt-3.5 mt-3 border-t border-[#1E3A5F]/10 dark:border-[#93C5FD]/12">
-                      <button
-                        type="button"
-                        data-testid="song-prev-btn-mobile"
-                        disabled={!prevSongItem}
-                        onClick={() => {
-                          if (prevSongItem) {
-                            setSelectedSongId(prevSongItem.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }
-                        }}
-                        aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
-                        className="inline-flex min-w-0 flex-1 items-center justify-start gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/16 bg-[#F4F8FD]/95 dark:bg-[#13233B]/90 px-3 py-2.5 text-sm font-medium text-[#0F213A] dark:text-[#F0F6FF] disabled:opacity-30 cursor-pointer transition-colors active:scale-[0.98]"
-                      >
-                        <ChevronLeft className="h-4 w-4 shrink-0 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
-                        <span className="truncate">{isMl ? "മുമ്പത്തെ" : "Previous"}</span>
-                      </button>
-
-                      {currentSongIndex >= 0 && items.length > 0 && (
-                        <span className="shrink-0 font-mono-tabular tabular-nums text-xs font-medium text-[#3E5878] dark:text-[#93C5FD]/75 px-1.5">
-                          {currentSongIndex + 1}/{items.length}
-                        </span>
-                      )}
-
-                      <button
-                        type="button"
-                        data-testid="song-next-btn-mobile"
-                        disabled={!nextSongItem}
-                        onClick={() => {
-                          if (nextSongItem) {
-                            setSelectedSongId(nextSongItem.id);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }
-                        }}
-                        aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
-                        className="inline-flex min-w-0 flex-1 items-center justify-end gap-1.5 rounded-xl border border-[#1E3A5F]/12 dark:border-[#93C5FD]/16 bg-[#F4F8FD]/95 dark:bg-[#13233B]/90 px-3 py-2.5 text-sm font-medium text-[#0F213A] dark:text-[#F0F6FF] disabled:opacity-30 cursor-pointer transition-colors active:scale-[0.98]"
-                      >
-                        <span className="truncate">{isMl ? "അടുത്തത്" : "Next"}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />
-                      </button>
-                    </div>
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -865,6 +823,43 @@ export function SongsView({
           </div>
         </article>
       </div>
+
+      {/* Edge-Docked Translucent Middle Prev/Next Buttons (<, >) — Mobile Only (keeps lyrics full-width and readable underneath) */}
+      {selectedSong && !searchModalOpen && !settingsDrawerOpen && !projectorConsoleOpen && (
+        <>
+          <button
+            type="button"
+            data-testid="song-prev-btn-mobile"
+            disabled={!prevSongItem}
+            onClick={() => {
+              if (prevSongItem) {
+                setSelectedSongId(prevSongItem.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            aria-label={isMl ? "മുമ്പത്തെ ഗാനം" : "Previous song"}
+            className="sm:hidden fixed left-0 top-1/2 -translate-y-1/2 z-30 inline-flex h-14 w-7 items-center justify-center rounded-r-xl border-y border-r border-[#1E3A5F]/18 dark:border-[#93C5FD]/22 bg-[#F4F8FD]/35 dark:bg-[#0D1829]/35 text-[#0F213A]/80 dark:text-[#F0F6FF]/85 shadow-sm backdrop-blur-[1px] hover:bg-[#F4F8FD]/75 dark:hover:bg-[#13233B]/75 active:bg-[#1D4ED8]/80 active:text-white disabled:opacity-20 disabled:pointer-events-none cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+          >
+            <ChevronLeft className="h-5 w-5 drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="song-next-btn-mobile"
+            disabled={!nextSongItem}
+            onClick={() => {
+              if (nextSongItem) {
+                setSelectedSongId(nextSongItem.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            aria-label={isMl ? "അടുത്ത ഗാനം" : "Next song"}
+            className="sm:hidden fixed right-0 top-1/2 -translate-y-1/2 z-30 inline-flex h-14 w-7 items-center justify-center rounded-l-xl border-y border-l border-[#1E3A5F]/18 dark:border-[#93C5FD]/22 bg-[#F4F8FD]/35 dark:bg-[#0D1829]/35 text-[#0F213A]/80 dark:text-[#F0F6FF]/85 shadow-sm backdrop-blur-[1px] hover:bg-[#F4F8FD]/75 dark:hover:bg-[#13233B]/75 active:bg-[#1D4ED8]/80 active:text-white disabled:opacity-20 disabled:pointer-events-none cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+          >
+            <ChevronRight className="h-5 w-5 drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+        </>
+      )}
 
       {/* Song Settings Slide-over Drawer (opened from banner icon button) */}
       <SongsSettingsDrawer
