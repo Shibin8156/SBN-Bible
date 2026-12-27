@@ -21,6 +21,7 @@ import {
   getNextSetlistSong,
   getProjectorFooterTitle,
   getRoomProjectorStorageKey,
+  isRestrictedPreviewEnvironment,
   mergeSetlistIntoSchedule,
   moveScheduleItem,
   moveSetlistSong,
@@ -408,3 +409,36 @@ test("extractRoomStateFromChannelMessage enforces room isolation and rejects unw
   assert.equal(matched.songTitle, "Psalm 23");
   assert.equal(matched.updatedAt, 1234);
 });
+
+test("isRestrictedPreviewEnvironment detects iframe previews and ais-dev hosts accurately", () => {
+  const topObj = {};
+  assert.equal(
+    isRestrictedPreviewEnvironment({ self: topObj, top: topObj, location: { hostname: "localhost" } }),
+    false
+  );
+  assert.equal(
+    isRestrictedPreviewEnvironment({
+      self: topObj,
+      top: topObj,
+      location: { hostname: "ais-pre-abc.run.app" },
+    }),
+    false
+  );
+  assert.equal(
+    isRestrictedPreviewEnvironment({
+      self: topObj,
+      top: topObj,
+      location: { hostname: "ais-dev-abc.asia-east1.run.app" },
+    }),
+    true
+  );
+  assert.equal(
+    isRestrictedPreviewEnvironment({
+      self: {},
+      top: topObj,
+      location: { hostname: "example.com" },
+    }),
+    true
+  );
+});
+

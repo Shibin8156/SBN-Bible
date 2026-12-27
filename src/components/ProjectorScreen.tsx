@@ -35,6 +35,8 @@ interface ProjectorScreenProps {
   state?: ProjectorState;
   standalone?: boolean;
   embedded?: boolean;
+  viewMode?: "projector" | "stage" | "broadcast";
+  roomIdOverride?: string;
 }
 
 export const PROJECTOR_BACKDROPS: {
@@ -142,12 +144,17 @@ function computeTextDensityLevel(
   return 0;
 }
 
+function formatScriptureVerseNumbers(text: string): string {
+  if (!text) return "";
+  return text.replace(/(^|\n)\s*(\d{1,3})\.?\s+(?=\S)/g, "$1$2. ");
+}
+
 function extractSlideVerseNumbers(text: string): number[] {
   if (!text) return [];
   const nums: number[] = [];
   const lines = text.split(/\r?\n/);
   for (const line of lines) {
-    const match = line.match(/^\s*(\d{1,3})\s+\S/);
+    const match = line.match(/^\s*(\d{1,3})\.?\s+\S/);
     if (match) {
       const n = Number(match[1]);
       if (Number.isFinite(n) && n > 0 && !nums.includes(n)) {
@@ -325,16 +332,19 @@ export function ProjectorScreen({
   state,
   standalone = false,
   embedded = false,
+  viewMode,
+  roomIdOverride,
 }: ProjectorScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const viewParam =
-    standalone && typeof window !== "undefined"
+    viewMode ??
+    (standalone && typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("view")
-      : null;
+      : null);
   const isStageView = viewParam === "stage";
   const isBroadcastView = viewParam === "broadcast";
   const [activeRoomId, setActiveRoomId] = useState<string>(() =>
-    standalone ? getOrCreateProjectorRoomId() : "default-room"
+    roomIdOverride || (standalone ? getOrCreateProjectorRoomId() : "default-room")
   );
   const [liveState, setLiveState] = useState<ProjectorState>(() =>
     standalone ? readStoredProjectorState(getOrCreateProjectorRoomId()) : state ?? DEFAULT_PROJECTOR_STATE
@@ -477,8 +487,12 @@ export function ProjectorScreen({
   const rawSecondary = active.slidesSecondary[safeIndex]?.trim() || "";
 
   const isScripture = active.contentKind === "scripture";
-  const primaryText = isScripture ? rawPrimary : stripProjectorStanzaNumbers(rawPrimary);
-  const secondaryText = isScripture ? rawSecondary : stripProjectorStanzaNumbers(rawSecondary);
+  const primaryText = isScripture
+    ? formatScriptureVerseNumbers(rawPrimary)
+    : stripProjectorStanzaNumbers(rawPrimary);
+  const secondaryText = isScripture
+    ? formatScriptureVerseNumbers(rawSecondary)
+    : stripProjectorStanzaNumbers(rawSecondary);
   const slideHasPrimary = primaryText.length > 0;
   const slideHasSecondary = secondaryText.length > 0;
 
@@ -653,7 +667,7 @@ export function ProjectorScreen({
     const nextIdx = safeIndex + 1;
     const rawNextPrimary = nextIdx < totalSlides ? active.slides[nextIdx]?.trim() || "" : "";
     const nextPrimaryText = isScripture
-      ? rawNextPrimary
+      ? formatScriptureVerseNumbers(rawNextPrimary)
       : stripProjectorStanzaNumbers(rawNextPrimary);
     const liveClockStr = new Date(nowMs).toLocaleTimeString([], {
       hour: "2-digit",
@@ -1064,8 +1078,10 @@ export function ProjectorScreen({
             >
               {isScripture && (
                 <p
-                  className={`font-semibold uppercase tracking-[0.18em] ${accentTextClass} ${
-                    embedded ? "text-[11px]" : "text-xs sm:text-sm"
+                  className={`mx-auto inline-block font-display font-semibold tracking-[0.06em] [font-variant-numeric:tabular-nums] border-b border-current/25 drop-shadow-[0_1px_6px_rgba(0,0,0,0.4)] ${accentTextClass} ${
+                    embedded
+                      ? "text-[11px] pb-0.5 mb-0.5"
+                      : "text-sm sm:text-lg pb-1.5 mb-1"
                   }`}
                 >
                   {formatScriptureSlideReference(active.songTitle, primaryText, secondaryText)}

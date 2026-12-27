@@ -27,11 +27,19 @@ import {
   type ProjectorState,
 } from "../lib/projector-sync";
 
-export function RemoteControllerView() {
-  const [roomId, setRoomId] = useState<string>(() => getOrCreateProjectorRoomId());
+interface RemoteControllerViewProps {
+  initialRoomId?: string;
+}
+
+export function RemoteControllerView({ initialRoomId }: RemoteControllerViewProps = {}) {
+  const [roomId, setRoomId] = useState<string>(
+    () => sanitizeProjectorRoomId(initialRoomId) || getOrCreateProjectorRoomId()
+  );
   const [roomInput, setRoomInput] = useState("");
   const [liveState, setLiveState] = useState<ProjectorState>(() =>
-    readStoredProjectorState(getOrCreateProjectorRoomId())
+    readStoredProjectorState(
+      sanitizeProjectorRoomId(initialRoomId) || getOrCreateProjectorRoomId()
+    )
   );
   const [connected, setConnected] = useState(false);
   const [sending, setSending] = useState(false);

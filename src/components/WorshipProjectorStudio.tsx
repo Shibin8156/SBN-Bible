@@ -47,6 +47,7 @@ import QRCode from "qrcode";
 import type { Locale, VerseEntry } from "../types/bible";
 import type { SongDetail, SongSummary } from "../types/songs";
 import { PROJECTOR_BACKDROPS, ProjectorScreen } from "./ProjectorScreen";
+import { RemoteControllerView } from "./RemoteControllerView";
 import {
   ProjectorBibleNavigator,
   type ActiveScriptureMeta,
@@ -100,6 +101,7 @@ import {
   getNextSetlistSong,
   getOrCreateProjectorRoomId,
   getSlideCountFromState,
+  isRestrictedPreviewEnvironment,
   loadCustomWorshipSongs,
   loadWorshipSchedule,
   mergeSetlistIntoSchedule,
@@ -192,6 +194,7 @@ export function WorshipProjectorStudio({
 
   // Room-scoped Output URL, Stage View URL, Broadcast URL, Phone Remote URL & QR Pairing
   const roomId = useMemo(() => getOrCreateProjectorRoomId(), []);
+  const restrictedPreview = useMemo(() => isRestrictedPreviewEnvironment(), []);
   const outputPath = useMemo(() => buildProjectorOutputPath(roomId, "projector"), [roomId]);
   const stageOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "stage"), [roomId]);
   const broadcastOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "broadcast"), [roomId]);
@@ -235,6 +238,9 @@ export function WorshipProjectorStudio({
   projectorStateRef.current = projectorState;
 
   const [singleFullscreenOpen, setSingleFullscreenOpen] = useState(false);
+  const [activeOutputView, setActiveOutputView] = useState<
+    "projector" | "stage" | "broadcast" | "remote"
+  >("projector");
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [timerMenuOpen, setTimerMenuOpen] = useState(false);
   const [alertMenuOpen, setAlertMenuOpen] = useState(false);
@@ -1395,23 +1401,38 @@ export function WorshipProjectorStudio({
     setQuickFindOpen(false);
   }
 
-  const handleEnterFullscreen = useCallback(() => {
-    setSingleFullscreenOpen(true);
-    window.setTimeout(() => {
-      const el = fullscreenStageRef.current;
-      if (el && el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {
-          // CSS fixed-viewport stage remains active as seamless fallback
-        });
+  const handleOpenOutputView = useCallback(
+    (
+      view: "projector" | "stage" | "broadcast" | "remote" = "projector",
+      requestFs = true
+    ) => {
+      setActiveOutputView(view);
+      setSetupGuideOpen(false);
+      setSingleFullscreenOpen(true);
+      if (requestFs && view !== "remote") {
+        window.setTimeout(() => {
+          const el = fullscreenStageRef.current;
+          if (el && el.requestFullscreen) {
+            el.requestFullscreen().catch(() => {
+              // CSS fixed-viewport stage remains active as seamless fallback
+            });
+          }
+        }, 20);
       }
-    }, 20);
-  }, []);
+    },
+    []
+  );
+
+  const handleEnterFullscreen = useCallback(() => {
+    handleOpenOutputView("projector", true);
+  }, [handleOpenOutputView]);
 
   const handleExitFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});
     }
     setSingleFullscreenOpen(false);
+    setActiveOutputView("projector");
   }, []);
 
   useEffect(() => {
@@ -1658,19 +1679,31 @@ export function WorshipProjectorStudio({
             <div className="inline-flex items-center rounded-lg border border-white/[0.1] bg-[#0a0a0d] overflow-hidden">
               <a
                 href={outputPath}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={restrictedPreview ? undefined : "_blank"}
+                rel={restrictedPreview ? undefined : "noopener noreferrer"}
                 data-testid="open-projector-window-link"
+                onClick={(e) => {
+                  if (restrictedPreview) {
+                    e.preventDefault();
+                    handleOpenOutputView("projector", true);
+                  }
+                }}
                 title={
-                  isMl
-                    ? "പ്രൊജക്ടർ സ്ക്രീനിലേക്ക് (Screen 2) മാറ്റാനുള്ള ഔട്ട്പുട്ട് വിൻഡോ തുറക്കുക"
-                    : "Open clean slide-only output tab for Projector (Screen 2)"
+                  restrictedPreview
+                    ? isMl
+                      ? "പ്രൊജക്ടർ ഔട്ട്പുട്ട് സ്ക്രീൻ തുറക്കുക"
+                      : "Open clean slide-only Projector Output screen"
+                    : isMl
+                      ? "പ്രൊജക്ടർ സ്ക്രീനിലേക്ക് (Screen 2) മാറ്റാനുള്ള ഔട്ട്പുട്ട് വിൻഡോ തുറക്കുക"
+                      : "Open clean slide-only output tab for Projector (Screen 2)"
                 }
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#f5f2eb] hover:bg-white/[0.06] whitespace-nowrap transition-colors"
               >
                 <Monitor className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
                 <span className="hidden sm:inline">{isMl ? "ഔട്ട്പുട്ട്" : "Output"}</span>
-                <ExternalLink className="h-3 w-3 opacity-60 hidden sm:inline" aria-hidden="true" />
+                {!restrictedPreview && (
+                  <ExternalLink className="h-3 w-3 opacity-60 hidden sm:inline" aria-hidden="true" />
+                )}
               </a>
               <button
                 type="button"
@@ -1740,11 +1773,24 @@ export function WorshipProjectorStudio({
                 </div>
 
                 {/* 3 Screens + Mobile Remote Quick Launch Grid */}
+                {restrictedPreview && (
+                  <div className="rounded-lg border border-amber-400/25 bg-amber-400/[0.07] px-2.5 py-2 text-[11px] leading-snug text-amber-200/95">
+                    {isMl
+                      ? "AI Studio പ്രിവ്യൂവിൽ പുതിയ ടാബുകളും ഫോൺ QR ലിങ്കുകളും 403 തടയാറുണ്ട്. താഴെയുള്ള സ്ക്രീനുകൾ ഇവിടെത്തന്നെ തുറക്കാം; 2-ാം സ്ക്രീനിനായി ആപ്പ് പബ്ലിഷ് (Publish) ചെയ്യുക."
+                      : "AI Studio's private preview blocks separate browser tabs (403). Clicking any screen below opens it directly here; Publish the app for multi-window Screen 2 & Phone QR pairing."}
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <a
                     href={outputPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView("projector", true);
+                      }
+                    }}
                     className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-[#d4b47b]/60 transition-colors"
                   >
                     <Monitor className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
@@ -1755,9 +1801,15 @@ export function WorshipProjectorStudio({
                   </a>
                   <a
                     href={stageOutputPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
                     data-testid="open-stage-monitor-link"
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView("stage", false);
+                      }
+                    }}
                     className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-emerald-400/70 transition-colors"
                   >
                     <Tv className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
@@ -1768,9 +1820,15 @@ export function WorshipProjectorStudio({
                   </a>
                   <a
                     href={broadcastOutputPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
                     data-testid="open-broadcast-stream-link"
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView("broadcast", false);
+                      }
+                    }}
                     className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0b0b0e] px-2.5 py-2 hover:border-[#d4b47b]/60 transition-colors"
                   >
                     <Radio className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
@@ -1781,9 +1839,15 @@ export function WorshipProjectorStudio({
                   </a>
                   <a
                     href={remoteControlPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
                     data-testid="open-phone-remote-link"
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView("remote", false);
+                      }
+                    }}
                     className="flex items-center gap-2 rounded-lg border border-[#d4b47b]/35 bg-[#d4b47b]/[0.08] px-2.5 py-2 hover:border-[#d4b47b] transition-colors"
                   >
                     <Smartphone className="h-3.5 w-3.5 text-[#d4b47b] shrink-0" aria-hidden="true" />
@@ -1904,8 +1968,14 @@ export function WorshipProjectorStudio({
                   </button>
                   <a
                     href={broadcastOutputPath}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView("broadcast", false);
+                      }
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#d4b47b]/40 bg-[#d4b47b]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#e8d2a8] hover:bg-[#d4b47b]/20"
                   >
                     <Radio className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1918,9 +1988,15 @@ export function WorshipProjectorStudio({
 
           <a
             href={stageOutputPath}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={restrictedPreview ? undefined : "_blank"}
+            rel={restrictedPreview ? undefined : "noopener noreferrer"}
             data-testid="header-stage-view-link"
+            onClick={(e) => {
+              if (restrictedPreview) {
+                e.preventDefault();
+                handleOpenOutputView("stage", false);
+              }
+            }}
             title={
               isMl
                 ? "ഗായകസംഘം / പാസ്റ്റർ സ്റ്റേജ് മോണിറ്റർ തുറക്കുക"
@@ -3943,16 +4019,48 @@ export function WorshipProjectorStudio({
         </div>
       )}
 
-      {/* Single-Screen Fullscreen Presentation Stage (works both via Fullscreen API & CSS viewport overlay) */}
+      {/* Single-Screen Fullscreen Presentation & Output Overlay (Audience / Stage / Broadcast / Remote) */}
       {singleFullscreenOpen && (
         <div
           ref={fullscreenStageRef}
-          className="fixed inset-0 z-[70] h-dvh w-screen bg-black overflow-hidden"
+          data-testid="projector-inapp-output-stage"
+          className="fixed inset-0 z-[70] h-dvh w-screen bg-[#070b11] overflow-y-auto"
         >
-          <ProjectorScreen state={projectorState} />
+          {activeOutputView === "remote" ? (
+            <RemoteControllerView initialRoomId={roomId} />
+          ) : (
+            <ProjectorScreen
+              state={projectorState}
+              viewMode={activeOutputView}
+              roomIdOverride={roomId}
+            />
+          )}
 
           {/* Floating Stage Controls Bar */}
-          <div className="opacity-85 hover:opacity-100 transition-opacity fixed top-4 right-4 z-50 flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#09090b]/85 px-2.5 py-1.5 text-xs text-white backdrop-blur-md">
+          <div className="opacity-85 hover:opacity-100 transition-opacity fixed top-4 right-4 z-50 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-[#09090b]/88 px-2.5 py-1.5 text-xs text-white backdrop-blur-md">
+            <div className="inline-flex items-center rounded-lg border border-white/10 bg-black/50 p-0.5 text-[11px] mr-1">
+              {(
+                [
+                  { id: "projector", label: "Audience" },
+                  { id: "stage", label: "Stage" },
+                  { id: "broadcast", label: "OBS" },
+                  { id: "remote", label: "Remote" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveOutputView(tab.id)}
+                  className={`rounded-md px-2 py-0.5 font-semibold cursor-pointer transition-colors ${
+                    activeOutputView === tab.id
+                      ? "bg-[#d4b47b] text-[#14100b]"
+                      : "text-zinc-300 hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               disabled={safeSlideIndex <= 0}

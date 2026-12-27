@@ -14,6 +14,11 @@ import {
 } from "lucide-react";
 import type { Locale } from "../../types/bible";
 import type { SongSummary } from "../../types/songs";
+import {
+  buildProjectorOutputPath,
+  getOrCreateProjectorRoomId,
+  isRestrictedPreviewEnvironment,
+} from "../../lib/projector-sync";
 
 interface Props {
   open: boolean;
@@ -51,6 +56,8 @@ export function SongProjectPopover({
   const isMl = locale === "ml";
   const prefersReducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const outputPath = buildProjectorOutputPath(getOrCreateProjectorRoomId(), "projector");
+  const restrictedPreview = isRestrictedPreviewEnvironment();
 
   useEffect(() => {
     if (!open) return;
@@ -128,9 +135,16 @@ export function SongProjectPopover({
               </button>
 
               <a
-                href="/?projector=1"
-                target="_blank"
-                rel="noopener noreferrer"
+                href={outputPath}
+                target={restrictedPreview ? undefined : "_blank"}
+                rel={restrictedPreview ? undefined : "noopener noreferrer"}
+                onClick={(e) => {
+                  if (restrictedPreview) {
+                    e.preventDefault();
+                    onClose();
+                    onLaunchConsoleAtSlide(0);
+                  }
+                }}
                 className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#1E3A5F]/15 dark:border-[#93C5FD]/18 bg-white dark:bg-white/[0.04] px-4 py-2 text-xs font-semibold text-[#0F213A] dark:text-[#F0F6FF] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8] transition-colors"
               >
                 <ExternalLink className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-[#38BDF8]" aria-hidden="true" />

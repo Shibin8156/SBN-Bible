@@ -138,6 +138,24 @@ export function getDisplayExtensionStatus(screenObj?: unknown): DisplayExtension
   return "unknown";
 }
 
+export function isRestrictedPreviewEnvironment(
+  win?: { self?: unknown; top?: unknown; location?: { hostname?: string } } | null
+): boolean {
+  const target = win !== undefined ? win : typeof window !== "undefined" ? window : null;
+  if (!target) return false;
+  try {
+    const inIframe =
+      target.self !== undefined &&
+      target.top !== undefined &&
+      target.self !== target.top;
+    const hostname = target.location?.hostname || "";
+    const isAiStudioDevHost = /^ais-dev-/i.test(hostname);
+    return inIframe || isAiStudioDevHost;
+  } catch {
+    return true;
+  }
+}
+
 export const CHURCH_NAME_DISPLAY = "MCC Athinilam";
 export const CHURCH_LOGO_URL = "/assets/aistudio/1795053353257_06b2919c.png";
 
