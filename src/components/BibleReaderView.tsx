@@ -91,6 +91,7 @@ import {
   ReaderAudioPlayerSheet,
   ReaderBottomCapsule,
   ReaderFloatingAudioDock,
+  ReaderPocketModeOverlay,
 } from "./reader/ReaderAudioPlayer";
 import { ReaderColorControls } from "./reader/ReaderColorControls";
 import {
@@ -360,6 +361,9 @@ export function BibleReaderView({
   const [speakingVerse, setSpeakingVerse] = useState<number | null>(null);
   const [activeMoodLabel, setActiveMoodLabel] = useState<string | null>(null);
   const [audioFallbackNotice, setAudioFallbackNotice] = useState<string | null>(null);
+  const [usingDeviceFallback, setUsingDeviceFallback] = useState(false);
+  const [pocketModeOpen, setPocketModeOpen] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
   const [audioStatusNotice, setAudioStatusNotice] = useState<string | null>(null);
   const [previewingVoiceId, setPreviewingVoiceId] = useState<AudioVoiceId | null>(null);
   const [audioDockDismissed, setAudioDockDismissed] = useState(false);
@@ -1570,6 +1574,7 @@ export function BibleReaderView({
     speechCancelledRef.current = false;
     setAudioLoading(false);
     setSpeaking(true);
+    setUsingDeviceFallback(true);
     setAudioFallbackNotice(notice);
     setActiveMoodLabel(null);
 
@@ -1578,12 +1583,16 @@ export function BibleReaderView({
         if (!speechCancelledRef.current) {
           setSpeaking(false);
           setSpeakingVerse(null);
+          setUsingDeviceFallback(false);
         }
         return;
       }
       const item = verseList[idx];
       setSpeakingVerse(item.verse);
-      document.getElementById(`v${item.verse}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      persistListeningBookmark(item.verse);
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        document.getElementById(`v${item.verse}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       const utterance = new SpeechSynthesisUtterance(item.text);
       utterance.lang = lang === "ml" ? "ml-IN" : "en-US";
       const bestVoice = pickNaturalDeviceVoice(lang);
@@ -1620,6 +1629,7 @@ export function BibleReaderView({
     stopAudioPlayback(false, true);
     speechCancelledRef.current = false;
     setAudioDockDismissed(false);
+    setUsingDeviceFallback(false);
     setAudioFallbackNotice(null);
     if (statusLabel) {
       flashAudioStatus(statusLabel, 0);
@@ -1842,6 +1852,11 @@ export function BibleReaderView({
 
   function handleResumeFromBookmark(bookmark: AudioResumeBookmark) {
     setAudioDockDismissed(false);
+    if (!continuousPlayerRef.current) {
+      continuousPlayerRef.current = new ContinuousAudioPlayer();
+    }
+    // Synchronously unlock the persistent <audio> element inside the tap gesture
+    continuousPlayerRef.current.primeMediaSession();
     if (
       bookmark.bookId === currentBook.id &&
       bookmark.chapter === chapter &&
@@ -1862,6 +1877,61 @@ export function BibleReaderView({
     }
     onChangeLocation(bookmark.bookSlug, bookmark.chapter, bookmark.verse);
   }
+
+  // Keep Screen Wake Lock engaged while Pocket Mode is open and listening
+  useEffect(() => {
+    if (!pocketModeOpen) {
+      setWakeLockActive(false);
+      return;
+    }
+    const navWithWakeLock = navigator as Navigator & {
+      wakeLock?: {
+        request: (type: "screen") => Promise<{
+          release: () => Promise<void>;
+          addEventListener: (event: "release", fn: () => void) => void;
+        }>;
+      };
+    };
+    if (!navWithWakeLock.wakeLock) {
+      setWakeLockActive(false);
+      return;
+    }
+
+    let released = false;
+    let sentinel: {
+      release: () => Promise<void>;
+      addEventListener: (event: "release", fn: () => void) => void;
+    } | null = null;
+
+    const acquire = async () => {
+      try {
+        const next = await navWithWakeLock.wakeLock!.request("screen");
+        if (released) {
+          void next.release().catch(() => {});
+          return;
+        }
+        sentinel = next;
+        setWakeLockActive(true);
+        next.addEventListener("release", () => {
+          if (!released) setWakeLockActive(false);
+        });
+      } catch {
+        if (!released) setWakeLockActive(false);
+      }
+    };
+
+    void acquire();
+    const onVis = () => {
+      if (document.visibilityState === "visible" && !released) void acquire();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      released = true;
+      document.removeEventListener("visibilitychange", onVis);
+      setWakeLockActive(false);
+      if (sentinel) void sentinel.release().catch(() => {});
+    };
+  }, [pocketModeOpen]);
 
   function handleChangeAudioVoice(nextVoice: AudioVoiceId) {
     if (nextVoice === audioPrefsRef.current.voice) return;
@@ -4162,6 +4232,30 @@ export function BibleReaderView({
             : null
         }
         onResumeBookmark={handleResumeFromBookmark}
+        usingDeviceFallback={usingDeviceFallback}
+        onOpenPocketMode={() => {
+          setShowAudioSheet(false);
+          setPocketModeOpen(true);
+        }}
+      />
+
+      <ReaderPocketModeOverlay
+        open={pocketModeOpen}
+        locale={locale}
+        bookName={nativeBookDisplayName}
+        chapter={chapter}
+        speakingVerse={speakingVerse}
+        speaking={speaking}
+        audioLoading={audioLoading}
+        wakeLockActive={wakeLockActive}
+        usingDeviceFallback={usingDeviceFallback}
+        onTogglePlay={handleToggleSpeech}
+        onSkipVerse={handleSkipVerse}
+        onPrevChapter={() => handleNavigateAdjacent(-1)}
+        onNextChapter={() => handleNavigateAdjacent(1)}
+        canPrev={Boolean(prevChapterTarget)}
+        canNext={Boolean(nextChapterTarget)}
+        onClose={() => setPocketModeOpen(false)}
       />
     </div>
   );

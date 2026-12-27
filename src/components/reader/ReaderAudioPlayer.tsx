@@ -25,6 +25,7 @@ import {
   SkipBack,
   SkipForward,
   SlidersHorizontal,
+  Smartphone,
   Square,
   Volume2,
   Wind,
@@ -443,6 +444,8 @@ interface SheetProps {
   onChangePlaybackMode?: (mode: AudioPlaybackMode) => void;
   resumeBookmark?: AudioResumeBookmark | null;
   onResumeBookmark?: (bookmark: AudioResumeBookmark) => void;
+  usingDeviceFallback?: boolean;
+  onOpenPocketMode?: () => void;
 }
 
 export function ReaderAudioPlayerSheet({
@@ -486,6 +489,8 @@ export function ReaderAudioPlayerSheet({
   onChangePlaybackMode,
   resumeBookmark = null,
   onResumeBookmark,
+  usingDeviceFallback = false,
+  onOpenPocketMode,
 }: SheetProps) {
   const [activeMenu, setActiveMenu] = useState<"none" | "voice" | "tone" | "speed" | "timer">("none");
   const onCloseRef = useRef(onClose);
@@ -1248,20 +1253,232 @@ export function ReaderAudioPlayerSheet({
                     )}
                   </div>
 
-                  {/* Quiet Background & Lock-Screen Assurance */}
-                  <div className="mt-3.5 flex items-center gap-2 text-[11px] text-[#766c61] dark:text-[#9c9285]">
-                    <Headphones className="h-3.5 w-3.5 shrink-0 opacity-80 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
-                    <span>
-                      {locale === "ml"
-                        ? "സ്ക്രീൻ ലോക്ക് ചെയ്താലും തുടർന്നു കേൾക്കാം · ലോക്ക് സ്ക്രീനിൽ നിന്നും നിയന്ത്രിക്കാം"
-                        : "Plays with screen locked · Control from lock screen or earbuds"}
-                    </span>
+                  {/* Quiet Background / Pocket Mode Controls */}
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px] text-[#766c61] dark:text-[#9c9285]">
+                      {usingDeviceFallback ? (
+                        <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#b45309] dark:text-[#f59e0b]" aria-hidden="true" />
+                      ) : (
+                        <Headphones className="h-3.5 w-3.5 shrink-0 opacity-80 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                      )}
+                      <span className={usingDeviceFallback ? "text-[#92400e] dark:text-[#fcd34d]" : ""}>
+                        {usingDeviceFallback
+                          ? locale === "ml"
+                            ? "ഉപകരണ ശബ്ദം ലോക്ക് ചെയ്യുമ്പോൾ നിൽക്കും — പോക്കറ്റ് മോഡ് ഉപയോഗിക്കുക"
+                            : "Device voice pauses when locked — use Pocket Mode to keep listening"
+                          : locale === "ml"
+                            ? "സ്ക്രീൻ ലോക്ക് ചെയ്താലും തുടർന്നു കേൾക്കാം · ഇയർബഡ്സ് വഴി നിയന്ത്രിക്കാം"
+                            : "Plays with screen locked · Control from lock screen or earbuds"}
+                      </span>
+                    </div>
+
+                    {onOpenPocketMode && (
+                      <button
+                        type="button"
+                        data-testid="reader-audio-pocket-mode-btn"
+                        onClick={onOpenPocketMode}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                          usingDeviceFallback
+                            ? "bg-[#1b1815] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
+                            : "bg-[#f3efe8] dark:bg-[#1e1c19] text-[#352f29] dark:text-[#e2dbd0] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
+                        }`}
+                      >
+                        <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{locale === "ml" ? "പോക്കറ്റ് മോഡ്" : "Pocket Mode"}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
             </div>
           </motion.div>
         </div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+interface PocketModeProps {
+  open: boolean;
+  locale: Locale;
+  bookName: string;
+  chapter: number;
+  speakingVerse: number | null;
+  speaking: boolean;
+  audioLoading?: boolean;
+  wakeLockActive?: boolean;
+  usingDeviceFallback?: boolean;
+  onTogglePlay: () => void;
+  onSkipVerse: (delta: -1 | 1) => void;
+  onPrevChapter: () => void;
+  onNextChapter: () => void;
+  canPrev: boolean;
+  canNext: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Pure-black OLED listening screen that keeps the phone awake via Screen Wake
+ * Lock while protecting against pocket touches — ideal while working or when
+ * device speech fallback is active without studio audio.
+ */
+export function ReaderPocketModeOverlay({
+  open,
+  locale,
+  bookName,
+  chapter,
+  speakingVerse,
+  speaking,
+  audioLoading = false,
+  wakeLockActive = false,
+  usingDeviceFallback = false,
+  onTogglePlay,
+  onSkipVerse,
+  onPrevChapter,
+  onNextChapter,
+  canPrev,
+  canNext,
+  onClose,
+}: PocketModeProps) {
+  const [controlsRevealed, setControlsRevealed] = useState(true);
+
+  useEffect(() => {
+    if (!open) return;
+    setControlsRevealed(true);
+    const timer = window.setTimeout(() => setControlsRevealed(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label={locale === "ml" ? "പോക്കറ്റ് ലിസണിംഗ് മോഡ്" : "Pocket Listening Mode"}
+          data-testid="reader-pocket-mode-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={() => setControlsRevealed(true)}
+          className="no-print fixed inset-0 z-[70] flex flex-col items-center justify-between bg-black text-white/80 px-6 py-12 select-none"
+        >
+          <div className="flex flex-col items-center text-center gap-1.5 opacity-60">
+            <p className="text-[11px] font-medium tracking-[0.14em] uppercase text-white/50">
+              {locale === "ml" ? "പോക്കറ്റ് മോഡ്" : "Pocket Mode"}
+            </p>
+            <p className="text-[11px] text-white/40">
+              {wakeLockActive
+                ? locale === "ml"
+                  ? "സ്ക്രീൻ ഓണായിരിക്കും · ബാറ്ററി സംരക്ഷണം"
+                  : "Screen kept awake · OLED black saves battery"
+                : usingDeviceFallback
+                  ? locale === "ml"
+                    ? "തുടർന്ന് കേൾക്കാൻ ഈ സ്ക്രീൻ തുറന്നിടുക"
+                    : "Keep this screen open while working"
+                  : locale === "ml"
+                    ? "ടാപ്പ് ചെയ്ത് നിയന്ത്രണങ്ങൾ കാണുക"
+                    : "Tap anywhere to show controls"}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center text-center gap-6">
+            <div>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white/90 tabular-nums">
+                {bookName} {chapter}
+                {speakingVerse ? <span className="text-[#d4b47b]">:{speakingVerse}</span> : null}
+              </h2>
+              <p className="mt-2 text-xs text-white/45">
+                {audioLoading
+                  ? locale === "ml"
+                    ? "തയ്യാറാക്കുന്നു..."
+                    : "Preparing audio..."
+                  : speaking
+                    ? locale === "ml"
+                      ? "കേൾക്കുന്നു"
+                      : "Listening"
+                    : locale === "ml"
+                      ? "നിർത്തിവെച്ചിരിക്കുന്നു"
+                      : "Paused"}
+              </p>
+            </div>
+
+            <div
+              className={`flex items-center justify-center gap-4 transition-opacity duration-300 ${
+                controlsRevealed ? "opacity-100" : "opacity-20"
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                disabled={!canPrev}
+                onClick={onPrevChapter}
+                aria-label={locale === "ml" ? "മുൻ അധ്യായം" : "Previous chapter"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/12 text-white/70 hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+              >
+                <SkipBack className="h-4 w-4 fill-current" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSkipVerse(-1)}
+                aria-label={locale === "ml" ? "മുൻ വാക്യം" : "Previous verse"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/12 text-white/70 hover:bg-white/10 cursor-pointer"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+
+              <button
+                type="button"
+                data-testid="pocket-mode-play-btn"
+                onClick={onTogglePlay}
+                aria-label={speaking ? "Pause audio" : "Play audio"}
+                className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-white/15 border border-white/25 text-white hover:bg-white/25 cursor-pointer"
+              >
+                {audioLoading ? (
+                  <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                ) : speaking ? (
+                  <Pause className="h-6 w-6 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="h-6 w-6 translate-x-[1px] fill-current" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSkipVerse(1)}
+                aria-label={locale === "ml" ? "അടുത്ത വാക്യം" : "Next verse"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/12 text-white/70 hover:bg-white/10 cursor-pointer"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+
+              <button
+                type="button"
+                disabled={!canNext}
+                onClick={onNextChapter}
+                aria-label={locale === "ml" ? "അടുത്ത അധ്യായം" : "Next chapter"}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/12 text-white/70 hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+              >
+                <SkipForward className="h-4 w-4 fill-current" />
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="pocket-mode-exit-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-medium text-white/90 hover:bg-white/20 cursor-pointer transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            <span>{locale === "ml" ? "പുറത്തുകടക്കുക" : "Exit Pocket Mode"}</span>
+          </button>
+        </motion.div>
       )}
     </AnimatePresence>
   );
