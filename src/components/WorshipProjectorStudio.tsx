@@ -87,11 +87,13 @@ import {
   DEFAULT_PROJECTOR_STATE,
   PROJECTOR_PRESENCE_CHANNEL,
   addScheduleItem,
+  areServiceQueuesEqual,
   buildBibleVerseSlides,
   buildProjectorCustomPatch,
   buildProjectorOutputPath,
   buildProjectorScripturePatch,
   buildProjectorSongPatch,
+  buildSyncedServiceQueue,
   clampSlideIndex,
   createSongScheduleItem,
   customSongToDetail,
@@ -418,6 +420,28 @@ export function WorshipProjectorStudio({
     saveCustomWorshipSongs(customSongs);
   }, [customSongs]);
 
+  const syncedServiceQueue = useMemo(
+    () => buildSyncedServiceQueue(schedule, customSongs),
+    [schedule, customSongs]
+  );
+
+  useEffect(() => {
+    setProjectorState((prev) => {
+      if (
+        areServiceQueuesEqual(prev.serviceQueue, syncedServiceQueue) &&
+        prev.activeScheduleId === activeScheduleId
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        serviceQueue: syncedServiceQueue,
+        activeScheduleId,
+        updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+      };
+    });
+  }, [syncedServiceQueue, activeScheduleId]);
+
   // Auto-advance loop timer for announcements / pre-service slides
   useEffect(() => {
     if (autoLoopSeconds <= 0) return;
@@ -447,11 +471,10 @@ export function WorshipProjectorStudio({
   useEffect(() => {
     return subscribeProjectorState(
       (incoming) => {
-        setProjectorState((prev) => {
-          if (incoming.updatedAt <= prev.updatedAt) return prev;
-          lastRemoteAppliedAtRef.current = incoming.updatedAt;
-          return incoming;
-        });
+        if (incoming.updatedAt <= projectorStateRef.current.updatedAt) return;
+        lastRemoteAppliedAtRef.current = incoming.updatedAt;
+        setProjectorState(incoming);
+        setActiveScheduleId(incoming.activeScheduleId ?? null);
       },
       roomId,
       undefined,

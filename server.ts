@@ -2237,7 +2237,19 @@ app.post("/api/projector/command", (req, res) => {
   }
 
   const nowTs = Math.max(Date.now(), (room.state.updatedAt || 0) + 1);
-  const result = applyRemoteProjectorCommand(room.state, rawCmd as ProjectorRemoteCommand, nowTs);
+  let resolvedSongDetail = null;
+  if (rawCmd.type === "project-schedule-item" && typeof rawCmd.itemId === "string") {
+    const queueItem = (room.state.serviceQueue || []).find((entry) => entry.id === rawCmd.itemId);
+    if (queueItem?.kind === "song" && !queueItem.slides?.length && queueItem.song.id > 0) {
+      resolvedSongDetail = getSongDetailById(getSongsCatalogIndex(__dirname), queueItem.song.id);
+    }
+  }
+  const result = applyRemoteProjectorCommand(
+    room.state,
+    rawCmd as ProjectorRemoteCommand,
+    nowTs,
+    resolvedSongDetail
+  );
   if (!result.applied) {
     const statusCode = room.state.remoteControlEnabled === false ? 403 : 400;
     res.status(statusCode).json({ error: result.reason || "Command rejected.", state: room.state });

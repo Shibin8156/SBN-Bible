@@ -5,11 +5,14 @@ import {
   CHURCH_NAME_DISPLAY,
   addScheduleItem,
   addSongToSetlist,
+  applyRemoteProjectorCommand,
+  areServiceQueuesEqual,
   buildBibleVerseSlides,
   buildProjectorCustomPatch,
   buildProjectorOutputPath,
   buildProjectorScripturePatch,
   buildProjectorSongPatch,
+  buildSyncedServiceQueue,
   clampSlideIndex,
   createSongScheduleItem,
   customSongToDetail,
@@ -441,4 +444,171 @@ test("isRestrictedPreviewEnvironment detects iframe previews and ais-dev hosts a
     true
   );
 });
+
+test("normalizeProjectorState preserves valid serviceQueue items, filters invalid entries, and sanitizes activeScheduleId", () => {
+  const validSong = createSongScheduleItem(SONG_A);
+  const validVerse: WorshipScheduleItem = {
+    id: "scripture-john-3-16",
+    kind: "scripture",
+    reference: "John 3:16",
+    versionLabel: "WEB",
+    slides: ["16  For God so loved the world..."],
+    slidesSecondary: [],
+  };
+  const normalized = normalizeProjectorState({
+    serviceQueue: [
+      validSong,
+      validVerse,
+      { id: "broken-song", kind: "song" },
+      { id: "broken-scripture", kind: "scripture", reference: "Psalm 1" },
+      null,
+    ],
+    activeScheduleId: "  ",
+  });
+
+  assert.equal(normalized.serviceQueue.length, 2);
+  assert.equal(normalized.serviceQueue[0]?.id, validSong.id);
+  assert.equal(normalized.serviceQueue[1]?.id, validVerse.id);
+  assert.equal(normalized.activeScheduleId, null);
+
+  const withActive = normalizeProjectorState({
+    serviceQueue: [validSong, validVerse],
+    activeScheduleId: "scripture-john-3-16",
+  });
+  assert.equal(withActive.activeScheduleId, "scripture-john-3-16");
+});
+
+test("buildSyncedServiceQueue attaches custom song slides and areServiceQueuesEqual compares structurally", () => {
+  const customSongSummary: SongSummary = {
+    ...SONG_A,
+    id: -101,
+    title: "Custom Chorus",
+    nativeTitle: "കസ്റ്റം ഗാനം",
+  };
+  const queue: WorshipScheduleItem[] = [
+    createSongScheduleItem(customSongSummary),
+    createSongScheduleItem(SONG_B),
+  ];
+
+  const synced = buildSyncedServiceQueue(queue, [
+    {
+      id: -101,
+      title: "Custom Chorus",
+      nativeTitle: "കസ്റ്റം ഗാനം",
+      key: "C",
+      author: "Church",
+      slides: ["Custom Verse 1", "Custom Chorus"],
+      slidesSecondary: ["കസ്റ്റം 1", "കസ്റ്റം 2"],
+      updatedAt: 500,
+    },
+  ]);
+
+  assert.equal(synced[0]?.kind, "song");
+  if (synced[0]?.kind === "song") {
+    assert.deepEqual(synced[0].slides, ["Custom Verse 1", "Custom Chorus"]);
+    assert.deepEqual(synced[0].slidesSecondary, ["കസ്റ്റം 1", "കസ്റ്റം 2"]);
+  }
+  assert.equal(areServiceQueuesEqual(synced, [...synced]), true);
+  assert.equal(areServiceQueuesEqual(queue, synced), false);
+});
+
+test("applyRemoteProjectorCommand projects queued scripture, custom, and song items cleanly", () => {
+  const songItem: WorshipScheduleItem = createSongScheduleItem(SONG_A);
+  const customSongItem: WorshipScheduleItem = {
+    id: "song--101",
+    kind: "song",
+    song: { ...SONG_B, id: -101, title: "Church Anthem" },
+    slides: ["Custom slide 1", "Custom slide 2"],
+    slidesSecondary: [],
+  };
+  const scriptureItem: WorshipScheduleItem = {
+    id: "scripture-psalm-23",
+    kind: "scripture",
+    reference: "Psalm 23:1–2",
+    versionLabel: "WEB · IRVMAL",
+    slides: ["1  The Lord is my shepherd"],
+    slidesSecondary: ["1  യഹോവ എന്റെ ഇടയനാകുന്നു"],
+  };
+  const customSlideItem: WorshipScheduleItem = {
+    id: "custom-notice",
+    kind: "custom",
+    title: "Fellowship Lunch",
+    slides: ["Join us after service in the main hall"],
+  };
+
+  const baseState: ProjectorState = {
+    ...DEFAULT_PROJECTOR_STATE,
+    mode: "black",
+    slideIndex: 3,
+    serviceQueue: [songItem, customSongItem, scriptureItem, customSlideItem],
+    updatedAt: 1000,
+  };
+
+  const resScripture = applyRemoteProjectorCommand(
+    baseState,
+    { type: "project-schedule-item", itemId: scriptureItem.id },
+    2000
+  );
+  assert.equal(resScripture.applied, true);
+  assert.equal(resScripture.state.contentKind, "scripture");
+  assert.equal(resScripture.state.songTitle, "Psalm 23:1–2");
+  assert.equal(resScripture.state.activeScheduleId, scriptureItem.id);
+  assert.equal(resScripture.state.mode, "live");
+  assert.equal(resScripture.state.slideIndex, 0);
+  assert.equal(resScripture.state.updatedAt, 2000);
+
+  const resCustom = applyRemoteProjectorCommand(
+    resScripture.state,
+    { type: "project-schedule-item", itemId: customSlideItem.id },
+    3000
+  );
+  assert.equal(resCustom.applied, true);
+  assert.equal(resCustom.state.contentKind, "custom");
+  assert.equal(resCustom.state.songTitle, "Fellowship Lunch");
+  assert.equal(resCustom.state.activeScheduleId, customSlideItem.id);
+
+  const resCustomSong = applyRemoteProjectorCommand(
+    resCustom.state,
+    { type: "project-schedule-item", itemId: customSongItem.id },
+    4000
+  );
+  assert.equal(resCustomSong.applied, true);
+  assert.equal(resCustomSong.state.contentKind, "song");
+  assert.equal(resCustomSong.state.songId, -101);
+  assert.deepEqual(resCustomSong.state.slides, ["Custom slide 1", "Custom slide 2"]);
+
+  const resolvedDetail: SongDetail = {
+    ...SONG_A,
+    notes: "",
+    tags: "",
+    youtubeUrl: "",
+    slides: ["Verse 1", "Verse 2", "Chorus"],
+    slidesSecondary: ["വരി 1", "വരി 2", "കോറസ്"],
+  };
+  const resCatalogSong = applyRemoteProjectorCommand(
+    resCustomSong.state,
+    { type: "project-schedule-item", itemId: songItem.id },
+    5000,
+    resolvedDetail
+  );
+  assert.equal(resCatalogSong.applied, true);
+  assert.equal(resCatalogSong.state.songId, SONG_A.id);
+  assert.equal(resCatalogSong.state.slides.length, 3);
+  assert.equal(resCatalogSong.state.activeScheduleId, songItem.id);
+
+  const resMissing = applyRemoteProjectorCommand(
+    baseState,
+    { type: "project-schedule-item", itemId: "non-existent" },
+    6000
+  );
+  assert.equal(resMissing.applied, false);
+
+  const resLocked = applyRemoteProjectorCommand(
+    { ...baseState, remoteControlEnabled: false },
+    { type: "project-schedule-item", itemId: scriptureItem.id },
+    7000
+  );
+  assert.equal(resLocked.applied, false);
+});
+
 

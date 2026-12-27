@@ -24,7 +24,8 @@ export type ProjectorBroadcastTheme = "lower-third-dark" | "chroma-green" | "tra
 export type ProjectorRemoteCommand =
   | { type: "step"; delta: number }
   | { type: "goto"; slideIndex: number }
-  | { type: "mode"; mode: ProjectorDisplayMode };
+  | { type: "mode"; mode: ProjectorDisplayMode }
+  | { type: "project-schedule-item"; itemId: string; songDetail?: SongDetail };
 
 export interface ProjectorState {
   songId: number | null;
@@ -54,6 +55,8 @@ export interface ProjectorState {
   remoteControlEnabled: boolean;
   countdownEndsAt: number | null;
   countdownLabel: string;
+  serviceQueue: WorshipScheduleItem[];
+  activeScheduleId: string | null;
   updatedAt: number;
 }
 
@@ -187,6 +190,8 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   remoteControlEnabled: true,
   countdownEndsAt: null,
   countdownLabel: "Worship Service Begins In",
+  serviceQueue: [],
+  activeScheduleId: null,
   updatedAt: 0,
 };
 
@@ -295,6 +300,11 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
       typeof p.remoteControlEnabled === "boolean" ? p.remoteControlEnabled : true,
     countdownEndsAt: coerceNullableNumber(p.countdownEndsAt),
     countdownLabel: coerceString(p.countdownLabel, "Worship Service Begins In"),
+    serviceQueue: coerceWorshipScheduleList(p.serviceQueue),
+    activeScheduleId:
+      typeof p.activeScheduleId === "string" && p.activeScheduleId.trim()
+        ? p.activeScheduleId
+        : null,
     updatedAt: typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt) ? p.updatedAt : 0,
   };
 }
@@ -541,7 +551,8 @@ export function formatSpeakerTimer(
 export function applyRemoteProjectorCommand(
   state: ProjectorState,
   command: ProjectorRemoteCommand,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  resolvedSongDetail?: SongDetail | null
 ): { applied: boolean; state: ProjectorState; reason?: string } {
   if (state.remoteControlEnabled === false) {
     return {
@@ -595,6 +606,92 @@ export function applyRemoteProjectorCommand(
       state: {
         ...state,
         mode: command.mode,
+        updatedAt: nowMs,
+      },
+    };
+  }
+
+  if (command.type === "project-schedule-item") {
+    const itemId = typeof command.itemId === "string" ? command.itemId.trim() : "";
+    if (!itemId) {
+      return { applied: false, state, reason: "Missing queue item ID." };
+    }
+    const item = (state.serviceQueue || []).find((entry) => entry.id === itemId);
+    if (!item) {
+      return { applied: false, state, reason: "Selected queue item was not found." };
+    }
+    if (item.kind === "scripture") {
+      const patch = buildProjectorScripturePatch({
+        reference: item.reference,
+        versionLabel: item.versionLabel,
+        slides: item.slides,
+        slidesSecondary: item.slidesSecondary,
+      });
+      return {
+        applied: true,
+        state: {
+          ...state,
+          ...patch,
+          activeScheduleId: item.id,
+          mode: "live",
+          updatedAt: nowMs,
+        },
+      };
+    }
+    if (item.kind === "custom") {
+      const hasSec = Boolean(
+        item.slidesSecondary && item.slidesSecondary.some((s) => s.trim().length > 0)
+      );
+      return {
+        applied: true,
+        state: {
+          ...state,
+          songId: null,
+          contentKind: "custom",
+          songTitle: item.title,
+          songNativeTitle: item.title,
+          songAuthor: "",
+          songKey: "",
+          slides: item.slides,
+          slidesSecondary: item.slidesSecondary || [],
+          slideIndex: 0,
+          mode: "live",
+          scriptMode: hasSec ? "both" : "primary",
+          activeScheduleId: item.id,
+          updatedAt: nowMs,
+        },
+      };
+    }
+    const candidateDetail = resolvedSongDetail ?? command.songDetail ?? null;
+    const detail: SongDetail =
+      candidateDetail && (candidateDetail.slides.length > 0 || candidateDetail.slidesSecondary.length > 0)
+        ? candidateDetail
+        : {
+            id: item.song.id,
+            title: item.song.title,
+            nativeTitle: item.song.nativeTitle,
+            category: item.song.category,
+            categoryLabelEn: item.song.categoryLabelEn,
+            categoryLabelMl: item.song.categoryLabelMl,
+            key: item.song.key,
+            author: item.song.author,
+            notes: "",
+            tags: "",
+            youtubeUrl: "",
+            slides:
+              item.slides && item.slides.length > 0
+                ? item.slides
+                : [item.song.previewLine || item.song.nativeTitle || item.song.title],
+            slidesSecondary: item.slidesSecondary || [],
+          };
+    const patch = buildProjectorSongPatch(detail);
+    return {
+      applied: true,
+      state: {
+        ...state,
+        ...patch,
+        activeScheduleId: item.id,
+        mode: "live",
         updatedAt: nowMs,
       },
     };
@@ -668,6 +765,8 @@ export type WorshipScheduleItem =
       id: string;
       kind: "song";
       song: SongSummary;
+      slides?: string[];
+      slidesSecondary?: string[];
     }
   | {
       id: string;
@@ -684,6 +783,102 @@ export type WorshipScheduleItem =
       slides: string[];
       slidesSecondary?: string[];
     };
+
+function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
+  if (!Array.isArray(input)) return [];
+  const valid: WorshipScheduleItem[] = [];
+  for (const entry of input) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Partial<WorshipScheduleItem>;
+    if (
+      item.kind === "song" &&
+      typeof item.id === "string" &&
+      item.song &&
+      typeof item.song.id === "number" &&
+      typeof item.song.title === "string"
+    ) {
+      valid.push({
+        id: item.id,
+        kind: "song",
+        song: item.song,
+        ...(Array.isArray(item.slides)
+          ? { slides: item.slides.filter((s): s is string => typeof s === "string") }
+          : {}),
+        ...(Array.isArray(item.slidesSecondary)
+          ? {
+              slidesSecondary: item.slidesSecondary.filter(
+                (s): s is string => typeof s === "string"
+              ),
+            }
+          : {}),
+      });
+    } else if (
+      item.kind === "scripture" &&
+      typeof item.id === "string" &&
+      typeof item.reference === "string" &&
+      Array.isArray(item.slides)
+    ) {
+      valid.push({
+        id: item.id,
+        kind: "scripture",
+        reference: item.reference,
+        versionLabel: typeof item.versionLabel === "string" ? item.versionLabel : "WEB",
+        slides: item.slides.filter((s): s is string => typeof s === "string"),
+        slidesSecondary: Array.isArray(item.slidesSecondary)
+          ? item.slidesSecondary.filter((s): s is string => typeof s === "string")
+          : [],
+      });
+    } else if (
+      item.kind === "custom" &&
+      typeof item.id === "string" &&
+      typeof item.title === "string" &&
+      Array.isArray(item.slides)
+    ) {
+      valid.push({
+        id: item.id,
+        kind: "custom",
+        title: item.title,
+        slides: item.slides.filter((s): s is string => typeof s === "string"),
+        slidesSecondary: Array.isArray(item.slidesSecondary)
+          ? item.slidesSecondary.filter((s): s is string => typeof s === "string")
+          : [],
+      });
+    }
+  }
+  return valid;
+}
+
+export function buildSyncedServiceQueue(
+  schedule: WorshipScheduleItem[],
+  customSongs: CustomSongRecord[] = []
+): WorshipScheduleItem[] {
+  const customMap = new Map<number, CustomSongRecord>();
+  for (const cs of customSongs) {
+    customMap.set(cs.id, cs);
+  }
+  return schedule.map((item) => {
+    if (item.kind !== "song") return item;
+    const customMatch = customMap.get(item.song.id);
+    if (customMatch) {
+      return {
+        ...item,
+        slides: customMatch.slides,
+        slidesSecondary: customMatch.slidesSecondary,
+      };
+    }
+    return item;
+  });
+}
+
+export function areServiceQueuesEqual(
+  a: WorshipScheduleItem[] | undefined,
+  b: WorshipScheduleItem[] | undefined
+): boolean {
+  const listA = a || [];
+  const listB = b || [];
+  if (listA.length !== listB.length) return false;
+  return JSON.stringify(listA) === JSON.stringify(listB);
+}
 
 export function createSongScheduleItem(song: SongSummary): WorshipScheduleItem {
   return {
