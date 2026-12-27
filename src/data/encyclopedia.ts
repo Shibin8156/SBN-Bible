@@ -1,6 +1,9 @@
 import type { EpistemicLevel } from "../types/bible";
 export type { BookEncyclopediaItem } from "../types/book-encyclopedia";
 import { ALL_66_BOOKS_ENCYCLOPEDIA } from "./books-encyclopedia-66.ts";
+import { EXTRA_CHARACTERS_DATA } from "./encyclopedia-extra-characters.ts";
+import { EXTRA_PLACES_DATA } from "./encyclopedia-extra-places.ts";
+import { EXTRA_TOPICS_CUSTOMS_DATA } from "./encyclopedia-extra-topics.ts";
 
 export const BOOK_ENCYCLOPEDIA = ALL_66_BOOKS_ENCYCLOPEDIA;
 
@@ -4033,7 +4036,8 @@ export const CHARACTERS_DATA: CharacterProfile[] = [
       { targetId: "paul", targetNameEn: "Apostle Paul", targetNameMl: "പൗലോസ് അപ്പൊസ്തലൻ", relationType: "Coworker & life-risking patron of" },
       { targetId: "lydia", targetNameEn: "Lydia of Thyatira", targetNameMl: "ലുദിയ", relationType: "Fellow pioneer house-church patron" },
     ],
-  }
+  },
+  ...EXTRA_CHARACTERS_DATA,
 ];
 
 export interface PlaceEvent {
@@ -5661,7 +5665,8 @@ export const PLACES_DATA: PlaceData[] = [
       { characterId: "john", nameEn: "Apostle John", nameMl: "യോഹന്നാൻ അപ്പൊസ്തലൻ", roleEn: "Transmitted Christ's letter from Patmos", roleMl: "പത്മോസിൽനിന്നു സന്ദേശം കൈമാറി" },
     ],
     keyVerses: ["REV.2.8", "REV.2.9", "REV.2.10"],
-  }
+  },
+  ...EXTRA_PLACES_DATA,
 ];
 
 export interface TimelineEventData {
@@ -5939,6 +5944,7 @@ export const TOPICS_CUSTOMS_DATA: TopicCustomItem[] = [
     traditionsNoteMl: "ദാനീയേൽ 12-ലെ പ്രത്യാശയും 1 കൊരിന്ത്യർ 15-ലെ 'ആദ്യഫലമായ ക്രിസ്തുവും' ക്രൈസ്തവ വിശ്വാസത്തിന്റെ അടിത്തറയാണ്.",
     keyVerses: ["ISA.25.8", "1CO.15.20", "REV.21.1"],
   },
+  ...EXTRA_TOPICS_CUSTOMS_DATA,
 ];
 
 export interface VisualGalleryPlate {

@@ -367,7 +367,9 @@ export function HomeView({
               </div>
               <div className="text-xs leading-tight">
                 <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6] tabular-nums">
-                  {locale === "ml" ? "66 പുസ്തകങ്ങൾ · 52 വ്യക്തികൾ" : "66 Books · 52 Profiles"}
+                  {locale === "ml"
+                    ? `66 പുസ്തകങ്ങൾ · ${CHARACTERS_DATA.length} വ്യക്തികൾ`
+                    : `66 Books · ${CHARACTERS_DATA.length} Profiles`}
                 </p>
                 <p className="text-[#6b6257] dark:text-[#a99f92]">
                   {locale === "ml"
