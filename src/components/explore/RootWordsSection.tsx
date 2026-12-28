@@ -680,7 +680,9 @@ export function RootWordsSection({
                         <div className="p-4 sm:p-5 space-y-4 border-t border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2] dark:bg-[#161310]">
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-tabular text-xs text-[#574f46] dark:text-[#c7bfb4]">
                             <span>
-                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">Strong&apos;s:</strong>{" "}
+                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                                {isMl ? "സ്ട്രോങ്സ്:" : "Strong's:"}
+                              </strong>{" "}
                               {activeWord.strongsId}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -691,7 +693,7 @@ export function RootWordsSection({
                               {getPartOfSpeechFriendly(activeWord.partOfSpeech, locale)}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>{activeWord.verseKey}</span>
+                            <span>{formatVerseRefLabel(activeWord.verseKey, locale)}</span>
                           </div>
 
                           <WordMorphologyDiagram

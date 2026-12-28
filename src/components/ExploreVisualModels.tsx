@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Locale, OriginalWordEntry } from "../types/bible";
 import type { CharacterProfile } from "../data/encyclopedia";
 import { parseElevationMeters, parseOutlineStartChapter } from "../lib/explore-visuals";
+import { translateRelationType } from "../lib/explore-i18n";
 import { BookOpen, Compass, Layers } from "lucide-react";
 
 interface ResilientPlateImageProps {
@@ -303,7 +304,7 @@ export function CharacterConstellationSvg({
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-[#9a743b] dark:text-[#d4b47b] font-semibold truncate">
-                  {rel.relationType}
+                  {translateRelationType(rel.relationType, locale)}
                 </p>
                 <p className="font-semibold text-sm text-[#1b1815] dark:text-[#f4efe6] truncate">
                   {locale === "ml" ? rel.targetNameMl : rel.targetNameEn} →
@@ -346,7 +347,7 @@ export function ElevationProfileModel({
           {locale === "ml" ? "ഭൂപ്രകൃതി ഉയര മാതൃക" : "Topographic Elevation Profile"}
         </span>
         <span className="font-mono-tabular tabular-nums font-semibold text-[#1b1815] dark:text-[#f4efe6]">
-          {placeName}: {meters >= 0 ? `+${meters} m` : `${meters} m`}
+          {placeName}: {meters >= 0 ? `+${meters}` : `${meters}`} {locale === "ml" ? "മീ." : "m"}
         </span>
       </div>
 
@@ -356,7 +357,7 @@ export function ElevationProfileModel({
           {/* Sea level 0m reference tick */}
           <div
             style={{ left: `${seaLevelPct}%` }}
-            title="Sea Level (0 m)"
+            title={locale === "ml" ? "സമുദ്രനിരപ്പ് (0 മീ.)" : "Sea Level (0 m)"}
             className="absolute -top-1.5 h-5 w-px bg-[#1b1815]/40 dark:bg-white/40"
           />
           {/* Current site marker */}
@@ -368,9 +369,9 @@ export function ElevationProfileModel({
       </div>
 
       <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
-        <span>-430 m (Dead Sea)</span>
-        <span>0 m (Sea Level)</span>
-        <span>+2,285 m (Sinai)</span>
+        <span>{locale === "ml" ? "-430 മീ. (ചാവുകടൽ)" : "-430 m (Dead Sea)"}</span>
+        <span>{locale === "ml" ? "0 മീ. (സമുദ്രനിരപ്പ്)" : "0 m (Sea Level)"}</span>
+        <span>{locale === "ml" ? "+2,285 മീ. (സീനായി)" : "+2,285 m (Sinai)"}</span>
       </div>
     </div>
   );

@@ -22,6 +22,11 @@ import { CurvedBibleArchiveHero } from "./CurvedBibleArchiveHero";
 import { SbnLiveShowcaseSection } from "./SbnLiveShowcaseSection";
 import { getDateSeedKey } from "../data/daily-verses";
 import {
+  localizeBibleReference,
+  localizeProperTerms,
+  translateClassification,
+} from "../lib/explore-i18n";
+import {
   ArrowRight,
   BookOpen,
   BookText,
@@ -842,7 +847,11 @@ export function HomeView({
                           {locale === "ml" ? plate.titleMl : plate.titleEn}
                         </h3>
                         <p className="text-[11px] text-[#d6cec2] truncate">
-                          {plate.classification} · {plate.relatedPlaceOrRef}
+                          {translateClassification(plate.classification, locale)} ·{" "}
+                          {localizeProperTerms(
+                            localizeBibleReference(plate.relatedPlaceOrRef, locale),
+                            locale
+                          )}
                         </p>
                       </div>
                       <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/90 text-[#1b1815] group-hover:bg-[#f2d98d] transition-colors">

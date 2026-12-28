@@ -236,7 +236,8 @@ export function PatternArcDiagram({
                   strokeWidth="1.5"
                 />
                 <title>
-                  {node.ref.referenceLabel} ({node.ref.chronologicalStage}) — Click to read chapter
+                  {node.ref.referenceLabel} ({node.ref.chronologicalStage}) —{" "}
+                  {locale === "ml" ? "അധ്യായം വായിക്കാൻ ക്ലിക്ക് ചെയ്യുക" : "Click to read chapter"}
                 </title>
               </g>
             );

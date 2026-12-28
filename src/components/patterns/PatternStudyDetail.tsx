@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "../../types/bible";
 import type { EvidenceClass, PatternStudy } from "../../types/patterns";
 import { EVIDENCE_CLASS_META, PATTERN_CATEGORIES } from "../../data/patterns-categories";
 import { getPatternStudyById } from "../../data/patterns-data";
 import { offlineDb } from "../../lib/offline-db";
+import { getLocalizedPatternStudy } from "../../lib/patterns-i18n";
+import { localizeBibleReference, translateTestamentScope } from "../../lib/explore-i18n";
 import { PatternVisuals } from "./PatternVisuals";
 import { PatternArcDiagram } from "./PatternArcDiagram";
 import {
@@ -76,6 +78,8 @@ export function PatternStudyDetail({
   const [isSavedOffline, setIsSavedOffline] = useState(false);
 
   const categoryMeta = PATTERN_CATEGORIES.find((c) => c.id === study.categoryId);
+  const localized = useMemo(() => getLocalizedPatternStudy(study, locale), [study, locale]);
+  const isMl = locale === "ml";
 
   useEffect(() => {
     let active = true;
@@ -175,14 +179,14 @@ export function PatternStudyDetail({
             className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] hover:opacity-90 px-3.5 sm:px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer transition-opacity whitespace-nowrap shrink-0"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span>{study.introduction.mainPassageRef} →</span>
+            <span>{localized.introduction.mainPassageRef} →</span>
           </button>
         </div>
       </div>
 
       {/* Section Jump Strip */}
       <nav
-        aria-label="Study sections"
+        aria-label={locale === "ml" ? "പഠന വിഭാഗങ്ങൾ" : "Study sections"}
         className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5 border-b border-[#1b1815]/10 dark:border-white/10"
       >
         {SECTION_LINKS.map((sec) => (
@@ -208,7 +212,7 @@ export function PatternStudyDetail({
             )}
             <span className="text-[#6b6257]">·</span>
             <span className="font-mono-tabular text-[#574f46] dark:text-[#c7bfb4]">
-              {study.testamentScope}
+              {translateTestamentScope(localized.testamentScope, locale)}
             </span>
             {study.isAiGenerated && (
               <>
@@ -221,9 +225,11 @@ export function PatternStudyDetail({
                   )}
                   <span>
                     {isStreaming
-                      ? locale === "ml"
+                      ? isMl
                         ? "ബാക്കി വിവരങ്ങൾ ചേർക്കുന്നു..."
                         : "Completing deeper sections..."
+                      : isMl
+                      ? "എ.ഐ. ഗവേഷണ സംഗ്രഹം"
                       : "AI Research Synthesis"}
                   </span>
                 </span>
@@ -235,41 +241,41 @@ export function PatternStudyDetail({
 
         <div className="space-y-2.5">
           <h1 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] leading-tight text-balance">
-            {locale === "ml" ? study.introduction.titleMl : study.introduction.titleEn}
+            {isMl ? localized.introduction.titleMl : localized.introduction.titleEn}
           </h1>
           <p className="text-base sm:text-lg font-medium text-[#9a743b] dark:text-[#d4b47b]">
-            {locale === "ml"
-              ? study.introduction.centralQuestionMl
-              : study.introduction.centralQuestionEn}
+            {isMl
+              ? localized.introduction.centralQuestionMl
+              : localized.introduction.centralQuestionEn}
           </p>
         </div>
 
         <p className="text-sm sm:text-base leading-relaxed text-[#574f46] dark:text-[#c7bfb4]">
-          {locale === "ml" ? study.introduction.shortIntroMl : study.introduction.shortIntroEn}
+          {isMl ? localized.introduction.shortIntroMl : localized.introduction.shortIntroEn}
         </p>
 
         <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-5 space-y-1.5">
           <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
-            {locale === "ml"
+            {isMl
               ? "ഈ പഠനം തിരുവെഴുത്തിൽ എന്തിനാണ് പ്രാധാന്യമുള്ളത്"
               : "Why This Pattern Matters Across Scripture"}
           </h2>
           <p className="text-sm leading-relaxed text-[#574f46] dark:text-[#c7bfb4]">
-            {study.introduction.whyImportant}
+            {localized.introduction.whyImportant}
           </p>
         </div>
       </section>
 
       {/* VISUAL & INTERACTIVE LEARNING DECK */}
       <PatternVisuals
-        visualData={study.visualData}
+        visualData={localized.visualData}
         locale={locale}
         onOpenBibleRef={onOpenBibleRef}
       />
 
       {/* INTERACTIVE CANON ARC CONNECTIONS */}
       <PatternArcDiagram
-        study={study}
+        study={localized}
         locale={locale}
         onOpenBibleRef={onOpenBibleRef}
       />
@@ -278,17 +284,17 @@ export function PatternStudyDetail({
       <section id="sec-refs" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 02
+            {isMl ? "വിഭാഗം 02" : "Section 02"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml"
+            {isMl
               ? "ബന്ധപ്പെട്ട തിരുവെഴുത്തു ഭാഗങ്ങൾ"
               : "All Relevant Bible References"}
           </h2>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {study.bibleReferences.map((ref, idx) => (
+          {localized.bibleReferences.map((ref, idx) => (
             <div
               key={`${ref.referenceLabel}-${idx}`}
               className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-4 sm:p-5 flex flex-col justify-between gap-3"
@@ -296,7 +302,7 @@ export function PatternStudyDetail({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                    {ref.testament} · {ref.chronologicalStage}
+                    {translateTestamentScope(ref.testament, locale)} · {ref.chronologicalStage}
                   </span>
                   <button
                     type="button"
@@ -307,19 +313,26 @@ export function PatternStudyDetail({
                   </button>
                 </div>
 
-                <blockquote className="text-sm font-serif-en leading-relaxed text-[#1b1815] dark:text-[#f4efe6]">
-                  “{ref.englishText}”
-                </blockquote>
-
-                {ref.malayalamText && (
-                  <p className="text-xs sm:text-sm leading-relaxed text-[#574f46] dark:text-[#c7bfb4] border-t border-[#1b1815]/10 dark:border-white/10 pt-2">
+                {isMl && ref.malayalamText ? (
+                  <blockquote className="text-sm leading-relaxed text-[#1b1815] dark:text-[#f4efe6]">
                     “{ref.malayalamText}”
-                  </p>
+                  </blockquote>
+                ) : (
+                  <>
+                    <blockquote className="text-sm font-serif-en leading-relaxed text-[#1b1815] dark:text-[#f4efe6]">
+                      “{ref.englishText}”
+                    </blockquote>
+                    {ref.malayalamText && (
+                      <p className="text-xs sm:text-sm leading-relaxed text-[#574f46] dark:text-[#c7bfb4] border-t border-[#1b1815]/10 dark:border-white/10 pt-2">
+                        “{ref.malayalamText}”
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
               <p className="text-xs text-[#6b6257] dark:text-[#a99f92] leading-relaxed border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5">
-                {locale === "ml" ? ref.explanationMl : ref.explanationEn}
+                {isMl ? ref.explanationMl : ref.explanationEn}
               </p>
             </div>
           ))}
@@ -330,24 +343,24 @@ export function PatternStudyDetail({
       <section id="sec-events" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 03
+            {isMl ? "വിഭാഗം 03" : "Section 03"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml"
+            {isMl
               ? "ഓരോ സംഭവത്തിന്റെയും വിശദമായ പഠനം"
               : "Individual Event Studies in Immediate Context"}
           </h2>
         </div>
 
         <div className="space-y-4">
-          {study.individualEventStudies.map((ev, idx) => (
+          {localized.individualEventStudies.map((ev, idx) => (
             <div
               key={`${ev.reference}-${idx}`}
               className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-5 space-y-3.5"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
                 <h3 className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f4efe6]">
-                  {idx + 1}. {locale === "ml" ? ev.titleMl : ev.titleEn}
+                  {idx + 1}. {isMl ? ev.titleMl : ev.titleEn}
                 </h3>
                 <button
                   type="button"
@@ -361,37 +374,37 @@ export function PatternStudyDetail({
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs sm:text-sm">
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    What Happened
+                    {isMl ? "സംഭവിച്ചത്" : "What Happened"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.whatHappened}</p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    Who Was Involved
+                    {isMl ? "പങ്കെടുത്തവർ" : "Who Was Involved"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.whoInvolved}</p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    When &amp; Where
+                    {isMl ? "കാലവും സ്ഥലവും" : "When & Where"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.whenAndWhere}</p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    Historical Situation
+                    {isMl ? "ചരിത്ര സാഹചര്യം" : "Historical Situation"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.historicalSituation}</p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    Why It Happened
+                    {isMl ? "എന്തുകൊണ്ട് സംഭവിച്ചു" : "Why It Happened"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.whyItHappened}</p>
                 </div>
                 <div>
                   <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                    Outcome &amp; Aftermath
+                    {isMl ? "ഫലവും അനന്തരഫലവും" : "Outcome & Aftermath"}
                   </span>
                   <p className="text-[#574f46] dark:text-[#c7bfb4] mt-0.5">{ev.aftermath}</p>
                 </div>
@@ -400,7 +413,7 @@ export function PatternStudyDetail({
               <div className="grid gap-3 sm:grid-cols-2 border-t border-[#1b1815]/10 dark:border-white/10 pt-3 text-xs sm:text-sm">
                 <div>
                   <span className="font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                    Original Audience Understanding:{" "}
+                    {isMl ? "ആദ്യ ശ്രോതാക്കൾ മനസ്സിലാക്കിയത്: " : "Original Audience Understanding: "}
                   </span>
                   <span className="text-[#574f46] dark:text-[#c7bfb4]">
                     {ev.originalAudienceUnderstood}
@@ -408,7 +421,7 @@ export function PatternStudyDetail({
                 </div>
                 <div>
                   <span className="font-semibold text-[#3a5a40] dark:text-[#a3c9a8]">
-                    Immediate Context Teaching:{" "}
+                    {isMl ? "നേരിട്ടുള്ള പശ്ചാത്തല പാഠം: " : "Immediate Context Teaching: "}
                   </span>
                   <span className="text-[#574f46] dark:text-[#c7bfb4]">
                     {ev.immediateContextTeaching}
@@ -424,15 +437,15 @@ export function PatternStudyDetail({
       <section id="sec-table" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 04
+            {isMl ? "വിഭാഗം 04" : "Section 04"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml"
+            {isMl
               ? "സാമ്യങ്ങളും വ്യത്യാസങ്ങളും — താരതമ്യ പട്ടിക"
               : "Connections, Shared Patterns & Crucial Differences"}
           </h2>
           <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4]">
-            {locale === "ml"
+            {isMl
               ? "ഓരോ സംഭവവും മറ്റ് വേദഭാഗങ്ങളോട് എങ്ങനെ ബന്ധപ്പെട്ടിരിക്കുന്നു എന്നും അവ തമ്മിലുള്ള പ്രധാന വ്യത്യാസങ്ങളും."
               : "Comparing shared motifs alongside real historical and theological differences across Scripture."}
           </p>
@@ -442,22 +455,22 @@ export function PatternStudyDetail({
           <table className="w-full min-w-[820px] text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="bg-[#eae3d7]/90 dark:bg-[#26221d] border-b border-[#1b1815]/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-                <th className="py-3 px-4 font-semibold">Event / Passage</th>
-                <th className="py-3 px-4 font-semibold">Shared Pattern</th>
-                <th className="py-3 px-4 font-semibold">Important Differences</th>
-                <th className="py-3 px-4 font-semibold">Broader Narrative Role</th>
-                <th className="py-3 px-4 font-semibold">Evidence Class</th>
+                <th className="py-3 px-4 font-semibold">{isMl ? "സംഭവം / വേദഭാഗം" : "Event / Passage"}</th>
+                <th className="py-3 px-4 font-semibold">{isMl ? "പൊതുവായ മാതൃക" : "Shared Pattern"}</th>
+                <th className="py-3 px-4 font-semibold">{isMl ? "പ്രധാന വ്യത്യാസങ്ങൾ" : "Important Differences"}</th>
+                <th className="py-3 px-4 font-semibold">{isMl ? "വിശാല വിവരണ പങ്കാളിത്തം" : "Broader Narrative Role"}</th>
+                <th className="py-3 px-4 font-semibold">{isMl ? "തെളിവ് വിഭാഗം" : "Evidence Class"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1b1815]/10 dark:divide-white/8 bg-[#faf7f2]/80 dark:bg-[#1c1916]/60">
-              {study.passageConnections.map((row, idx) => (
+              {localized.passageConnections.map((row, idx) => (
                 <tr key={idx} className="align-top">
                   <td className="py-3.5 px-4">
                     <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
                       {row.eventOrOccurrence}
                     </p>
                     <p className="font-mono-tabular text-[11px] text-[#9a743b] dark:text-[#d4b47b] mt-0.5">
-                      {row.reference} · {row.testament}
+                      {row.reference} · {translateTestamentScope(row.testament, locale)}
                     </p>
                   </td>
                   <td className="py-3.5 px-4 text-[#574f46] dark:text-[#c7bfb4]">
@@ -488,10 +501,10 @@ export function PatternStudyDetail({
           <Languages className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-              Section 05
+              {isMl ? "വിഭാഗം 05" : "Section 05"}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-              {locale === "ml"
+              {isMl
                 ? "മൂലഭാഷാ പഠനം (എബ്രായ, അരമായ & ഗ്രീക്ക്)"
                 : "Original Language Study (Hebrew, Aramaic & Greek)"}
             </h2>
@@ -499,7 +512,7 @@ export function PatternStudyDetail({
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {study.originalLanguageStudy.map((lex, idx) => (
+          {localized.originalLanguageStudy.map((lex, idx) => (
             <div
               key={idx}
               className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-4 sm:p-5 space-y-2.5"
@@ -521,16 +534,16 @@ export function PatternStudyDetail({
                 </div>
               </div>
               <p className="text-xs sm:text-sm text-[#1b1815] dark:text-[#f4efe6]">
-                <strong>Meaning:</strong> {lex.meaning}
+                <strong>{isMl ? "അർത്ഥം:" : "Meaning:"}</strong> {lex.meaning}
               </p>
               <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
-                <strong>Contextual Usage:</strong> {lex.usageInPassage}
+                <strong>{isMl ? "പശ്ചാത്തല ഉപയോഗം:" : "Contextual Usage:"}</strong> {lex.usageInPassage}
               </p>
               <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
-                <strong>Other Occurrences:</strong> {lex.otherOccurrences}
+                <strong>{isMl ? "മറ്റ് പ്രയോഗങ്ങൾ:" : "Other Occurrences:"}</strong> {lex.otherOccurrences}
               </p>
               <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
-                Source: {lex.lexicalSource}
+                {isMl ? "ഉറവിടം:" : "Source:"} {lex.lexicalSource}
               </p>
             </div>
           ))}
@@ -543,10 +556,10 @@ export function PatternStudyDetail({
           <Globe className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-              Section 06
+              {isMl ? "വിഭാഗം 06" : "Section 06"}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-              {locale === "ml"
+              {isMl
                 ? "ചരിത്രപരവും സാംസ്കാരികവുമായ പശ്ചാത്തലം"
                 : "Historical, Cultural & Archaeological Background"}
             </h2>
@@ -555,12 +568,12 @@ export function PatternStudyDetail({
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            { label: "Historical Period", value: study.historicalCulturalBackground.historicalPeriod },
-            { label: "Cultural Customs", value: study.historicalCulturalBackground.culturalCustoms },
-            { label: "Religious Practices", value: study.historicalCulturalBackground.religiousPractices },
-            { label: "Political Situation", value: study.historicalCulturalBackground.politicalSituation },
-            { label: "Geography & Terrain", value: study.historicalCulturalBackground.geography },
-            { label: "Original Audience", value: study.historicalCulturalBackground.originalAudience },
+            { label: isMl ? "ചരിത്ര കാലഘട്ടം" : "Historical Period", value: localized.historicalCulturalBackground.historicalPeriod },
+            { label: isMl ? "സാംസ്കാരിക ആചാരങ്ങൾ" : "Cultural Customs", value: localized.historicalCulturalBackground.culturalCustoms },
+            { label: isMl ? "മതപരമായ ആചരണങ്ങൾ" : "Religious Practices", value: localized.historicalCulturalBackground.religiousPractices },
+            { label: isMl ? "രാഷ്ട്രീയ സാഹചര്യം" : "Political Situation", value: localized.historicalCulturalBackground.politicalSituation },
+            { label: isMl ? "ഭൂമിശാസ്ത്രം & ഭൂപ്രകൃതി" : "Geography & Terrain", value: localized.historicalCulturalBackground.geography },
+            { label: isMl ? "ആദ്യ ശ്രോതാക്കൾ" : "Original Audience", value: localized.historicalCulturalBackground.originalAudience },
           ].map((item) => (
             <div
               key={item.label}
@@ -578,10 +591,10 @@ export function PatternStudyDetail({
 
         <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/85 dark:bg-[#1c1916] p-4 sm:p-5 space-y-1">
           <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9a743b] dark:text-[#d4b47b]">
-            Archaeological &amp; Historical Witness Note
+            {isMl ? "പുരാവസ്തു & ചരിത്ര സാക്ഷ്യ കുറിപ്പ്" : "Archaeological & Historical Witness Note"}
           </h3>
           <p className="text-xs sm:text-sm leading-relaxed text-[#574f46] dark:text-[#c7bfb4]">
-            {study.historicalCulturalBackground.archaeologicalEvidence}
+            {localized.historicalCulturalBackground.archaeologicalEvidence}
           </p>
         </div>
       </section>
@@ -590,24 +603,24 @@ export function PatternStudyDetail({
       <section id="sec-theology" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 07
+            {isMl ? "വിഭാഗം 07" : "Section 07"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml" ? "ദൈവശാസ്ത്രപരമായ പ്രാധാന്യം" : "Theological Significance"}
+            {isMl ? "ദൈവശാസ്ത്രപരമായ പ്രാധാന്യം" : "Theological Significance"}
           </h2>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            { label: "God's Character", value: study.theologicalSignificance.godsCharacter },
-            { label: "God's Promises", value: study.theologicalSignificance.godsPromises },
-            { label: "Human Nature", value: study.theologicalSignificance.humanNature },
-            { label: "Sin & Obedience", value: study.theologicalSignificance.sinAndObedience },
-            { label: "Faith & Salvation", value: study.theologicalSignificance.faithAndSalvation },
-            { label: "Jesus Christ", value: study.theologicalSignificance.jesusChrist },
-            { label: "The Holy Spirit", value: study.theologicalSignificance.holySpirit },
-            { label: "God's Redemptive Plan", value: study.theologicalSignificance.redemptivePlan },
-            { label: "OT & NT Connection", value: study.theologicalSignificance.oldAndNewTestaments },
+            { label: isMl ? "ദൈവത്തിന്റെ സ്വഭാവം" : "God's Character", value: localized.theologicalSignificance.godsCharacter },
+            { label: isMl ? "ദൈവത്തിന്റെ വാഗ്ദാനങ്ങൾ" : "God's Promises", value: localized.theologicalSignificance.godsPromises },
+            { label: isMl ? "മനുഷ്യസ്വഭാവം" : "Human Nature", value: localized.theologicalSignificance.humanNature },
+            { label: isMl ? "പാപവും അനുസരണവും" : "Sin & Obedience", value: localized.theologicalSignificance.sinAndObedience },
+            { label: isMl ? "വിശ്വാസവും രക്ഷയും" : "Faith & Salvation", value: localized.theologicalSignificance.faithAndSalvation },
+            { label: isMl ? "യേശുക്രിസ്തു" : "Jesus Christ", value: localized.theologicalSignificance.jesusChrist },
+            { label: isMl ? "പരിശുദ്ധാത്മാവ്" : "The Holy Spirit", value: localized.theologicalSignificance.holySpirit },
+            { label: isMl ? "ദൈവത്തിന്റെ രക്ഷാകര പദ്ധതി" : "God's Redemptive Plan", value: localized.theologicalSignificance.redemptivePlan },
+            { label: isMl ? "പഴയ & പുതിയ നിയമ ബന്ധം" : "OT & NT Connection", value: localized.theologicalSignificance.oldAndNewTestaments },
           ].map((item) => (
             <div
               key={item.label}
@@ -630,10 +643,10 @@ export function PatternStudyDetail({
           <Compass className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-              Section 08
+              {isMl ? "വിഭാഗം 08" : "Section 08"}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-              {locale === "ml"
+              {isMl
                 ? "അഞ്ച് അടിസ്ഥാന വേദപഠന ചോദ്യങ്ങൾ"
                 : "Important Biblical Connections (5 Core Questions)"}
             </h2>
@@ -643,24 +656,24 @@ export function PatternStudyDetail({
         <div className="grid gap-4 md:grid-cols-2">
           {[
             {
-              q: "1. What does this mean in the original language?",
-              a: study.importantConnections.originalLanguageSays,
+              q: isMl ? "1. മൂലഭാഷയിൽ ഇതിന്റെ അർത്ഥമെന്താണ്?" : "1. What does this mean in the original language?",
+              a: localized.importantConnections.originalLanguageSays,
             },
             {
-              q: "2. How did the original audience understand this?",
-              a: study.importantConnections.originalAudienceUnderstood,
+              q: isMl ? "2. ആദ്യ ശ്രോതാക്കൾ ഇത് എങ്ങനെ മനസ്സിലാക്കി?" : "2. How did the original audience understand this?",
+              a: localized.importantConnections.originalAudienceUnderstood,
             },
             {
-              q: "3. How does this connect with the Old Testament?",
-              a: study.importantConnections.connectsToOldTestament,
+              q: isMl ? "3. ഇത് പഴയനിയമത്തോട് എങ്ങനെ ബന്ധപ്പെട്ടിരിക്കുന്നു?" : "3. How does this connect with the Old Testament?",
+              a: localized.importantConnections.connectsToOldTestament,
             },
             {
-              q: "4. What does this reveal about Jesus Christ?",
-              a: study.importantConnections.revealsAboutJesus,
+              q: isMl ? "4. യേശുക്രിസ്തുവിനെക്കുറിച്ച് ഇത് എന്താണ് വെളിപ്പെടുത്തുന്നത്?" : "4. What does this reveal about Jesus Christ?",
+              a: localized.importantConnections.revealsAboutJesus,
             },
             {
-              q: "5. How should this change the way I live today?",
-              a: study.importantConnections.howShouldThisChangeMe,
+              q: isMl ? "5. ഇന്ന് ഞാൻ ജീവിക്കുന്ന രീതി ഇത് എങ്ങനെ മാറ്റണം?" : "5. How should this change the way I live today?",
+              a: localized.importantConnections.howShouldThisChangeMe,
             },
           ].map((item) => (
             <div
@@ -682,10 +695,10 @@ export function PatternStudyDetail({
           <Scale className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-              Section 09
+              {isMl ? "വിഭാഗം 09" : "Section 09"}
             </p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-              {locale === "ml"
+              {isMl
                 ? "വ്യത്യസ്ത ക്രിസ്തീയ വ്യാഖ്യാനങ്ങൾ"
                 : "Different Christian Interpretations & Interpretive Care"}
             </h2>
@@ -693,7 +706,7 @@ export function PatternStudyDetail({
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {study.differentInterpretations.map((view, idx) => (
+          {localized.differentInterpretations.map((view, idx) => (
             <div
               key={idx}
               className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-4 sm:p-5 space-y-2"
@@ -719,10 +732,10 @@ export function PatternStudyDetail({
       <section id="sec-apply" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 10
+            {isMl ? "വിഭാഗം 10" : "Section 10"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml"
+            {isMl
               ? "പ്രായോഗിക ജീവിത പാഠങ്ങളും ധ്യാനവും"
               : "Practical Application, Reflection & Prayer"}
           </h2>
@@ -731,18 +744,18 @@ export function PatternStudyDetail({
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-4 space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-              Personal Spiritual Lessons
+              {isMl ? "വ്യക്തിഗത ആത്മീയ പാഠങ്ങൾ" : "Personal Spiritual Lessons"}
             </h3>
             <p className="text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-              {study.practicalApplication.personalSpiritualLessons}
+              {localized.practicalApplication.personalSpiritualLessons}
             </p>
           </div>
           <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-4 space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-              Faith &amp; Christian Living Today
+              {isMl ? "ഇന്നത്തെ വിശ്വാസവും ക്രിസ്തീയ ജീവിതവും" : "Faith & Christian Living Today"}
             </h3>
             <p className="text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-              {study.practicalApplication.faithAndChristianLiving}
+              {localized.practicalApplication.faithAndChristianLiving}
             </p>
           </div>
         </div>
@@ -750,10 +763,10 @@ export function PatternStudyDetail({
         <div className="grid gap-4 lg:grid-cols-3 text-xs sm:text-sm">
           <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 p-4 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1b1815] dark:text-[#f4efe6]">
-              Practical Applications
+              {isMl ? "പ്രായോഗിക നിർദ്ദേശങ്ങൾ" : "Practical Applications"}
             </h3>
             <ul className="space-y-1.5 list-disc pl-4 text-[#574f46] dark:text-[#c7bfb4]">
-              {study.practicalApplication.practicalApplications.map((p, i) => (
+              {localized.practicalApplication.practicalApplications.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}
             </ul>
@@ -761,10 +774,10 @@ export function PatternStudyDetail({
 
           <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 p-4 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9a743b] dark:text-[#d4b47b]">
-              Reflection Questions
+              {isMl ? "ധ്യാന ചോദ്യങ്ങൾ" : "Reflection Questions"}
             </h3>
             <ul className="space-y-1.5 list-disc pl-4 text-[#574f46] dark:text-[#c7bfb4]">
-              {study.practicalApplication.reflectionQuestions.map((q, i) => (
+              {localized.practicalApplication.reflectionQuestions.map((q, i) => (
                 <li key={i}>{q}</li>
               ))}
             </ul>
@@ -772,10 +785,10 @@ export function PatternStudyDetail({
 
           <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 p-4 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#3a5a40] dark:text-[#a3c9a8]">
-              Prayer Points
+              {isMl ? "പ്രാർത്ഥനാ വിഷയങ്ങൾ" : "Prayer Points"}
             </h3>
             <ul className="space-y-1.5 list-disc pl-4 text-[#574f46] dark:text-[#c7bfb4]">
-              {study.practicalApplication.prayerPoints.map((pt, i) => (
+              {localized.practicalApplication.prayerPoints.map((pt, i) => (
                 <li key={i}>{pt}</li>
               ))}
             </ul>
@@ -784,10 +797,10 @@ export function PatternStudyDetail({
 
         <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/75 dark:bg-[#26221d]/80 p-5 space-y-1.5">
           <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-            Key Verse for Meditation · {study.practicalApplication.keyVerseForMeditationRef}
+            {isMl ? "ധ്യാനത്തിനുള്ള പ്രധാന വാക്യം" : "Key Verse for Meditation"} · {localized.practicalApplication.keyVerseForMeditationRef}
           </p>
-          <p className="font-serif-en text-base sm:text-lg text-[#1b1815] dark:text-[#f4efe6] leading-relaxed">
-            “{study.practicalApplication.keyVerseForMeditationText}”
+          <p className={`${isMl ? "" : "font-serif-en"} text-base sm:text-lg text-[#1b1815] dark:text-[#f4efe6] leading-relaxed`}>
+            “{localized.practicalApplication.keyVerseForMeditationText}”
           </p>
         </div>
       </section>
@@ -796,35 +809,35 @@ export function PatternStudyDetail({
       <section id="sec-summary" className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-5 shadow-sm">
         <div className="space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-            Section 11
+            {isMl ? "വിഭാഗം 11" : "Section 11"}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-            {locale === "ml"
+            {isMl
               ? "സംഗ്രഹവും തിരുവെഴുത്തു പ്രമാണ നിരീക്ഷണവും"
               : "Summary & Biblical Integrity Distinction"}
           </h2>
         </div>
 
         <p className="text-sm sm:text-base leading-relaxed text-[#1b1815] dark:text-[#f4efe6] font-medium">
-          {study.summary.mainDiscovery}
+          {localized.summary.mainDiscovery}
         </p>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-emerald-600/25 bg-emerald-500/6 p-4 space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              What Scripture Clearly Teaches
+              {isMl ? "തിരുവെഴുത്ത് വ്യക്തമായി പഠിപ്പിക്കുന്നത്" : "What Scripture Clearly Teaches"}
             </h3>
             <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-              {study.summary.clearlyTaughtByScripture}
+              {localized.summary.clearlyTaughtByScripture}
             </p>
           </div>
 
           <div className="rounded-2xl border border-amber-600/25 bg-amber-500/6 p-4 space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9a743b] dark:text-[#d4b47b]">
-              Interpretive or Open to Debate
+              {isMl ? "വ്യാഖ്യാനപരമോ ചർച്ചയ്ക്ക് വിഷയമോ ആയത്" : "Interpretive or Open to Debate"}
             </h3>
             <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-              {study.summary.interpretiveOrUncertain}
+              {localized.summary.interpretiveOrUncertain}
             </p>
           </div>
         </div>
@@ -832,20 +845,20 @@ export function PatternStudyDetail({
         <div className="grid gap-4 md:grid-cols-2 text-xs sm:text-sm border-t border-[#1b1815]/10 dark:border-white/10 pt-4">
           <div className="space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-              Most Important Connections
+              {isMl ? "ഏറ്റവും പ്രധാന ബന്ധങ്ങൾ" : "Most Important Connections"}
             </h3>
             <ul className="space-y-1 list-disc pl-4 text-[#574f46] dark:text-[#c7bfb4]">
-              {study.summary.mostImportantConnections.map((c, i) => (
+              {localized.summary.mostImportantConnections.map((c, i) => (
                 <li key={i}>{c}</li>
               ))}
             </ul>
           </div>
           <div className="space-y-1.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-              Key Anchor References
+              {isMl ? "പ്രധാന ആധാര വാക്യങ്ങൾ" : "Key Anchor References"}
             </h3>
             <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-              {study.summary.keyReferences.join(" · ")}
+              {localized.summary.keyReferences.join(" · ")}
             </p>
           </div>
         </div>
@@ -855,7 +868,7 @@ export function PatternStudyDetail({
       {relatedStudies.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
-            {locale === "ml" ? "ബന്ധപ്പെട്ട മറ്റ് പഠനങ്ങൾ" : "Related Biblical Patterns & Connections"}
+            {isMl ? "ബന്ധപ്പെട്ട മറ്റ് പഠനങ്ങൾ" : "Related Biblical Patterns & Connections"}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {relatedStudies.map((rel) => (
@@ -866,13 +879,13 @@ export function PatternStudyDetail({
                 className="surface-panel rounded-[24px] p-5 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors space-y-1.5"
               >
                 <p className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                  {rel.testamentScope} · {rel.introduction.mainPassageRef}
+                  {translateTestamentScope(rel.testamentScope, locale)} · {localizeBibleReference(rel.introduction.mainPassageRef, locale)}
                 </p>
                 <h3 className="font-display text-base font-bold text-[#1b1815] dark:text-[#f4efe6]">
-                  {locale === "ml" ? rel.introduction.titleMl : rel.introduction.titleEn}
+                  {isMl ? rel.introduction.titleMl : rel.introduction.titleEn}
                 </h3>
                 <p className="text-xs text-[#6b6257] dark:text-[#a99f92] line-clamp-2">
-                  {locale === "ml"
+                  {isMl
                     ? rel.introduction.shortIntroMl
                     : rel.introduction.shortIntroEn}
                 </p>

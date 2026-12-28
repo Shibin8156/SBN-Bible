@@ -300,12 +300,20 @@ export function BibleVerseSearchPanel({
                     </span>
                     <span className="text-[#6b6257] dark:text-[#a99f92]">
                       {hit.matchType === "manglish"
-                        ? "Manglish"
+                        ? isMl
+                          ? "മംഗ്ലീഷ്"
+                          : "Manglish"
                         : hit.matchType === "ml"
-                          ? "Malayalam"
+                          ? isMl
+                            ? "മലയാളം"
+                            : "Malayalam"
                           : hit.matchType === "ref"
-                            ? "Reference"
-                            : "English"}
+                            ? isMl
+                              ? "വാക്യസൂചന"
+                              : "Reference"
+                            : isMl
+                              ? "ഇംഗ്ലീഷ്"
+                              : "English"}
                     </span>
                   </div>
 

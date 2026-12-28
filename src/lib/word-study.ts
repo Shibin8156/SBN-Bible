@@ -98,6 +98,15 @@ export function getPartOfSpeechFriendly(partOfSpeech: string, locale: Locale): s
   if (lower.includes("noun")) {
     return locale === "ml" ? "നാമം (പേര് / ആശയം)" : "Naming word (Noun)";
   }
+  if (lower.includes("preposition")) {
+    return locale === "ml" ? "വിഭക്തി / ബന്ധപദം" : "Connecting word (Preposition)";
+  }
+  if (lower.includes("adjective")) {
+    return locale === "ml" ? "നാമവിശേഷണം" : "Describing word (Adjective)";
+  }
+  if (lower.includes("particle")) {
+    return locale === "ml" ? "നിപാതം / സഹായകപദം" : "Particle";
+  }
   return partOfSpeech;
 }
 

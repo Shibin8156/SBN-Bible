@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Locale } from "../../types/bible";
 import type { DotGridMotif, EvidenceClass, PatternVisualData } from "../../types/patterns";
 import { EVIDENCE_CLASS_META } from "../../data/patterns-categories";
+import { translateDotGridMotif, translateTestamentScope } from "../../lib/explore-i18n";
 import { BookOpen, Compass, GitBranch, Layers, MapPin } from "lucide-react";
 
 interface PatternVisualsProps {
@@ -209,17 +210,25 @@ const MOTIF_MATRICES: Record<DotGridMotif, string[]> = {
   ],
 };
 
-function DotGridIllustration({ motif, caption }: { motif: DotGridMotif; caption: string }) {
+function DotGridIllustration({
+  motif,
+  caption,
+  locale,
+}: {
+  motif: DotGridMotif;
+  caption: string;
+  locale: Locale;
+}) {
   const rows = MOTIF_MATRICES[motif] || MOTIF_MATRICES.scroll_pattern;
 
   return (
     <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
-          Symbolic Dot-Matrix Study
+          {locale === "ml" ? "പ്രതീകാത്മക ഡോട്ട്-മാട്രിക്സ് പഠനം" : "Symbolic Dot-Matrix Study"}
         </span>
         <span className="font-mono-tabular text-[10px] text-[#6b6257] dark:text-[#a99f92] uppercase">
-          {motif.replace(/_/g, " ")}
+          {translateDotGridMotif(motif, locale)}
         </span>
       </div>
 
@@ -318,6 +327,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           <DotGridIllustration
             motif={visualData.dotGridMotif}
             caption={visualData.visualCaption}
+            locale={locale}
           />
         </div>
 
@@ -464,7 +474,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                           : "text-[#3a5a40] dark:text-[#a3c9a8]"
                       }`}
                     >
-                      {node.testament} · {node.era}
+                      {translateTestamentScope(node.testament, locale)} · {node.era}
                     </span>
                     <span className="font-mono-tabular text-[10px] text-[#6b6257]">
                       #{idx + 1}
@@ -526,7 +536,9 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
               </span>
             </div>
             <span className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
-              Ancient Near East &amp; Mediterranean Coordinates
+              {locale === "ml"
+                ? "പ്രാചീന കിഴക്കൻ & മെഡിറ്ററേനിയൻ ഭൂമിശാസ്ത്ര സ്ഥാനങ്ങൾ"
+                : "Ancient Near East & Mediterranean Coordinates"}
             </span>
           </div>
 
