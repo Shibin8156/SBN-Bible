@@ -2,6 +2,7 @@ import {
   DEFAULT_READER_APPEARANCE,
   parseReaderAppearance,
   type ReaderAppearancePreference,
+  type ReaderPresetId,
 } from "./reader-appearance";
 import {
   DEFAULT_MALAYALAM_FONT_ID,
@@ -13,6 +14,7 @@ export type BibleEnglishFont = "serif" | "editorial" | "sans";
 export type BibleFontWeight = "regular" | "medium";
 export type BibleLineSpacing = "compact" | "balanced" | "relaxed";
 export type BibleVerseSpacing = "tight" | "normal" | "airy";
+export type BibleLetterSpacing = "tight" | "normal" | "wide";
 export type BibleTextAlign = "left" | "justify";
 export type BibleChapterHeaderStyle = "rich" | "minimal";
 export type BibleReadingFlow = "verse-by-verse" | "paragraph";
@@ -20,6 +22,7 @@ export type BibleColumnMeasure = "narrow" | "balanced" | "wide";
 export type BibleParallelLayout = "columns" | "interleaved";
 export type BibleVerseNumbersStyle = "superscript" | "badge" | "hidden";
 export type BibleCopyFormat = "reference" | "inline" | "plain";
+export type BibleReadingProfileId = "classic" | "devotional" | "pulpit" | "sanctuary";
 
 export interface BibleReaderSettings {
   fontSize: number;
@@ -27,9 +30,11 @@ export interface BibleReaderSettings {
   fontWeight: BibleFontWeight;
   lineSpacing: BibleLineSpacing;
   verseSpacing: BibleVerseSpacing;
+  letterSpacing: BibleLetterSpacing;
   textAlign: BibleTextAlign;
   blueLightWarmth: number; // 0 to 40 (%)
   chapterHeaderStyle: BibleChapterHeaderStyle;
+  showChapterProgress: boolean;
   readingFlow: BibleReadingFlow;
   columnMeasure: BibleColumnMeasure;
   parallelLayout: BibleParallelLayout;
@@ -52,9 +57,11 @@ export const DEFAULT_BIBLE_READER_SETTINGS: BibleReaderSettings = {
   fontWeight: "regular",
   lineSpacing: "balanced",
   verseSpacing: "normal",
+  letterSpacing: "normal",
   textAlign: "left",
   blueLightWarmth: 0,
   chapterHeaderStyle: "rich",
+  showChapterProgress: true,
   readingFlow: "verse-by-verse",
   columnMeasure: "balanced",
   parallelLayout: "columns",
@@ -68,6 +75,115 @@ export const DEFAULT_BIBLE_READER_SETTINGS: BibleReaderSettings = {
   swipeChapters: true,
   autoHideToolbar: true,
 };
+
+export interface BibleReadingProfile {
+  id: BibleReadingProfileId;
+  labelEn: string;
+  labelMl: string;
+  descEn: string;
+  descMl: string;
+  appearancePresetId: Exclude<ReaderPresetId, "custom">;
+  settingsPatch: Partial<BibleReaderSettings>;
+}
+
+export const BIBLE_READING_PROFILES: readonly BibleReadingProfile[] = [
+  {
+    id: "classic",
+    labelEn: "Classic Study",
+    labelMl: "ക്ലാസിക് പഠനം",
+    descEn: "Verses & study notes",
+    descMl: "വാക്യവും പഠനവും",
+    appearancePresetId: "auto",
+    settingsPatch: {
+      fontSize: 19,
+      englishFont: "serif",
+      fontWeight: "regular",
+      lineSpacing: "balanced",
+      verseSpacing: "normal",
+      letterSpacing: "normal",
+      readingFlow: "verse-by-verse",
+      chapterHeaderStyle: "rich",
+      verseNumbersStyle: "superscript",
+      blueLightWarmth: 0,
+    },
+  },
+  {
+    id: "devotional",
+    labelEn: "Devotional",
+    labelMl: "ധ്യാന വായന",
+    descEn: "Ivory book prose",
+    descMl: "ധ്യാന പുസ്തക രൂപം",
+    appearancePresetId: "cream",
+    settingsPatch: {
+      fontSize: 20,
+      englishFont: "editorial",
+      fontWeight: "regular",
+      lineSpacing: "relaxed",
+      verseSpacing: "normal",
+      letterSpacing: "normal",
+      readingFlow: "paragraph",
+      chapterHeaderStyle: "rich",
+      verseNumbersStyle: "superscript",
+      blueLightWarmth: 10,
+    },
+  },
+  {
+    id: "pulpit",
+    labelEn: "Pulpit Large",
+    labelMl: "വലിയ അക്ഷരം",
+    descEn: "24px large print",
+    descMl: "വലിയ അക്ഷര വായന",
+    appearancePresetId: "white",
+    settingsPatch: {
+      fontSize: 24,
+      englishFont: "sans",
+      fontWeight: "medium",
+      lineSpacing: "relaxed",
+      verseSpacing: "airy",
+      letterSpacing: "wide",
+      readingFlow: "verse-by-verse",
+      chapterHeaderStyle: "minimal",
+      verseNumbersStyle: "badge",
+      blueLightWarmth: 0,
+    },
+  },
+  {
+    id: "sanctuary",
+    labelEn: "Night Warmth",
+    labelMl: "രാത്രി സന്ധ്യ",
+    descEn: "Warm amber night",
+    descMl: "കണ്ണിനു സുഖ സന്ധ്യ",
+    appearancePresetId: "sepia-night",
+    settingsPatch: {
+      fontSize: 20,
+      englishFont: "serif",
+      fontWeight: "regular",
+      lineSpacing: "relaxed",
+      verseSpacing: "normal",
+      letterSpacing: "normal",
+      readingFlow: "verse-by-verse",
+      chapterHeaderStyle: "minimal",
+      verseNumbersStyle: "superscript",
+      blueLightWarmth: 20,
+    },
+  },
+] as const;
+
+export function findMatchingReadingProfile(
+  settings: BibleReaderSettings,
+  appearance: ReaderAppearancePreference
+): BibleReadingProfileId | null {
+  for (const profile of BIBLE_READING_PROFILES) {
+    if (appearance.presetId !== profile.appearancePresetId) continue;
+    const entries = Object.entries(profile.settingsPatch) as Array<
+      [keyof BibleReaderSettings, BibleReaderSettings[keyof BibleReaderSettings]]
+    >;
+    if (entries.every(([key, val]) => settings[key] === val)) {
+      return profile.id;
+    }
+  }
+  return null;
+}
 
 export interface BibleEnglishFontOption {
   id: BibleEnglishFont;
@@ -161,6 +277,11 @@ export function normalizeBibleReaderSettings(
       ["tight", "normal", "airy"] as const,
       DEFAULT_BIBLE_READER_SETTINGS.verseSpacing
     ),
+    letterSpacing: pickOne(
+      raw.letterSpacing,
+      ["tight", "normal", "wide"] as const,
+      DEFAULT_BIBLE_READER_SETTINGS.letterSpacing
+    ),
     textAlign: pickOne(
       raw.textAlign,
       ["left", "justify"] as const,
@@ -175,6 +296,10 @@ export function normalizeBibleReaderSettings(
       ["rich", "minimal"] as const,
       DEFAULT_BIBLE_READER_SETTINGS.chapterHeaderStyle
     ),
+    showChapterProgress:
+      typeof raw.showChapterProgress === "boolean"
+        ? raw.showChapterProgress
+        : DEFAULT_BIBLE_READER_SETTINGS.showChapterProgress,
     readingFlow: pickOne(
       raw.readingFlow,
       ["verse-by-verse", "paragraph"] as const,
@@ -273,6 +398,7 @@ export interface ResolvedBibleTypographyTokens {
   lineHeightNumber: number;
   fontWeightClass: string;
   textAlignClass: string;
+  letterSpacingClass: string;
   verseListSpacingClass: string;
   verseRowPaddingClass: string;
   columnMaxWidthClass: string;
@@ -295,6 +421,12 @@ export function resolveBibleTypographyTokens(
 
   const fontWeightClass = settings.fontWeight === "medium" ? "font-medium" : "font-normal";
   const textAlignClass = settings.textAlign === "justify" ? "text-justify" : "text-left";
+  const letterSpacingClass =
+    settings.letterSpacing === "tight"
+      ? "tracking-[-0.015em]"
+      : settings.letterSpacing === "wide"
+      ? "tracking-[0.025em]"
+      : "tracking-normal";
 
   const verseListSpacingClass =
     settings.verseSpacing === "tight"
@@ -322,6 +454,7 @@ export function resolveBibleTypographyTokens(
     lineHeightNumber,
     fontWeightClass,
     textAlignClass,
+    letterSpacingClass,
     verseListSpacingClass,
     verseRowPaddingClass,
     columnMaxWidthClass,

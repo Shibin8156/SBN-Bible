@@ -580,6 +580,7 @@ export default function App() {
               {activeTab === "bible" && (
                 <BibleReaderView
                   locale={locale}
+                  onToggleLocale={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
                   bookSlug={readerBookSlug}

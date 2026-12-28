@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  BIBLE_READING_PROFILES,
   buildBibleSettingsExportPayload,
   clampBibleFontSize,
   clampBlueLightWarmth,
   DEFAULT_BIBLE_READER_SETTINGS,
+  findMatchingReadingProfile,
   formatCopiedScripture,
   loadBibleReaderSettings,
   normalizeBibleReaderSettings,
@@ -43,22 +45,26 @@ test("parseBibleReaderSettings and normalizeBibleReaderSettings handle corrupted
   const normalized = normalizeBibleReaderSettings({
     fontSize: 40,
     englishFont: "editorial",
+    letterSpacing: "wide",
     readingFlow: "paragraph",
     columnMeasure: "wide",
     parallelLayout: "interleaved",
     verseNumbersStyle: "badge",
     blueLightWarmth: 24,
+    showChapterProgress: false,
     keepScreenAwake: true,
     copyFormat: "inline",
   });
 
   assert.equal(normalized.fontSize, 32);
   assert.equal(normalized.englishFont, "editorial");
+  assert.equal(normalized.letterSpacing, "wide");
   assert.equal(normalized.readingFlow, "paragraph");
   assert.equal(normalized.columnMeasure, "wide");
   assert.equal(normalized.parallelLayout, "interleaved");
   assert.equal(normalized.verseNumbersStyle, "badge");
   assert.equal(normalized.blueLightWarmth, 25);
+  assert.equal(normalized.showChapterProgress, false);
   assert.equal(normalized.keepScreenAwake, true);
   assert.equal(normalized.copyFormat, "inline");
 });
@@ -69,6 +75,7 @@ test("saveBibleReaderSettings and loadBibleReaderSettings round-trip cleanly", (
     {
       ...DEFAULT_BIBLE_READER_SETTINGS,
       fontSize: 24,
+      letterSpacing: "wide",
       readingFlow: "paragraph",
       chapterHeaderStyle: "minimal",
     },
@@ -77,6 +84,7 @@ test("saveBibleReaderSettings and loadBibleReaderSettings round-trip cleanly", (
   assert.equal(saved.fontSize, 24);
   const loaded = loadBibleReaderSettings(storage);
   assert.equal(loaded.fontSize, 24);
+  assert.equal(loaded.letterSpacing, "wide");
   assert.equal(loaded.readingFlow, "paragraph");
   assert.equal(loaded.chapterHeaderStyle, "minimal");
 });
@@ -88,6 +96,7 @@ test("resolveBibleTypographyTokens maps reader layout and spacing accurately", (
     fontWeight: "medium",
     lineSpacing: "relaxed",
     verseSpacing: "airy",
+    letterSpacing: "wide",
     textAlign: "justify",
     columnMeasure: "narrow",
     blueLightWarmth: 30,
@@ -97,9 +106,24 @@ test("resolveBibleTypographyTokens maps reader layout and spacing accurately", (
   assert.equal(tokens.lineHeightNumber, 2.12);
   assert.equal(tokens.fontWeightClass, "font-medium");
   assert.equal(tokens.textAlignClass, "text-justify");
+  assert.equal(tokens.letterSpacingClass, "tracking-[0.025em]");
   assert.equal(tokens.verseListSpacingClass, "space-y-3");
   assert.equal(tokens.columnMaxWidthClass, "max-w-xl");
   assert.equal(tokens.warmOverlayOpacity, 0.3);
+});
+
+test("findMatchingReadingProfile recognizes curated reading profiles", () => {
+  assert.equal(
+    findMatchingReadingProfile(DEFAULT_BIBLE_READER_SETTINGS, DEFAULT_READER_APPEARANCE),
+    "classic"
+  );
+
+  const sanctuary = BIBLE_READING_PROFILES.find((p) => p.id === "sanctuary")!;
+  const matched = findMatchingReadingProfile(
+    { ...DEFAULT_BIBLE_READER_SETTINGS, ...sanctuary.settingsPatch },
+    { presetId: sanctuary.appearancePresetId, customBgColor: "#16120e", customTextColor: "#eadbc5" }
+  );
+  assert.equal(matched, "sanctuary");
 });
 
 test("formatCopiedScripture formats reference, inline quotation, and plain formats", () => {
@@ -144,6 +168,7 @@ test("backup export and import payload preserves settings, appearance, and Malay
     settings: {
       ...DEFAULT_BIBLE_READER_SETTINGS,
       fontSize: 22,
+      letterSpacing: "tight",
       readingFlow: "paragraph",
       parallelLayout: "interleaved",
     },
@@ -157,6 +182,7 @@ test("backup export and import payload preserves settings, appearance, and Malay
   const parsed = parseBibleSettingsImportPayload(JSON.stringify(payload));
   assert.ok(parsed);
   assert.equal(parsed.settings.fontSize, 22);
+  assert.equal(parsed.settings.letterSpacing, "tight");
   assert.equal(parsed.settings.readingFlow, "paragraph");
   assert.equal(parsed.settings.parallelLayout, "interleaved");
   assert.equal(parsed.appearance.presetId, "parchment");
