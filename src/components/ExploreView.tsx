@@ -122,7 +122,11 @@ export function ExploreView({
   const [charTestamentFilter, setCharTestamentFilter] = useState<"ALL" | "OT" | "NT">("ALL");
   const [placeSearch, setPlaceSearch] = useState("");
   const [placeRegionFilter, setPlaceRegionFilter] = useState<string>("all");
-  const [xrefFilterKey, setXrefFilterKey] = useState(initialVerseKey || "JHN.4.14");
+  const [xrefFilterKey, setXrefFilterKey] = useState(
+    initialVerseKey && CROSS_REFERENCES_DATA.some((x) => x.fromVerseKey === initialVerseKey)
+      ? initialVerseKey
+      : "ALL"
+  );
   const [timelinePeriod, setTimelinePeriod] = useState("all");
   const [topicKindFilter, setTopicKindFilter] = useState<TopicKindFilter>("ALL");
   const [topicSearch, setTopicSearch] = useState("");
@@ -308,6 +312,7 @@ export function ExploreView({
   }, [searchQuery]);
 
   const filteredXrefs = useMemo(() => {
+    if (xrefFilterKey === "ALL") return CROSS_REFERENCES_DATA;
     const matches = CROSS_REFERENCES_DATA.filter((x) => x.fromVerseKey === xrefFilterKey);
     return matches.length > 0 ? matches : CROSS_REFERENCES_DATA;
   }, [xrefFilterKey]);
@@ -1628,6 +1633,11 @@ export function ExploreView({
                   onChange={(e) => setXrefFilterKey(e.target.value)}
                   className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
                 >
+                  <option value="ALL">
+                    {locale === "ml"
+                      ? `എല്ലാ ആധാരവാക്യങ്ങളും (${CROSS_REFERENCES_DATA.length})`
+                      : `All Anchors (${CROSS_REFERENCES_DATA.length})`}
+                  </option>
                   {Array.from(new Set(CROSS_REFERENCES_DATA.map((x) => x.fromVerseKey))).map((vk) => (
                     <option key={vk} value={vk}>
                       Anchor: {vk}
@@ -1637,35 +1647,46 @@ export function ExploreView({
               </div>
 
               {/* Visual Arc Diagram */}
-              <div className="surface-panel rounded-[26px] p-5 overflow-x-auto shadow-sm">
-                <svg viewBox="0 0 760 170" className="w-full min-w-[520px] h-40">
-                  <circle cx="80" cy="135" r="7" className="fill-[#1b1815] dark:fill-[#f3efe8]" />
-                  <text x="80" y="156" textAnchor="middle" fontSize="11" fontWeight="700" className="fill-[#1b1815] dark:fill-[#f4efe6]">
-                    {xrefFilterKey}
-                  </text>
-                  {filteredXrefs.slice(0, 6).map((xr, idx) => {
-                    const targetX = 190 + idx * 100;
-                    const midX = (80 + targetX) / 2;
-                    const curveY = 115 - idx * 18;
-                    const est = xr.connectionStatus === "established";
-                    return (
-                      <g key={xr.id}>
-                        <path
-                          d={`M 80 135 Q ${midX} ${curveY} ${targetX} 135`}
-                          fill="none"
-                          stroke={est ? "#9a743b" : "#4f6f52"}
-                          strokeWidth={est ? "2.2" : "1.6"}
-                          strokeDasharray={est ? undefined : "4 3"}
-                        />
-                        <circle cx={targetX} cy="135" r="5" fill={est ? "#9a743b" : "#4f6f52"} />
-                        <text x={targetX} y="156" textAnchor="middle" fontSize="10" className="fill-[#574f46] dark:fill-[#c7bfb4]">
-                          {xr.toVerseKey}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+              {(() => {
+                const arcAnchorKey =
+                  xrefFilterKey === "ALL"
+                    ? filteredXrefs[0]?.fromVerseKey || "JHN.4.14"
+                    : xrefFilterKey;
+                const arcItems = filteredXrefs
+                  .filter((x) => x.fromVerseKey === arcAnchorKey)
+                  .slice(0, 6);
+                return (
+                  <div className="surface-panel rounded-[26px] p-5 overflow-x-auto shadow-sm">
+                    <svg viewBox="0 0 760 170" className="w-full min-w-[520px] h-40">
+                      <circle cx="80" cy="135" r="7" className="fill-[#1b1815] dark:fill-[#f3efe8]" />
+                      <text x="80" y="156" textAnchor="middle" fontSize="11" fontWeight="700" className="fill-[#1b1815] dark:fill-[#f4efe6]">
+                        {arcAnchorKey}
+                      </text>
+                      {arcItems.map((xr, idx) => {
+                        const targetX = 190 + idx * 100;
+                        const midX = (80 + targetX) / 2;
+                        const curveY = 115 - idx * 18;
+                        const est = xr.connectionStatus === "established";
+                        return (
+                          <g key={xr.id}>
+                            <path
+                              d={`M 80 135 Q ${midX} ${curveY} ${targetX} 135`}
+                              fill="none"
+                              stroke={est ? "#9a743b" : "#4f6f52"}
+                              strokeWidth={est ? "2.2" : "1.6"}
+                              strokeDasharray={est ? undefined : "4 3"}
+                            />
+                            <circle cx={targetX} cy="135" r="5" fill={est ? "#9a743b" : "#4f6f52"} />
+                            <text x={targetX} y="156" textAnchor="middle" fontSize="10" className="fill-[#574f46] dark:fill-[#c7bfb4]">
+                              {xr.toVerseKey}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                );
+              })()}
 
               <div className="grid gap-4 md:grid-cols-2">
                 {filteredXrefs.map((xr, idx) => {
@@ -1693,11 +1714,17 @@ export function ExploreView({
                           animate={badgeMotion.animate}
                           transition={badgeMotion.transition}
                           onClick={() => onOpenBibleRef(xr.toBookSlug, xr.toChapter, xr.toVerse)}
-                          className="inline-block origin-left font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                          className="inline-block origin-left font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer text-left"
                         >
-                          {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn} →
+                          {xrefFilterKey === "ALL" && (
+                            <span className="text-[#574f46] dark:text-[#c7bfb4] font-normal mr-1.5">
+                              {xr.fromVerseKey} →
+                            </span>
+                          )}
+                          {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn}
+                          {xrefFilterKey !== "ALL" && " →"}
                         </motion.button>
-                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92] shrink-0">
                           {xr.relationType.replace(/_/g, " ")} · {xr.connectionStatus}
                         </span>
                       </div>

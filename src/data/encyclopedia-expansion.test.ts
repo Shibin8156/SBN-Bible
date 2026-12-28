@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHARACTERS_DATA, PLACES_DATA, TIMELINE_EVENTS, TOPICS_CUSTOMS_DATA } from "./encyclopedia.ts";
 import { ALL_PATTERN_STUDIES } from "./patterns-data.ts";
+import { CROSS_REFERENCES_DATA } from "./cross-references.ts";
 import { CANON_66 } from "./canon.ts";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -118,5 +119,21 @@ test("TIMELINE_EVENTS expansion has 100 unique chronologically ordered bilingual
     for (const ref of ev.verseRefs) {
       assert.match(ref, /^[1-3]?[A-Z]{2,3}\.\d+\.\d+$/, `Invalid verseRef ${ref} on ${ev.id}`);
     }
+  }
+});
+
+test("CROSS_REFERENCES_DATA expansion has 100 unique bilingual entries with valid book slugs", () => {
+  assert.equal(CROSS_REFERENCES_DATA.length, 100, `Expected exactly 100 cross-references, got ${CROSS_REFERENCES_DATA.length}`);
+  const ids = new Set<string>();
+  const validBooks = new Set(CANON_66.map((b) => b.slug));
+  for (const xr of CROSS_REFERENCES_DATA) {
+    assert.ok(!ids.has(xr.id), `Duplicate cross-reference id: ${xr.id}`);
+    ids.add(xr.id);
+    assert.match(xr.fromVerseKey, /^[1-3]?[A-Z]{2,3}\.\d+\.\d+$/, `Invalid fromVerseKey ${xr.fromVerseKey} on ${xr.id}`);
+    assert.match(xr.toVerseKey, /^[1-3]?[A-Z]{2,3}\.\d+\.\d+$/, `Invalid toVerseKey ${xr.toVerseKey} on ${xr.id}`);
+    assert.ok(validBooks.has(xr.toBookSlug), `Invalid toBookSlug ${xr.toBookSlug} on ${xr.id}`);
+    assert.ok(xr.toRefLabelEn.trim() && xr.toRefLabelMl.trim(), `Missing bilingual ref label on ${xr.id}`);
+    assert.ok(xr.explanationEn.trim() && xr.explanationMl.trim(), `Missing bilingual explanation on ${xr.id}`);
+    assert.ok(xr.sourceName.trim(), `Missing sourceName on ${xr.id}`);
   }
 });

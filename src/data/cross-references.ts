@@ -1,4 +1,5 @@
 import type { CrossReferenceEntry } from "../types/bible";
+import { MORE_CROSS_REFERENCES_DATA } from "./cross-references-more.ts";
 
 export const CROSS_REFERENCES_DATA: CrossReferenceEntry[] = [
   {
@@ -330,5 +331,6 @@ export const CROSS_REFERENCES_DATA: CrossReferenceEntry[] = [
     explanationEn: "Develops Psalm 23's personal shepherd confession into God's promise to gather, seek, bind up, and feed Israel personally.",
     explanationMl: "സങ്കീർത്തനം 23-ലെ ഇടയവാഗ്ദത്തം പ്രവാസകാലത്ത് യെഹെസ്കേലിലൂടെ സാർവ്വത്രിക പ്രവചനമായി വികസിക്കുന്നു.",
     sourceName: "Treasury of Scripture Knowledge (Public Domain)",
-  }
+  },
+  ...MORE_CROSS_REFERENCES_DATA,
 ];
