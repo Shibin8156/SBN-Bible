@@ -140,13 +140,91 @@ export function setBrowserAudioSessionPlayback(active: boolean): void {
   }
 }
 
+/**
+ * Builds a tiny silent 16-bit mono PCM buffer with imperceptible ±1 LSB dither
+ * (~-90 dBFS). It is completely inaudible on speakers and earbuds while
+ * preventing mobile OS silence detectors from suspending the background audio
+ * session during network fetches or chapter transitions.
+ */
+export function buildSilentKeepAlivePcmBytes(
+  sampleRate = 24000,
+  durationSeconds = 2
+): Uint8Array {
+  const safeRate = Math.max(8000, Math.floor(Number.isFinite(sampleRate) ? sampleRate : 24000));
+  const safeSeconds = Math.max(0.5, Math.min(5, Number.isFinite(durationSeconds) ? durationSeconds : 2));
+  const sampleCount = Math.floor(safeRate * safeSeconds);
+  const bytes = new Uint8Array(sampleCount * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < sampleCount; i++) {
+    // Deterministic alternating ±1 LSB sub-audible dither (peak ~ -90 dBFS)
+    const sample = i % 2 === 0 ? 1 : -1;
+    view.setInt16(i * 2, sample, true);
+  }
+  return bytes;
+}
+
+/**
+ * Pure guard distinguishing transient HTMLAudioElement pause events fired during
+ * source swaps, keep-alive transitions, or track endings from real external pauses
+ * (lock-screen Pause button, phone call, headphone disconnect).
+ */
+export function shouldIgnoreMediaPauseEvent(state: {
+  stopped: boolean;
+  playingRealChunk: boolean;
+  transitioning: boolean;
+  ended: boolean;
+  currentSrc: string;
+  activeChunkUrl: string | null;
+  nowMs: number;
+  ignorePauseUntilMs: number;
+}): boolean {
+  if (state.stopped || !state.playingRealChunk) return true;
+  if (state.transitioning || state.ended) return true;
+  if (state.nowMs < state.ignorePauseUntilMs) return true;
+  if (
+    state.activeChunkUrl &&
+    state.currentSrc &&
+    state.currentSrc !== state.activeChunkUrl
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Determines whether a failed audio chunk fetch is a transient mobile network
+ * or gateway blip worth retrying automatically before falling back.
+ */
+export function isTransientAudioFetchError(params: {
+  status?: number | null;
+  error?: unknown;
+  aborted?: boolean;
+}): boolean {
+  if (params.aborted) return false;
+  const status = params.status;
+  if (typeof status === "number") {
+    if (status === 400 || status === 401 || status === 403 || status === 404 || status === 429) {
+      return false;
+    }
+    return status === 408 || status === 425 || (status >= 500 && status <= 599);
+  }
+  if (params.error) {
+    const name = params.error instanceof Error ? params.error.name : "";
+    if (name === "AbortError") return false;
+    const msg = params.error instanceof Error ? params.error.message : String(params.error);
+    if (/\b(400|401|403|404|429)\b/.test(msg)) return false;
+    return true;
+  }
+  return false;
+}
+
 let cachedSilentWavUrl: string | null = null;
 
 /**
- * Synthesizes a tiny 1-second silent 24kHz mono WAV Blob URL in memory using
- * the existing PCM->WAV helper. Played on a looping inline <audio> element so
- * mobile OSes keep the lock-screen media session alive across streaming chunks
- * and chapter transitions without any extra network requests.
+ * Synthesizes a tiny 2-second imperceptibly dithered silent 24kHz mono WAV Blob
+ * URL in memory. Played on a looping DOM-mounted inline <audio> element so mobile
+ * OSes keep the lock-screen media session alive across streaming chunks and
+ * chapter transitions without extra network requests.
  */
 export function getSilentKeepAliveWavUrl(): string | null {
   if (typeof window === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) {
@@ -154,8 +232,7 @@ export function getSilentKeepAliveWavUrl(): string | null {
   }
   if (cachedSilentWavUrl) return cachedSilentWavUrl;
   try {
-    // 1 second of 24kHz 16-bit mono silence (zeroed bytes)
-    const silentPcm = new Uint8Array(24000 * 2);
+    const silentPcm = buildSilentKeepAlivePcmBytes(24000, 2);
     const wavBytes = wrapInt16PcmAsWav(silentPcm, 24000, 1);
     const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: "audio/wav" });
     cachedSilentWavUrl = URL.createObjectURL(blob);
@@ -189,10 +266,13 @@ export interface MediaSessionHandlers {
   onSeekTo?: (seconds: number) => void;
 }
 
-const DEFAULT_ARTWORK: MediaImage[] = [
-  { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-  { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
-];
+export function buildMediaSessionArtwork(origin?: string): MediaImage[] {
+  const base = origin && /^https?:\/\//i.test(origin) ? origin.replace(/\/+$/, "") : "";
+  return [
+    { src: `${base}/pwa-192x192.png`, sizes: "192x192", type: "image/png" },
+    { src: `${base}/pwa-512x512.png`, sizes: "512x512", type: "image/png" },
+  ];
+}
 
 /**
  * Manages the browser MediaSession API for lock-screen cards, Bluetooth/earbud
@@ -247,11 +327,12 @@ export class AudioMediaSessionController {
   }): void {
     if (!this.supported || typeof MediaMetadata === "undefined") return;
     try {
+      const origin = typeof window !== "undefined" ? window.location.origin : undefined;
       navigator.mediaSession.metadata = new MediaMetadata({
         title: params.title,
         artist: params.artist,
         album: params.album,
-        artwork: DEFAULT_ARTWORK,
+        artwork: buildMediaSessionArtwork(origin),
       });
     } catch {
       // Ignore MediaMetadata errors in restricted webviews

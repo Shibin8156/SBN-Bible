@@ -1815,7 +1815,7 @@ export function BibleReaderView({
     setPreviewingVoiceId(null);
 
     // Pause smoothly without losing place (instant mid-word suspend)
-    if (speaking || audioLoading) {
+    if (speaking || audioLoading || continuousPlayerRef.current?.isActuallyPlaying()) {
       if (continuousPlayerRef.current?.isActive() && !window.speechSynthesis?.speaking) {
         void continuousPlayerRef.current.pause();
         setAudioLoading(false);
@@ -2179,10 +2179,17 @@ export function BibleReaderView({
 
   mediaHandlersRef.current = {
     onPlay: () => {
+      if (continuousPlayerRef.current?.isActuallyPlaying()) {
+        setSpeaking(true);
+        mediaSessionRef.current?.updatePlaybackState("playing");
+        return;
+      }
       if (!speaking && !audioLoading) handleToggleSpeech();
     },
     onPause: () => {
-      if (speaking || audioLoading) handleToggleSpeech();
+      if (speaking || audioLoading || continuousPlayerRef.current?.isActuallyPlaying()) {
+        handleToggleSpeech();
+      }
     },
     onStop: () => {
       stopAudioPlayback(true, false);
@@ -2207,61 +2214,87 @@ export function BibleReaderView({
     },
   };
 
-  useEffect(() => {
-    const isSessionActive =
-      speaking || audioLoading || Boolean(continuousPlayerRef.current?.isPaused());
-    if (!isSessionActive) {
-      mediaSessionRef.current?.updatePlaybackState("none");
-      return;
-    }
+  const isMediaSessionActive =
+    speaking || audioLoading || Boolean(continuousPlayerRef.current?.isPaused());
+  const hasPrevChapter = Boolean(prevChapterTarget);
+  const hasNextChapter = Boolean(nextChapterTarget);
 
+  // Bind hardware/lock-screen action handlers once per active session (avoid churn per verse)
+  useEffect(() => {
+    if (!isMediaSessionActive) return;
     if (!mediaSessionRef.current) {
       mediaSessionRef.current = new AudioMediaSessionController();
     }
-    const controller = mediaSessionRef.current;
-    controller.setHandlers({
+    mediaSessionRef.current.setHandlers({
       onPlay: () => mediaHandlersRef.current.onPlay(),
       onPause: () => mediaHandlersRef.current.onPause(),
       onStop: () => mediaHandlersRef.current.onStop(),
-      onPrevChapter: prevChapterTarget ? () => mediaHandlersRef.current.onPrevChapter() : undefined,
-      onNextChapter: nextChapterTarget ? () => mediaHandlersRef.current.onNextChapter() : undefined,
+      onPrevChapter: hasPrevChapter ? () => mediaHandlersRef.current.onPrevChapter() : undefined,
+      onNextChapter: hasNextChapter ? () => mediaHandlersRef.current.onNextChapter() : undefined,
       onSkipBackward: () => mediaHandlersRef.current.onSkipBackward(),
       onSkipForward: () => mediaHandlersRef.current.onSkipForward(),
       onSeekTo: (s) => mediaHandlersRef.current.onSeekTo(s),
     });
+  }, [isMediaSessionActive, hasPrevChapter, hasNextChapter]);
 
-    const activeVoice = getAudioVoicePreset(audioPrefs.voice);
+  // Keep lock-screen title, verse reference, narrator, and artwork synced
+  const activeVoiceForMeta = getAudioVoicePreset(audioPrefs.voice);
+  const activeBookNameForMeta = useNativeMl ? currentBook.nameMl : currentBook.nameEn;
+  const activeNarratorForMeta = locale === "ml" ? activeVoiceForMeta.nameMl : activeVoiceForMeta.nameEn;
+  useEffect(() => {
+    if (!isMediaSessionActive) return;
+    if (!mediaSessionRef.current) {
+      mediaSessionRef.current = new AudioMediaSessionController();
+    }
     const meta = formatLockScreenMetadata({
-      bookName: useNativeMl ? currentBook.nameMl : currentBook.nameEn,
+      bookName: activeBookNameForMeta,
       chapter,
       verse: speakingVerse,
-      narratorName: locale === "ml" ? activeVoice.nameMl : activeVoice.nameEn,
+      narratorName: activeNarratorForMeta,
       translationCode: primaryMeta.code,
       locale,
     });
-    controller.updateMetadata(meta);
-    controller.updatePlaybackState(speaking || audioLoading ? "playing" : "paused");
-    controller.updatePositionState({
-      durationSeconds: speechTimeline.totalSeconds,
-      positionSeconds: speechTimeline.elapsedSeconds,
-      playbackRate: speechRate,
-    });
+    mediaSessionRef.current.updateMetadata(meta);
   }, [
-    speaking,
-    audioLoading,
-    speakingVerse,
-    useNativeMl,
-    currentBook.nameMl,
-    currentBook.nameEn,
+    isMediaSessionActive,
+    activeBookNameForMeta,
     chapter,
-    audioPrefs.voice,
+    speakingVerse,
+    activeNarratorForMeta,
     primaryMeta.code,
     locale,
-    speechRate,
+  ]);
+
+  // Keep lock-screen playbackState cleanly synced
+  useEffect(() => {
+    if (!isMediaSessionActive) {
+      mediaSessionRef.current?.updatePlaybackState("none");
+      return;
+    }
+    if (!mediaSessionRef.current) {
+      mediaSessionRef.current = new AudioMediaSessionController();
+    }
+    mediaSessionRef.current.updatePlaybackState(speaking || audioLoading ? "playing" : "paused");
+  }, [isMediaSessionActive, speaking, audioLoading]);
+
+  // Update lock-screen progress bar only while real narration audio is playing
+  useEffect(() => {
+    if (!isMediaSessionActive || !speaking || audioLoading) return;
+    if (!mediaSessionRef.current) {
+      mediaSessionRef.current = new AudioMediaSessionController();
+    }
+    mediaSessionRef.current.updatePositionState({
+      durationSeconds: speechTimeline.totalSeconds,
+      positionSeconds: speechTimeline.elapsedSeconds,
+      playbackRate: continuousPlayerRef.current?.getEffectiveRate() ?? speechRate,
+    });
+  }, [
+    isMediaSessionActive,
+    speaking,
+    audioLoading,
     speechTimeline.totalSeconds,
     speechTimeline.elapsedSeconds,
-    prevChapterTarget,
-    nextChapterTarget,
+    speechRate,
   ]);
 
   // Save current listening verse when app moves to background or closes
