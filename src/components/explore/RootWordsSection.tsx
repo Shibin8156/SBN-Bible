@@ -248,7 +248,7 @@ export function RootWordsSection({
             onClick={() => setVerseFilter("ALL")}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#7a5422] dark:text-[#e4c68e] hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>{isMl ? "എല്ലാ 24 വാക്കുകളും കാണുക" : `Show all ${ORIGINAL_WORDS_DATA.length} words`}</span>
+            <span>{isMl ? `എല്ലാ ${ORIGINAL_WORDS_DATA.length} വാക്കുകളും കാണുക` : `Show all ${ORIGINAL_WORDS_DATA.length} words`}</span>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>

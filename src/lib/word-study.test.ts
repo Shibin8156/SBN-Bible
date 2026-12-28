@@ -12,18 +12,34 @@ import {
 } from "./word-study";
 
 test("ORIGINAL_WORDS_DATA provides balanced common-word-first bilingual entries", () => {
-  assert.ok(ORIGINAL_WORDS_DATA.length >= 20);
+  assert.equal(ORIGINAL_WORDS_DATA.length, 100);
   const hebrewCount = ORIGINAL_WORDS_DATA.filter((w) => w.language === "hebrew").length;
   const greekCount = ORIGINAL_WORDS_DATA.filter((w) => w.language === "greek").length;
-  assert.equal(hebrewCount, 12);
-  assert.equal(greekCount, 12);
+  assert.equal(hebrewCount, 50);
+  assert.equal(greekCount, 50);
+
+  const seenStrongs = new Set<string>();
+  const topicCounts: Record<string, number> = {};
+  const tamilRange = /[\u0B80-\u0BFF]/;
 
   for (const w of ORIGINAL_WORDS_DATA) {
+    assert.ok(!seenStrongs.has(w.strongsId), `duplicate strongsId: ${w.strongsId}`);
+    seenStrongs.add(w.strongsId);
+    const topicKey = w.topic ?? "none";
+    topicCounts[topicKey] = (topicCounts[topicKey] ?? 0) + 1;
     assert.ok(w.commonWordEn && w.commonWordEn.trim().length > 0, `missing commonWordEn on ${w.strongsId}`);
     assert.ok(w.commonWordMl && w.commonWordMl.trim().length > 0, `missing commonWordMl on ${w.strongsId}`);
     assert.ok(w.simpleMeaningEn && w.simpleMeaningEn.length > 20, `missing simpleMeaningEn on ${w.strongsId}`);
     assert.ok(w.wordPictureEn && w.wordPictureEn.length > 10, `missing wordPictureEn on ${w.strongsId}`);
+    assert.ok(!tamilRange.test(JSON.stringify(w)), `stray Tamil character found in ${w.strongsId}`);
   }
+
+  assert.deepEqual(topicCounts, {
+    gods_heart: 25,
+    daily_life: 25,
+    creation_spirit: 25,
+    worship_promise: 25,
+  });
 });
 
 test("formatVerseRefLabel turns OSIS keys into friendly English and Malayalam references", () => {

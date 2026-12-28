@@ -1,4 +1,6 @@
 import type { OriginalWordEntry } from "../types/bible";
+import { ORIGINAL_WORDS_100_HEBREW } from "./original-words-100-hebrew";
+import { ORIGINAL_WORDS_100_GREEK } from "./original-words-100-greek";
 
 export const ORIGINAL_WORDS_DATA: OriginalWordEntry[] = [
   // 1. LOVE (Greek) — existing JHN.3.16 entry enriched
@@ -888,4 +890,6 @@ export const ORIGINAL_WORDS_DATA: OriginalWordEntry[] = [
     topic: "worship_promise",
     relatedStrongIds: ["G1680", "G25", "H1285"],
   },
+  ...ORIGINAL_WORDS_100_HEBREW,
+  ...ORIGINAL_WORDS_100_GREEK,
 ];
