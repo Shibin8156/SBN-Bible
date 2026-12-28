@@ -9,10 +9,10 @@ const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 const PWA_MANIFEST = {
   id: '/',
-  name: 'SBN BIBLE',
-  short_name: 'SBN BIBLE',
+  name: 'SBN Ark',
+  short_name: 'SBN Ark',
   description:
-    'Bilingual English and Malayalam Scripture reader, parallel study workspace, historical atlas, timeline, original-language lexicon, and source-grounded Study Mentor.',
+    'Bilingual English and Malayalam Scripture reader, worship songbook, and live projection studio.',
   theme_color: '#090b10',
   background_color: '#090b10',
   display: 'standalone' as const,
@@ -148,7 +148,7 @@ export default defineConfig(() => {
         includeAssets: [
           'favicon.ico',
           'apple-touch-icon.png',
-          'icon.svg',
+          'icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',

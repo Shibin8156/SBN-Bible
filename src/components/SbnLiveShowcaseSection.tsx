@@ -53,7 +53,7 @@ import sbnLiveStageBeamsImg from "../assets/images/sbn_live_stage_beams_17983640
 import projectorCrossLightImg from "../assets/images/projector_cross_light_1796440009727.jpg";
 import projectorNightSkyImg from "../assets/images/projector_night_sky_1796440009311.jpg";
 import wallpaperGalileeDawnImg from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
-import sbnBibleLogoImg from "../assets/images/sbn_bible_logo_1794760444933.jpg";
+import sbnBibleLogoImg from "../assets/sbn-ark-icon.png";
 
 interface SbnLiveShowcaseSectionProps {
   locale: Locale;

@@ -11,7 +11,8 @@ import {
   type SongsNavCounts,
   type SongsNavSection,
 } from "../lib/songs-nav";
-import sbnBibleLogoUrl from "../assets/images/sbn_bible_logo_1794760444933.jpg";
+import sbnBibleLogoUrl from "../assets/sbn-ark-icon.png";
+import sbnSongsLogoUrl from "../assets/sbn-songs-icon.png";
 import {
   BookOpen,
   Bookmark,
@@ -162,29 +163,27 @@ export function AppHeader({
               : "border-[#1b1815]/8 dark:border-white/10 bg-[#f3efe8]/88 dark:bg-[#12100e]/88"
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1 sm:gap-2 lg:gap-4 px-2 sm:px-5 lg:px-6 min-w-0">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-[1440px] items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-2 lg:gap-4 px-2.5 sm:px-5 lg:px-6 min-w-0">
           {/* Zone 1 (Top Left): SBN BIBLE Primary Brand Tab */}
           <button
             type="button"
             data-testid="sbn-bible-brand-tab"
             onClick={handleBibleBrandClick}
             aria-current={isBibleMode ? "page" : undefined}
-            className={`inline-flex min-w-0 items-center gap-1.5 sm:gap-2 rounded-full border px-1.5 sm:px-2.5 py-1 whitespace-nowrap shrink cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+            className={`lg:justify-self-start inline-flex h-9 sm:h-10 min-w-0 items-center gap-1.5 sm:gap-2 rounded-full border pl-1.5 pr-2.5 sm:pl-1.5 sm:pr-3.5 whitespace-nowrap shrink cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
               isBibleMode
                 ? "border-[#9a743b]/45 bg-[#eae3d7]/90 dark:border-[#d4b47b]/45 dark:bg-[#24201b] text-[#1b1815] dark:text-[#f4efe6] shadow-xs"
-                : "border-transparent bg-transparent text-[#574f46] dark:text-[#c7bfb4] hover:border-[#1b1815]/14 dark:hover:border-white/15 hover:text-[#1b1815] dark:hover:text-white"
+                : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#574f46] dark:text-[#c7bfb4] hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 hover:text-[#1b1815] dark:hover:text-white"
             }`}
           >
-            <img
-              src={sbnBibleLogoUrl}
-              alt="SBN BIBLE emblem"
-              className={`h-6 w-6 sm:h-7 sm:w-7 shrink-0 rounded-full border object-cover shadow-xs ${
-                isBibleMode
-                  ? "border-[#9a743b]/60 dark:border-[#d4b47b]/60"
-                  : "border-[#1b1815]/15 dark:border-white/15"
-              }`}
-            />
-            <span className="font-display text-[10.5px] sm:text-sm font-bold tracking-[0.04em] sm:tracking-[0.1em] uppercase truncate">
+            <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#047fbe] to-[#0b233d] shadow-xs ring-1 ring-black/10 dark:ring-white/15">
+              <img
+                src={sbnBibleLogoUrl}
+                alt="SBN Ark emblem"
+                className="h-full w-full object-contain"
+              />
+            </span>
+            <span className="font-display text-[11px] sm:text-xs font-bold leading-none tracking-[0.05em] sm:tracking-[0.07em] uppercase truncate">
               {copy.brand}
             </span>
           </button>
@@ -192,10 +191,10 @@ export function AppHeader({
           {/* Zone 2 (Top Center): Elevated Floating Glass Pill Navigation Island */}
           <nav
             aria-label={isSongsMode ? "Songs navigation" : "Primary navigation"}
-            className={`hidden md:flex items-center gap-0.5 rounded-full border p-1.5 ring-1 backdrop-blur-2xl backdrop-saturate-150 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:-translate-y-[1px] hover:-translate-y-[2px] ${
+            className={`hidden md:flex lg:justify-self-center h-9 sm:h-10 items-center gap-0.5 rounded-full border p-1 ring-1 backdrop-blur-2xl backdrop-saturate-150 transition-shadow duration-300 ${
               isSongsMode
-                ? "border-[#60A5FA]/30 bg-[#0D2140]/92 dark:bg-[#102546]/92 ring-white/15 shadow-[0_16px_34px_-10px_rgba(29,78,216,0.38),0_4px_12px_-4px_rgba(13,33,64,0.28),inset_0_1px_0_rgba(191,219,254,0.22)] hover:shadow-[0_20px_40px_-10px_rgba(29,78,216,0.46),0_6px_16px_-4px_rgba(13,33,64,0.32),inset_0_1px_0_rgba(191,219,254,0.28)]"
-                : "border-white/15 bg-[#1c1916]/90 dark:bg-[#24201b]/90 ring-white/10 shadow-[0_16px_34px_-10px_rgba(27,24,21,0.48),0_4px_12px_-4px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] hover:shadow-[0_20px_40px_-10px_rgba(27,24,21,0.56),0_6px_16px_-4px_rgba(0,0,0,0.26),inset_0_1px_0_rgba(255,255,255,0.24)]"
+                ? "border-[#60A5FA]/30 bg-[#0D2140]/92 dark:bg-[#102546]/92 ring-white/15 shadow-[0_12px_28px_-10px_rgba(29,78,216,0.34),0_4px_10px_-4px_rgba(13,33,64,0.24),inset_0_1px_0_rgba(191,219,254,0.2)]"
+                : "border-white/15 bg-[#1c1916]/90 dark:bg-[#24201b]/90 ring-white/10 shadow-[0_12px_28px_-10px_rgba(27,24,21,0.42),0_4px_10px_-4px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.16)]"
             }`}
           >
             {isBibleMode
@@ -206,7 +205,7 @@ export function AppHeader({
                       key={`bible-${item.id}`}
                       type="button"
                       onClick={() => onNavigate(item.id)}
-                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
+                      className={`relative inline-flex h-7 sm:h-8 items-center justify-center px-2.5 lg:px-3 text-xs font-semibold leading-none rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b] ${
                         isActive
                           ? "text-[#1b1815]"
                           : "text-[#e7dfd3]/85 hover:text-white"
@@ -233,7 +232,7 @@ export function AppHeader({
                         data-testid="songs-nav-home-btn"
                         aria-current={isHomeActive ? "page" : undefined}
                         onClick={onOpenSongsHome}
-                        className={`relative px-2.5 py-1 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
+                        className={`relative inline-flex h-7 sm:h-8 items-center justify-center px-2.5 lg:px-3 text-xs font-semibold leading-none rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
                           isHomeActive
                             ? "text-[#0F213A]"
                             : "text-[#CFE0F5]/88 hover:text-white"
@@ -260,13 +259,13 @@ export function AppHeader({
                         aria-current={isSearchActive ? "page" : undefined}
                         onClick={onOpenSongsSearch}
                         aria-label={locale === "ml" ? "ഗാനങ്ങൾ തിരയുക" : "Search songs"}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors mx-0.5 shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8] ${
+                        className={`inline-flex h-7 sm:h-8 items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8] ${
                           isSearchActive
                             ? "bg-[#38BDF8] border-white/70 text-[#071120] ring-2 ring-[#38BDF8]/40"
                             : "bg-[#1D4ED8] border-[#60A5FA]/45 text-white hover:bg-[#38BDF8] hover:text-[#071120]"
                         }`}
                       >
-                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{item.label}</span>
                       </button>
                     );
@@ -280,9 +279,9 @@ export function AppHeader({
                       type="button"
                       aria-current={isActive ? "page" : undefined}
                       onClick={() => onSelectSongsSection(sectionId)}
-                      className={`relative px-2.5 py-1 text-xs font-medium rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
+                      className={`relative inline-flex h-7 sm:h-8 items-center justify-center px-2.5 lg:px-3 text-xs font-semibold leading-none rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA] ${
                         isActive
-                          ? "text-[#0F213A] font-semibold"
+                          ? "text-[#0F213A]"
                           : "text-[#CFE0F5]/88 hover:text-white"
                       }`}
                     >
@@ -300,28 +299,33 @@ export function AppHeader({
           </nav>
 
           {/* Zone 3 (Top Right): SBN SONGS Brand Tab + SBN Live Projection Launcher */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="lg:justify-self-end flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               data-testid="sbn-songs-brand-tab"
               onClick={handleSongsBrandClick}
               aria-current={isSongsMode ? "page" : undefined}
-              className={`inline-flex items-center gap-1 sm:gap-2 rounded-full border px-1.5 sm:px-2.5 py-1 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8] ${
+              className={`inline-flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-full border pl-1.5 pr-2.5 sm:pl-1.5 sm:pr-3.5 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] dark:focus-visible:outline-[#38BDF8] ${
                 isSongsMode
                   ? "border-[#1D4ED8] bg-[#1D4ED8] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#071120] shadow-sm"
                   : "border-[#1b1815]/14 dark:border-white/15 bg-[#faf7f2]/85 dark:bg-white/8 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#1D4ED8] dark:hover:border-[#38BDF8]"
               }`}
             >
               <span
-                className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full border shadow-xs ${
+                className={`inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-xs ring-1 ${
                   isSongsMode
-                    ? "border-white/25 bg-white/15 text-white dark:border-[#071120]/20 dark:bg-[#071120]/12 dark:text-[#071120]"
-                    : "border-[#1b1815]/12 dark:border-white/15 bg-[#E3ECF7] dark:bg-[#13233B] text-[#1D4ED8] dark:text-[#38BDF8]"
+                    ? "ring-white/40 dark:ring-[#071120]/20"
+                    : "ring-black/10 dark:ring-white/15"
                 }`}
               >
-                <Music className="h-3.5 w-3.5" aria-hidden="true" />
+                <img
+                  src={sbnSongsLogoUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-contain"
+                />
               </span>
-              <span className="font-display text-[10.5px] sm:text-sm font-bold tracking-[0.04em] sm:tracking-[0.1em] uppercase">
+              <span className="font-display text-[11px] sm:text-xs font-bold leading-none tracking-[0.05em] sm:tracking-[0.07em] uppercase">
                 <span className="hidden min-[380px]:inline">SBN </span>SONGS
               </span>
             </button>
@@ -335,11 +339,17 @@ export function AppHeader({
               }}
               aria-label={locale === "ml" ? "SBN ലൈവ് പ്രൊജക്ടർ തുറക്കുക" : "Open SBN Live Projector"}
               title={locale === "ml" ? "SBN ലൈവ് (ബൈബിൾ & ഗാനങ്ങൾ)" : "SBN Live — Bible & Song Projection"}
-              className="inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 rounded-full border border-[#c7a46b]/45 bg-[#1b1815] dark:bg-[#f3efe8] px-2 sm:px-3.5 text-[10.5px] sm:text-xs font-bold tracking-[0.03em] sm:tracking-[0.04em] text-[#f4efe6] dark:text-[#1b1815] shadow-xs hover:border-[#d4b47b] hover:opacity-92 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-9 sm:h-10 items-center gap-1.5 sm:gap-2 rounded-full border border-[#c7a46b]/45 bg-[#1b1815] dark:bg-[#f3efe8] pl-1.5 pr-2.5 sm:pl-1.5 sm:pr-3.5 text-[#f4efe6] dark:text-[#1b1815] shadow-xs hover:border-[#d4b47b] hover:opacity-92 whitespace-nowrap shrink-0 cursor-pointer transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
             >
-              <Radio className="h-3.5 w-3.5 text-[#d4b47b] dark:text-[#9a743b] shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">SBN Live</span>
-              <span className="sm:hidden">Live</span>
+              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full bg-[#d4b47b]/18 dark:bg-[#9a743b]/15 text-[#d4b47b] dark:text-[#9a743b] ring-1 ring-[#d4b47b]/30 dark:ring-[#9a743b]/25">
+                <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </span>
+              <span className="font-display text-[11px] sm:text-xs font-bold leading-none tracking-[0.05em] sm:tracking-[0.07em] uppercase hidden sm:inline">
+                SBN Live
+              </span>
+              <span className="font-display text-[11px] font-bold leading-none tracking-[0.05em] uppercase sm:hidden">
+                Live
+              </span>
             </button>
           </div>
         </div>
