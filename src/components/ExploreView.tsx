@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
 import { ExploreHeroShowcase } from "./explore/ExploreHeroShowcase";
+import { RootWordsSection } from "./explore/RootWordsSection";
 import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
 import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
 import { ALL_PATTERN_STUDIES } from "../data/patterns-data";
@@ -70,7 +71,6 @@ import {
   CharacterConstellationSvg,
   ElevationProfileModel,
   ResilientPlateImage,
-  WordMorphologyDiagram,
 } from "./ExploreVisualModels";
 import {
   filterTopicsAndCustoms,
@@ -122,8 +122,6 @@ export function ExploreView({
   const [charTestamentFilter, setCharTestamentFilter] = useState<"ALL" | "OT" | "NT">("ALL");
   const [placeSearch, setPlaceSearch] = useState("");
   const [placeRegionFilter, setPlaceRegionFilter] = useState<string>("all");
-  const [wordFilterKey, setWordFilterKey] = useState(initialVerseKey || "ALL");
-  const [wordLangFilter, setWordLangFilter] = useState<"all" | "hebrew" | "greek">("all");
   const [xrefFilterKey, setXrefFilterKey] = useState(initialVerseKey || "JHN.4.14");
   const [timelinePeriod, setTimelinePeriod] = useState("all");
   const [topicKindFilter, setTopicKindFilter] = useState<TopicKindFilter>("ALL");
@@ -308,23 +306,6 @@ export function ExploreView({
       places: placeMatches,
     };
   }, [searchQuery]);
-
-  const filteredWords = useMemo(() => {
-    let list = ORIGINAL_WORDS_DATA;
-    if (wordLangFilter !== "all") {
-      list = list.filter((w) => w.language === wordLangFilter);
-    }
-    if (wordFilterKey !== "ALL") {
-      const matches = list.filter((w) => w.verseKey === wordFilterKey);
-      if (matches.length > 0) return matches;
-    }
-    return list;
-  }, [wordFilterKey, wordLangFilter]);
-
-  const maxWordOccurrences = useMemo(
-    () => Math.max(1, ...ORIGINAL_WORDS_DATA.map((w) => w.occurrenceCount)),
-    []
-  );
 
   const filteredXrefs = useMemo(() => {
     const matches = CROSS_REFERENCES_DATA.filter((x) => x.fromVerseKey === xrefFilterKey);
@@ -1625,137 +1606,13 @@ export function ExploreView({
             </div>
           )}
 
-          {/* 3. ORIGINAL LANGUAGES EXPLORER */}
+          {/* 3. ROOT WORDS EXPLORER (COMMON-READER-FIRST) */}
           {activeSection === "languages" && (
-            <div className="space-y-6">
-              {/* Museum Manuscript Visual Plate + Language Filter Split */}
-              <div className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid lg:grid-cols-12 items-stretch">
-                <div className="lg:col-span-5 relative min-h-[210px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1b1815]/10 dark:border-white/10">
-                  <ResilientPlateImage
-                    src={EXPLORE_FEATURE_PLATES.languages.imageUrl}
-                    alt={EXPLORE_FEATURE_PLATES.languages.altEn}
-                    className="h-full w-full lg:h-full object-cover"
-                    fallbackTitle="Hebrew & Koine Greek Manuscripts"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-transparent to-transparent"
-                  />
-                  <p className="absolute bottom-3 left-4 right-4 text-[11px] font-semibold text-[#f4efe6] tracking-wide">
-                    {EXPLORE_FEATURE_PLATES.languages.classification}
-                  </p>
-                </div>
-
-                <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-                      {locale === "ml"
-                        ? "ഹീബ്രു & കൊയ്‌നെ ഗ്രീക്ക് പദപഠന ശേഖരം"
-                        : "Hebrew & Koine Greek Morphology"}
-                    </h2>
-                    <p className="text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
-                      {locale === "ml"
-                        ? EXPLORE_FEATURE_PLATES.languages.captionMl
-                        : "Distinguish each term's broad Lexical Range from its specific Contextual Meaning in Scripture."}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
-                      {(
-                        [
-                          { id: "all", label: locale === "ml" ? "എല്ലാം" : `All (${ORIGINAL_WORDS_DATA.length})` },
-                          { id: "hebrew", label: locale === "ml" ? "ഹീബ്രു" : "Hebrew OT" },
-                          { id: "greek", label: locale === "ml" ? "ഗ്രീക്ക്" : "Greek NT" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setWordLangFilter(opt.id)}
-                          className={`rounded-full px-3 py-1 cursor-pointer transition-colors ${
-                            wordLangFilter === opt.id
-                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                              : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <select
-                      aria-label="Filter verse key"
-                      value={wordFilterKey}
-                      onChange={(e) => setWordFilterKey(e.target.value)}
-                      className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
-                    >
-                      <option value="ALL">All Verse Passages</option>
-                      {Array.from(new Set(ORIGINAL_WORDS_DATA.map((w) => w.verseKey))).map((vk) => (
-                        <option key={vk} value={vk}>
-                          {vk}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-5 md:grid-cols-2">
-                {filteredWords.map((w, idx) => (
-                  <article
-                    key={idx}
-                    className="surface-panel rounded-[26px] p-5 sm:p-6 space-y-3.5 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
-                      <div>
-                        <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
-                          {w.verseKey} · {w.language.toUpperCase()} · {w.strongsId}
-                        </p>
-                        <h2
-                          dir={w.language === "greek" ? "ltr" : "rtl"}
-                          className="text-2xl font-bold text-[#9a743b] dark:text-[#d4b47b] mt-1"
-                        >
-                          {w.surfaceForm}
-                        </h2>
-                        <p className="text-sm font-medium text-[#1b1815] dark:text-[#f4efe6]">
-                          {w.transliteration} <span className="text-[#6b6257] dark:text-[#a99f92]">/{w.pronunciation}/</span>
-                        </p>
-                      </div>
-                      <div className="text-right text-xs font-mono-tabular tabular-nums text-[#6b6257] dark:text-[#a99f92]">
-                        <div>{w.partOfSpeech}</div>
-                        <div>{w.occurrenceCount}× in Scripture</div>
-                      </div>
-                    </div>
-
-                    {/* Root -> Lemma -> Surface Form Visual Model */}
-                    <WordMorphologyDiagram
-                      locale={locale}
-                      word={w}
-                      maxOccurrences={maxWordOccurrences}
-                    />
-
-                    <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
-                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">Grammar:</strong>{" "}
-                      {locale === "ml" ? w.morphologyHumanMl : w.morphologyHumanEn} ({w.morphologyCode})
-                    </p>
-
-                    <div className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-3.5 space-y-1.5 text-sm text-[#1b1815] dark:text-[#e5ded3]">
-                      <p>
-                        <strong className="text-[#9a743b] dark:text-[#d4b47b]">Lexical Range:</strong>{" "}
-                        {locale === "ml" ? w.lexicalMeaningMl : w.lexicalMeaningEn}
-                      </p>
-                      <p>
-                        <strong className="text-[#3a5a40] dark:text-[#a3c9a8]">Contextual Sense:</strong>{" "}
-                        {locale === "ml" ? w.contextualMeaningMl : w.contextualMeaningEn}
-                      </p>
-                    </div>
-
-                    <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">{w.lexiconSource}</p>
-                  </article>
-                ))}
-              </div>
-            </div>
+            <RootWordsSection
+              locale={locale}
+              initialVerseKey={initialVerseKey}
+              onOpenVerseKey={openVerseKeyRef}
+            />
           )}
 
           {/* 4. CROSS-REFERENCE EXPLORER WITH VISUAL ARCS */}
@@ -1921,12 +1778,35 @@ export function ExploreView({
 
               {/* Interactive Horizontal Chronological Milestone Ribbon */}
               <div className="glass-card rounded-[26px] p-5 overflow-x-auto">
-                <div className="relative min-w-[660px] flex items-start justify-between gap-4 pt-3 pb-1">
+                <div className="relative min-w-max flex items-start justify-between gap-4 pt-3 pb-1 px-2">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute top-[21px] left-6 right-6 h-0.5 bg-gradient-to-r from-[#c7a46b]/70 via-[#9a743b]/60 to-[#4f6f52]/75"
                   />
-                  {TIMELINE_EVENTS.map((ev) => {
+                  {(timelinePeriod === "all"
+                    ? TIMELINE_EVENTS.filter((ev) =>
+                        [
+                          "tl-pat-creation",
+                          "tl-1",
+                          "tl-pat-joseph-egypt",
+                          "tl-2",
+                          "tl-exo-jordan-jericho",
+                          "tl-3",
+                          "tl-mon-solomon-temple",
+                          "tl-mon-fall-samaria",
+                          "tl-4",
+                          "tl-exi-second-temple",
+                          "tl-exi-herod-temple",
+                          "tl-jes-birth",
+                          "tl-6",
+                          "tl-ch-pentecost",
+                          "tl-7",
+                          "tl-ch-fall-jerusalem",
+                          "tl-ch-revelation-patmos",
+                        ].includes(ev.id)
+                      )
+                    : TIMELINE_EVENTS.filter((ev) => ev.period === timelinePeriod)
+                  ).map((ev) => {
                     const isActive = timelinePeriod === ev.period || timelinePeriod === "all";
                     return (
                       <button
@@ -1937,7 +1817,7 @@ export function ExploreView({
                             prev === ev.period ? "all" : ev.period
                           )
                         }
-                        className={`relative flex-1 min-w-[100px] flex flex-col items-center text-center group cursor-pointer transition-opacity ${
+                        className={`relative shrink-0 w-[112px] flex flex-col items-center text-center group cursor-pointer transition-opacity ${
                           isActive ? "opacity-100" : "opacity-45 hover:opacity-80"
                         }`}
                       >
@@ -1948,7 +1828,7 @@ export function ExploreView({
                               : "bg-[#c7a46b]"
                           }`}
                         />
-                        <span className="mt-2 font-mono-tabular text-[11px] font-bold text-[#9a743b] dark:text-[#d4b47b]">
+                        <span className="mt-2 font-mono-tabular text-[11px] font-bold text-[#9a743b] dark:text-[#d4b47b] line-clamp-1">
                           {ev.dateDisplay}
                         </span>
                         <span className="mt-0.5 text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] line-clamp-2 leading-tight">

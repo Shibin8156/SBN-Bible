@@ -392,11 +392,11 @@ export function WordMorphologyDiagram({
 
   return (
     <div className="space-y-2.5">
-      {/* 3-Step Visual Root -> Lemma -> Surface Flow */}
+      {/* 3-Step Visual Root -> Dictionary Form -> In This Verse Flow */}
       <div className="grid grid-cols-3 gap-2 rounded-[16px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/85 dark:bg-[#1c1916]/85 p-2.5 text-center">
         <div className="space-y-0.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-            {locale === "ml" ? "മൂലപദം" : "Root"}
+            {locale === "ml" ? "മൂലപദം" : "Root Idea"}
           </p>
           <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#9a743b] dark:text-[#d4b47b]">
             {word.root || word.lemma}
@@ -404,7 +404,7 @@ export function WordMorphologyDiagram({
         </div>
         <div className="border-x border-[#1b1815]/10 dark:border-white/10 space-y-0.5 px-1">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-            {locale === "ml" ? "അടിസ്ഥാന രൂപം" : "Lemma"}
+            {locale === "ml" ? "അടിസ്ഥാന രൂപം" : "Dictionary Form"}
           </p>
           <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#1b1815] dark:text-[#f4efe6]">
             {word.lemma}
@@ -412,7 +412,7 @@ export function WordMorphologyDiagram({
         </div>
         <div className="space-y-0.5">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
-            {locale === "ml" ? "വാക്യരൂപം" : "Text Form"}
+            {locale === "ml" ? "വാക്യരൂപം" : "In This Verse"}
           </p>
           <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#3a5a40] dark:text-[#a3c9a8]">
             {word.surfaceForm}

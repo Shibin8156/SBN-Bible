@@ -2,8 +2,11 @@ import type { EpistemicLevel } from "../types/bible";
 export type { BookEncyclopediaItem } from "../types/book-encyclopedia";
 import { ALL_66_BOOKS_ENCYCLOPEDIA } from "./books-encyclopedia-66.ts";
 import { EXTRA_CHARACTERS_DATA } from "./encyclopedia-extra-characters.ts";
+import { CHARACTERS_100_EXPANSION } from "./encyclopedia-characters-100.ts";
 import { EXTRA_PLACES_DATA } from "./encyclopedia-extra-places.ts";
 import { EXTRA_TOPICS_CUSTOMS_DATA } from "./encyclopedia-extra-topics.ts";
+import { TOPICS_CUSTOMS_100_EXPANSION } from "./encyclopedia-topics-100.ts";
+import { TIMELINE_EVENTS_100_EXPANSION } from "./encyclopedia-timeline-100.ts";
 
 export const BOOK_ENCYCLOPEDIA = ALL_66_BOOKS_ENCYCLOPEDIA;
 
@@ -4038,6 +4041,7 @@ export const CHARACTERS_DATA: CharacterProfile[] = [
     ],
   },
   ...EXTRA_CHARACTERS_DATA,
+  ...CHARACTERS_100_EXPANSION,
 ];
 
 export interface PlaceEvent {
@@ -5683,7 +5687,7 @@ export interface TimelineEventData {
   verseRefs: string[];
 }
 
-export const TIMELINE_EVENTS: TimelineEventData[] = [
+const BASE_TIMELINE_EVENTS: TimelineEventData[] = [
   {
     id: "tl-1",
     period: "patriarchs",
@@ -5774,8 +5778,13 @@ export const TIMELINE_EVENTS: TimelineEventData[] = [
     dateDisplay: "c. 53–57 CE",
     confidence: "Historical Fact",
     verseRefs: ["ACT.18.12", "1CO.13.1", "ROM.1.7"],
-  }
+  },
 ];
+
+export const TIMELINE_EVENTS: TimelineEventData[] = [
+  ...BASE_TIMELINE_EVENTS,
+  ...TIMELINE_EVENTS_100_EXPANSION,
+].sort((a, b) => a.dateSort - b.dateSort);
 
 export interface TopicCustomItem {
   id: string;
@@ -5945,6 +5954,7 @@ export const TOPICS_CUSTOMS_DATA: TopicCustomItem[] = [
     keyVerses: ["ISA.25.8", "1CO.15.20", "REV.21.1"],
   },
   ...EXTRA_TOPICS_CUSTOMS_DATA,
+  ...TOPICS_CUSTOMS_100_EXPANSION,
 ];
 
 export interface VisualGalleryPlate {

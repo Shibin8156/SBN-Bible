@@ -501,14 +501,17 @@ export function ProjectorSettingsModal({
                       {isMl ? "ഒറ്റ ക്ലിക്കിൽ മാറ്റുക" : "1-click presentation bundles"}
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {PROJECTOR_THEME_PRESETS.map((preset) => {
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {PROJECTOR_THEME_PRESETS.map((preset, idx) => {
                       const isMatch =
                         projectorState.backdrop === preset.patch.backdrop &&
                         projectorState.fontFamily === preset.patch.fontFamily &&
                         projectorState.layoutPosition === preset.patch.layoutPosition &&
                         Boolean(projectorState.uppercaseLyrics) ===
                           Boolean(preset.patch.uppercaseLyrics);
+                      const spanLast =
+                        PROJECTOR_THEME_PRESETS.length % 2 === 1 &&
+                        idx === PROJECTOR_THEME_PRESETS.length - 1;
                       return (
                         <button
                           key={preset.id}
@@ -516,6 +519,8 @@ export function ProjectorSettingsModal({
                           data-testid={`projector-preset-${preset.id}`}
                           onClick={() => handleApplyPreset(preset.id)}
                           className={`group flex items-center gap-2.5 rounded-xl border p-2.5 text-left cursor-pointer transition-all ${
+                            spanLast ? "sm:col-span-2" : ""
+                          } ${
                             isMatch
                               ? "border-[#d4b47b] bg-[#d4b47b]/12"
                               : "border-white/[0.08] bg-[#121622] hover:border-white/25"
@@ -538,10 +543,10 @@ export function ProjectorSettingsModal({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-white truncate">
+                            <p className="text-xs font-bold text-white leading-tight">
                               {isMl ? preset.nameMl : preset.nameEn}
                             </p>
-                            <p className="text-[10px] text-zinc-400 truncate mt-0.5">
+                            <p className="text-[10.5px] text-zinc-400 leading-snug mt-0.5">
                               {isMl ? preset.subtitleMl : preset.subtitleEn}
                             </p>
                           </div>

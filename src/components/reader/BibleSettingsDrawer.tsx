@@ -659,10 +659,22 @@ export function BibleSettingsDrawer({
                                   Aa
                                 </span>
                                 {active && (
-                                  <Check
-                                    className="h-3 w-3"
-                                    style={{ color: preset.accentHex }}
-                                  />
+                                  <span
+                                    className="inline-flex h-4 w-4 items-center justify-center rounded-full shadow-xs"
+                                    style={{
+                                      backgroundColor: preset.splitBg
+                                        ? "#d4b47b"
+                                        : preset.accentHex,
+                                      color:
+                                        preset.splitBg ||
+                                        preset.accentHex === "#d4b47b" ||
+                                        preset.accentHex === "#85b2d9"
+                                          ? "#141210"
+                                          : "#ffffff",
+                                    }}
+                                  >
+                                    <Check className="h-2.5 w-2.5 stroke-[2.8]" />
+                                  </span>
                                 )}
                               </div>
                               <div className="space-y-1 opacity-45">
@@ -715,7 +727,7 @@ export function BibleSettingsDrawer({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3">
                       <div className="space-y-1.5">
                         <span className="block text-[11px] font-semibold text-[#6b6257] dark:text-[#a89f93]">
                           {isMl ? "പശ്ചാത്തല നിറം" : "Background Surface"}

@@ -55,6 +55,12 @@ export interface VerseEntry {
   sectionHeading?: string;
 }
 
+export type RootWordTopic =
+  | "gods_heart"
+  | "daily_life"
+  | "creation_spirit"
+  | "worship_promise";
+
 export interface OriginalWordEntry {
   verseKey: string;
   wordPosition: number;
@@ -75,6 +81,21 @@ export interface OriginalWordEntry {
   contextualMeaningMl: string;
   occurrenceCount: number;
   lexiconSource: string;
+  // Common-reader-first fields
+  commonWordEn?: string;
+  commonWordMl?: string;
+  shortMeaningEn?: string;
+  shortMeaningMl?: string;
+  simpleMeaningEn?: string;
+  simpleMeaningMl?: string;
+  wordPictureEn?: string;
+  wordPictureMl?: string;
+  verseSnippetEn?: string;
+  verseSnippetMl?: string;
+  englishConnectionEn?: string;
+  englishConnectionMl?: string;
+  topic?: RootWordTopic;
+  relatedStrongIds?: string[];
 }
 
 export interface CrossReferenceEntry {

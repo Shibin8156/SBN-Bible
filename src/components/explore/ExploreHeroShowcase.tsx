@@ -542,7 +542,7 @@ export function ExploreHeroShowcase({
           ref={tabBarRef}
           role="tablist"
           aria-label={isMl ? "ഗവേഷണ വിഭാഗങ്ങൾ" : "Explore sections"}
-          className="grid grid-cols-3 sm:grid-cols-4 md:flex md:flex-1 md:flex-nowrap items-center md:justify-between gap-1 md:gap-0.5 w-full md:overflow-x-auto no-scrollbar"
+          className="grid grid-cols-3 sm:grid-cols-4 md:flex md:flex-1 md:flex-nowrap items-center md:justify-start gap-1 md:gap-1 w-full md:overflow-x-auto no-scrollbar"
         >
           {sectionTabs.map((tab) => {
             const isActive = activeSection === tab.id;
@@ -555,7 +555,7 @@ export function ExploreHeroShowcase({
                 type="button"
                 data-testid={`explore-tab-${tab.id}`}
                 onClick={() => onChangeSection(tab.id)}
-                className={`relative inline-flex items-center justify-center md:justify-start gap-1 sm:gap-1.5 rounded-xl md:rounded-full px-2 sm:px-3 py-2 md:py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
+                className={`relative inline-flex items-center justify-center md:justify-start gap-1 sm:gap-1.5 rounded-xl md:rounded-full px-2 sm:px-3 py-2 md:py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 md:shrink-0 cursor-pointer transition-colors ${
                   isActive
                     ? "text-[#1b1815]"
                     : "text-[#d6cec2] hover:text-white"
@@ -574,7 +574,7 @@ export function ExploreHeroShowcase({
                   }`}
                   aria-hidden="true"
                 />
-                <span className="relative z-10 truncate">{tab.label}</span>
+                <span className="relative z-10 truncate md:overflow-visible">{tab.label}</span>
               </button>
             );
           })}

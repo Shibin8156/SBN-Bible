@@ -251,8 +251,8 @@ export function ChapterLeftMarginPanel({
         <section className="rounded-[18px] border border-[#9a4a31]/16 dark:border-[#e08d72]/18 bg-[#fbf6f3]/92 dark:bg-[#1e1715]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
           <SectionHeading
             icon={Languages}
-            eyebrow={locale === "ml" ? "മൂലഭാഷാ പഠനം" : "Original Lexicon"}
-            title={locale === "ml" ? "ഹീബ്രു / ഗ്രീക്ക് പദങ്ങൾ" : "Key Hebrew & Greek Words"}
+            eyebrow={locale === "ml" ? "മൂലപദ പഠനം" : "Root Words"}
+            title={locale === "ml" ? "വാക്കുകളുടെ ആഴമായ അർത്ഥം" : "Everyday Word Roots"}
             accentClass="text-[#94422a] dark:text-[#e79d84]"
           />
 
@@ -262,6 +262,14 @@ export function ChapterLeftMarginPanel({
               const isSameChapter =
                 parts[0] === book.id && parseInt(parts[1] || "0", 10) === chapter;
               const vNum = parseInt(parts[2] || "1", 10);
+              const commonTitle =
+                locale === "ml"
+                  ? word.commonWordMl || word.commonWordEn || word.transliteration
+                  : word.commonWordEn || word.commonWordMl || word.transliteration;
+              const shortDesc =
+                locale === "ml"
+                  ? word.shortMeaningMl || word.simpleMeaningMl || word.contextualMeaningMl
+                  : word.shortMeaningEn || word.simpleMeaningEn || word.contextualMeaningEn;
 
               return (
                 <div
@@ -269,18 +277,21 @@ export function ChapterLeftMarginPanel({
                   className="rounded-xl border border-[#9a4a31]/12 dark:border-[#e08d72]/14 bg-[#f7efe9]/70 dark:bg-white/[0.03] p-2.5 space-y-1"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-base font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-wide">
-                      {word.surfaceForm}
+                    <span className="font-display text-sm font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                      {commonTitle}
                     </span>
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[#94422a] dark:text-[#e79d84]">
-                      {word.strongsId}
+                    <span className="text-[11px] font-medium text-[#94422a] dark:text-[#e79d84] shrink-0">
+                      {word.transliteration.split(" ")[0]}
                     </span>
                   </div>
-                  <p className="text-[11px] font-medium text-[#6b6257] dark:text-[#a99f92]">
-                    {word.transliteration} · {word.partOfSpeech}
-                  </p>
                   <p className="text-xs text-[#3b342d] dark:text-[#dfd8ce] leading-relaxed">
-                    {locale === "ml" ? word.contextualMeaningMl : word.contextualMeaningEn}
+                    {shortDesc}
+                  </p>
+                  <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                    <span dir={word.language === "greek" ? "ltr" : "rtl"} className="font-semibold">
+                      {word.lemma}
+                    </span>{" "}
+                    · {word.pronunciation}
                   </p>
                   <div className="pt-1 flex items-center justify-between gap-2">
                     {isSameChapter ? (
@@ -301,7 +312,7 @@ export function ChapterLeftMarginPanel({
                       onClick={() => onOpenOriginalLang(word.verseKey)}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <span>{locale === "ml" ? "നിഘണ്ടു" : "Word Study"}</span>
+                      <span>{locale === "ml" ? "വിശദമായി" : "See Meaning"}</span>
                       <ArrowUpRight className="h-3 w-3" />
                     </button>
                   </div>

@@ -2606,7 +2606,7 @@ export function BibleReaderView({
                 setShowVersionsSheet(false);
               }}
               aria-expanded={showSettings}
-              aria-label={copy.settings}
+              aria-label={locale === "ml" ? "ക്രമീകരണം" : "Settings"}
               title={locale === "ml" ? "ബൈബിൾ ക്രമീകരണങ്ങൾ" : "Reader Settings Studio"}
               className={`inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-2.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                 showSettings

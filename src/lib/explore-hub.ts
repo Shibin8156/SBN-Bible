@@ -63,10 +63,10 @@ export const EXPLORE_MODULE_META: ExploreModuleMeta[] = [
     id: "languages",
     index: "03",
     featuredTier: "bento",
-    subtitleEn: "Hebrew & Koine Greek roots, lemmas, and lexical frequency.",
-    subtitleMl: "ഹീബ്രു, ഗ്രീക്ക് മൂലപദങ്ങളും അർത്ഥവിശകലനവും.",
+    subtitleEn: "Everyday Bible words and what they really mean in Hebrew & Greek.",
+    subtitleMl: "പരിചിതമായ ബൈബിൾ വാക്കുകളുടെ ലളിതമായ ഹീബ്രു-ഗ്രീക്ക് അർത്ഥങ്ങൾ.",
     countSuffixEn: "Words",
-    countSuffixMl: "പദങ്ങൾ",
+    countSuffixMl: "വാക്കുകൾ",
     accentHex: "#6f8db8",
   },
   {

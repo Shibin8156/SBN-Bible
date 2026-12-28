@@ -41,12 +41,12 @@ export interface ExploreVisualPlate {
 export const EXPLORE_FEATURE_PLATES = {
   languages: {
     imageUrl: languagesLexiconImg,
-    classification: "Lexical Manuscript Study",
+    classification: "Hebrew & Greek Word Roots",
     altEn: "Ancient Hebrew parchment scroll beside a Koine Greek papyrus codex leaf with brass loupe",
     captionEn:
-      "Hebrew Old Testament parchment traditions paired with Koine Greek New Testament papyrus manuscripts.",
+      "Simple meanings behind familiar Old and New Testament words.",
     captionMl:
-      "പഴയനിയമ ഹീബ്രു തുകൽച്ചുരുളുകളും പുതിയനിയമ കൊയ്‌നെ ഗ്രീക്ക് പാപ്പിറസ് കൈയെഴുത്തുപ്രതികളും.",
+      "പഴയതും പുതിയതുമായ നിയമങ്ങളിലെ പരിചിതമായ വാക്കുകളുടെ ലളിതമായ അർത്ഥങ്ങൾ.",
   },
   patterns: {
     imageUrl: covenantScrollImg,

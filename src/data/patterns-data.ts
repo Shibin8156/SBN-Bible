@@ -2,11 +2,15 @@ import type { PatternStudy } from "../types/patterns";
 import { PATTERNS_STUDIES_A } from "./patterns-studies-a";
 import { PATTERNS_STUDIES_B } from "./patterns-studies-b";
 import { PATTERNS_STUDIES_C } from "./patterns-studies-c";
+import { PATTERNS_STUDIES_100_A } from "./patterns-studies-100a";
+import { PATTERNS_STUDIES_100_B } from "./patterns-studies-100b";
 
 export const ALL_PATTERN_STUDIES: PatternStudy[] = [
   ...PATTERNS_STUDIES_A,
   ...PATTERNS_STUDIES_B,
   ...PATTERNS_STUDIES_C,
+  ...PATTERNS_STUDIES_100_A,
+  ...PATTERNS_STUDIES_100_B,
 ];
 
 export function getPatternStudyById(id: string): PatternStudy | undefined {
