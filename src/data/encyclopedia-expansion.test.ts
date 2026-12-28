@@ -40,14 +40,24 @@ test("CHARACTERS_DATA expansion has unique IDs, bilingual copy, and valid local 
 });
 
 test("PLACES_DATA expansion has unique IDs, valid lat/lon coordinates, and existing images", () => {
-  assert.ok(PLACES_DATA.length >= 56, `Expected >= 56 places, got ${PLACES_DATA.length}`);
+  assert.equal(PLACES_DATA.length, 100, `Expected 100 places, got ${PLACES_DATA.length}`);
   const ids = new Set<string>();
+  const characterIds = new Set(CHARACTERS_DATA.map((c) => c.id));
   for (const p of PLACES_DATA) {
     assert.ok(!ids.has(p.id), `Duplicate place id: ${p.id}`);
     ids.add(p.id);
     assert.ok(p.ancientNameEn.trim() && p.ancientNameMl.trim(), `Missing bilingual name on ${p.id}`);
+    assert.ok(p.contextEn.trim() && p.contextMl.trim(), `Missing bilingual context on ${p.id}`);
+    assert.ok(p.significanceEn.trim() && p.significanceMl.trim(), `Missing bilingual significance on ${p.id}`);
+    assert.ok(p.keyEvents.length > 0, `Missing keyEvents on ${p.id}`);
+    assert.ok(p.keyVerses.length > 0, `Missing keyVerses on ${p.id}`);
     assert.ok(Number.isFinite(p.lat) && p.lat >= -90 && p.lat <= 90, `Invalid lat on ${p.id}`);
     assert.ok(Number.isFinite(p.lon) && p.lon >= -180 && p.lon <= 180, `Invalid lon on ${p.id}`);
+    for (const person of p.associatedPeople) {
+      if (person.characterId) {
+        assert.ok(characterIds.has(person.characterId), `Unknown characterId ${person.characterId} on place ${p.id}`);
+      }
+    }
     if (p.imageUrl.startsWith("/src/")) {
       const fullPath = path.resolve(ROOT_DIR, p.imageUrl.slice(1));
       assert.ok(fs.existsSync(fullPath), `Missing image asset ${p.imageUrl} for place ${p.id}`);

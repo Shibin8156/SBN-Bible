@@ -4,6 +4,7 @@ import { ALL_66_BOOKS_ENCYCLOPEDIA } from "./books-encyclopedia-66.ts";
 import { EXTRA_CHARACTERS_DATA } from "./encyclopedia-extra-characters.ts";
 import { CHARACTERS_100_EXPANSION } from "./encyclopedia-characters-100.ts";
 import { EXTRA_PLACES_DATA } from "./encyclopedia-extra-places.ts";
+import { MORE_PLACES_DATA } from "./encyclopedia-more-places.ts";
 import { EXTRA_TOPICS_CUSTOMS_DATA } from "./encyclopedia-extra-topics.ts";
 import { TOPICS_CUSTOMS_100_EXPANSION } from "./encyclopedia-topics-100.ts";
 import { TIMELINE_EVENTS_100_EXPANSION } from "./encyclopedia-timeline-100.ts";
@@ -5671,6 +5672,7 @@ export const PLACES_DATA: PlaceData[] = [
     keyVerses: ["REV.2.8", "REV.2.9", "REV.2.10"],
   },
   ...EXTRA_PLACES_DATA,
+  ...MORE_PLACES_DATA,
 ];
 
 export interface TimelineEventData {
