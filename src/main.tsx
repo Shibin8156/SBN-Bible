@@ -3,7 +3,14 @@ import App from "./App.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { initScriptureServiceWorker } from "./lib/pwa-scripture-cache.ts";
 import { initPWAInstallListener } from "./hooks/usePWAInstall.ts";
+import { tryAutoReloadOnceForStaleChunk } from "./lib/lazy-import.ts";
 import "./index.css";
+
+// Automatically recover once if the browser holds stale Vite dep hashes or outdated chunks
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  tryAutoReloadOnceForStaleChunk();
+});
 
 // Global Maps Platform quota & auth listeners at module root before render
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {

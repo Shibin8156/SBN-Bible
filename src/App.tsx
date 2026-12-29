@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Languages, Moon, Sun } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
@@ -24,43 +24,50 @@ import { AppHeader } from "./components/AppHeader";
 import { HomeView } from "./components/HomeView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { PWAInstallButton } from "./components/PWAInstallButton";
+import { lazyWithRetry, retryDynamicImport } from "./lib/lazy-import";
 
-const BibleReaderView = lazy(() =>
-  import("./components/BibleReaderView").then((m) => ({ default: m.BibleReaderView }))
+const loadBibleReaderModule = () => import("./components/BibleReaderView");
+
+const BibleReaderView = lazyWithRetry(loadBibleReaderModule, (m) => m.BibleReaderView);
+const StudyMentorView = lazyWithRetry(
+  () => import("./components/StudyMentorView"),
+  (m) => m.StudyMentorView
 );
-const StudyMentorView = lazy(() =>
-  import("./components/StudyMentorView").then((m) => ({ default: m.StudyMentorView }))
+const ExploreView = lazyWithRetry(
+  () => import("./components/ExploreView"),
+  (m) => m.ExploreView
 );
-const ExploreView = lazy(() =>
-  import("./components/ExploreView").then((m) => ({ default: m.ExploreView }))
+const BibleAtlasView = lazyWithRetry(
+  () => import("./components/BibleAtlasView"),
+  (m) => m.BibleAtlasView
 );
-const BibleAtlasView = lazy(() =>
-  import("./components/BibleAtlasView").then((m) => ({ default: m.BibleAtlasView }))
+const BiblicalMeasurementsView = lazyWithRetry(
+  () => import("./components/BiblicalMeasurementsView"),
+  (m) => m.BiblicalMeasurementsView
 );
-const BiblicalMeasurementsView = lazy(() =>
-  import("./components/BiblicalMeasurementsView").then((m) => ({
-    default: m.BiblicalMeasurementsView,
-  }))
+const SacredSanctuary3DView = lazyWithRetry(
+  () => import("./components/SacredSanctuary3DView"),
+  (m) => m.SacredSanctuary3DView
 );
-const SacredSanctuary3DView = lazy(() =>
-  import("./components/SacredSanctuary3DView").then((m) => ({ default: m.SacredSanctuary3DView }))
+const SongsView = lazyWithRetry(
+  () => import("./components/SongsView"),
+  (m) => m.SongsView
 );
-const SongsView = lazy(() =>
-  import("./components/SongsView").then((m) => ({ default: m.SongsView }))
+const ProjectorScreen = lazyWithRetry(
+  () => import("./components/ProjectorScreen"),
+  (m) => m.ProjectorScreen
 );
-const ProjectorScreen = lazy(() =>
-  import("./components/ProjectorScreen").then((m) => ({ default: m.ProjectorScreen }))
+const RemoteControllerView = lazyWithRetry(
+  () => import("./components/RemoteControllerView"),
+  (m) => m.RemoteControllerView
 );
-const RemoteControllerView = lazy(() =>
-  import("./components/RemoteControllerView").then((m) => ({ default: m.RemoteControllerView }))
+const LibraryView = lazyWithRetry(
+  () => import("./components/LibraryView"),
+  (m) => m.LibraryView
 );
-const LibraryView = lazy(() =>
-  import("./components/LibraryView").then((m) => ({ default: m.LibraryView }))
-);
-const WorshipProjectorStudio = lazy(() =>
-  import("./components/WorshipProjectorStudio").then((m) => ({
-    default: m.WorshipProjectorStudio,
-  }))
+const WorshipProjectorStudio = lazyWithRetry(
+  () => import("./components/WorshipProjectorStudio"),
+  (m) => m.WorshipProjectorStudio
 );
 import {
   resolveSongsHeaderActiveTab,
@@ -106,6 +113,15 @@ function getInitialSongsCounts(): SongsNavCounts {
 
 export default function App() {
   useMalayalamFont();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void retryDynamicImport(loadBibleReaderModule, {
+        retryDelaysMs: [400],
+        onPermanentDynamicError: () => false,
+      }).catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, []);
   const isProjectorWindow =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("projector") === "1";

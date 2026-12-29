@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { isDynamicImportError, tryAutoReloadOnceForStaleChunk } from "../lib/lazy-import";
 
 interface Props {
   children: ReactNode;
@@ -21,15 +22,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Bible Explorer caught error:", error, info);
+    if (isDynamicImportError(error)) {
+      tryAutoReloadOnceForStaleChunk();
+    }
   }
 
   private isDynamicImportError(): boolean {
-    const msg = this.state.errorMessage;
-    return (
-      msg.includes("Failed to fetch dynamically imported module") ||
-      msg.includes("Importing a module script failed") ||
-      msg.includes("Loading chunk")
-    );
+    return isDynamicImportError(this.state.errorMessage);
   }
 
   private handleReload = () => {
