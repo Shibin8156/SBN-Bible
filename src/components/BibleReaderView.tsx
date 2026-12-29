@@ -407,6 +407,7 @@ export function BibleReaderView({
   playbackModeRef.current = playbackMode;
   const pendingAutoPlayRef = useRef(false);
   const pendingStartVerseRef = useRef<number | null>(null);
+  const autoAdvancedTargetRef = useRef<{ bookId: string; chapter: number } | null>(null);
   const statusNoticeTimerRef = useRef<number | null>(null);
   const continuousPlayerRef = useRef<ContinuousAudioPlayer | null>(null);
   const mediaSessionRef = useRef<AudioMediaSessionController | null>(null);
@@ -955,6 +956,9 @@ export function BibleReaderView({
   // Preserve the lock-screen audio session when auto-advancing to the next chapter.
   useEffect(() => {
     return () => {
+      if (autoAdvancedTargetRef.current) {
+        return;
+      }
       if (pendingAutoPlayRef.current) {
         stopAudioPlayback(false, true);
       } else {
@@ -964,8 +968,37 @@ export function BibleReaderView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentBook.id, chapter, primaryId]);
 
-  // Seamlessly resume audio after Auto-Next Chapter or Resume Bookmark navigation
+  // Seamlessly resume or sync metadata after Auto-Next Chapter / Resume Bookmark navigation
   useEffect(() => {
+    const autoTarget = autoAdvancedTargetRef.current;
+    if (
+      autoTarget &&
+      autoTarget.bookId.toUpperCase() === currentBook.id.toUpperCase() &&
+      autoTarget.chapter === chapter &&
+      continuousPlayerRef.current?.isDirectStreamingChapter(currentBook.id, chapter)
+    ) {
+      if (!loading) {
+        autoAdvancedTargetRef.current = null;
+        const verseList = versesByTrans[primaryId] || [];
+        continuousPlayerRef.current.syncChapterMetadataForStream({
+          bookId: currentBook.id,
+          chapter,
+          translationId: primaryId,
+          verses: verseList,
+          nextChapter: nextChapterTarget
+            ? {
+                bookId: nextChapterTarget.book.id,
+                bookSlug: nextChapterTarget.book.slug,
+                chapter: nextChapterTarget.chapter,
+                translationId: primaryId,
+              }
+            : null,
+          playbackMode: playbackModeRef.current,
+        });
+      }
+      return;
+    }
+
     if (!pendingAutoPlayRef.current || loading) return;
     const verseList = versesByTrans[primaryId] || [];
     if (verseList.length === 0) return;
@@ -978,7 +1011,7 @@ export function BibleReaderView({
         : 0;
     startSpeechFromIndex(startIdx, speechRateRef.current, audioPrefsRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, currentBook.id, chapter, primaryId, versesByTrans]);
+  }, [loading, currentBook.id, chapter, primaryId, versesByTrans, nextChapterTarget]);
 
   // Load personal bookmarks and highlights
   useEffect(() => {
@@ -1713,9 +1746,20 @@ export function BibleReaderView({
     const effectiveRate = rateOverride ?? speechRateRef.current;
     const effectivePrefs = prefsOverride ?? audioPrefsRef.current;
     const lang: "en" | "ml" = primaryId.startsWith("ml") ? "ml" : "en";
+    const meta = metaByTrans[primaryId];
+    const isClientOnlyTranslation = Boolean(
+      meta?.requiresLicenseOrImport ||
+        (meta?.sourceNote && /import|indexeddb/i.test(meta.sourceNote))
+    );
 
-    stopAudioPlayback(false, true);
+    autoAdvancedTargetRef.current = null;
+    if (audioPauseTimerRef.current !== null) {
+      window.clearTimeout(audioPauseTimerRef.current);
+      audioPauseTimerRef.current = null;
+    }
+    window.speechSynthesis?.cancel();
     speechCancelledRef.current = false;
+    setPreviewingVoiceId(null);
     setAudioDockDismissed(false);
     setUsingDeviceFallback(false);
     setAudioFallbackNotice(null);
@@ -1735,11 +1779,22 @@ export function BibleReaderView({
       verses: verseList,
       bookId: currentBook.id,
       chapter,
+      translationId: primaryId,
+      isClientOnlyTranslation,
       language: lang,
       locale,
       prefs: effectivePrefs,
       rate: effectiveRate,
       startFromVerse: startVerseNum,
+      playbackMode: playbackModeRef.current,
+      nextChapter: nextChapterTarget
+        ? {
+            bookId: nextChapterTarget.book.id,
+            bookSlug: nextChapterTarget.book.slug,
+            chapter: nextChapterTarget.chapter,
+            translationId: primaryId,
+          }
+        : null,
       callbacks: {
         onLoadingChange: (isLoading) => {
           if (speechCancelledRef.current) return;
@@ -1772,6 +1827,17 @@ export function BibleReaderView({
           if (speechCancelledRef.current) return;
           setSpeaking(true);
           mediaSessionRef.current?.updatePlaybackState("playing");
+        },
+        onAutoAdvanceChapter: (next) => {
+          if (speechCancelledRef.current) return;
+          autoAdvancedTargetRef.current = {
+            bookId: next.bookId,
+            chapter: next.chapter,
+          };
+          setSpeakingVerse(1);
+          setAudioLoading(true);
+          setSpeaking(true);
+          onChangeLocation(next.bookSlug, next.chapter);
         },
         onComplete: () => {
           if (speechCancelledRef.current) return;
@@ -1926,6 +1992,7 @@ export function BibleReaderView({
   function handleChangePlaybackMode(nextMode: AudioPlaybackMode) {
     setPlaybackMode(nextMode);
     playbackModeRef.current = nextMode;
+    continuousPlayerRef.current?.setPlaybackMode(nextMode);
     setAudioPrefs((prev) => ({
       ...prev,
       autoNextChapter: nextMode === "auto-next",

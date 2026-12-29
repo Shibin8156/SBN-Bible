@@ -4,6 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
@@ -62,15 +63,20 @@ import { getNkjvChapter } from "./src/lib/nkjv-bible-store.ts";
 import { parseApiBibleChapterPayload } from "./src/lib/bsi-bible-parser.ts";
 import { getDeepRelatedVerses } from "./src/lib/cross-ref-store.ts";
 import {
+  buildChapterAudioChunks,
   buildVerseNarrationStyle,
+  CHAPTER_CHUNK_GAP_SECONDS,
   isDailyQuotaError,
   isRateLimitError,
   parseRetryDelayMs,
   stripWavHeaderIfPresent,
+  validateChapterStreamQuery,
   validateTtsRequest,
   validateTtsStreamRequest,
   VERSE_MOOD_LABELS,
   wrapInt16PcmAsWav,
+  type AudioBibleLanguage,
+  type AudioReadingTone,
   type AudioVoiceId,
   type VerseMood,
 } from "./src/lib/audio-bible.ts";
@@ -1645,6 +1651,206 @@ app.post("/api/audio/tts", async (req, res) => {
   }
 });
 
+const STREAM_TTS_CANDIDATES: ReadonlyArray<{
+  model: string;
+  mode: "interactions" | "sse";
+}> = [
+  { model: "gemini-3.8-flash-tts", mode: "interactions" },
+  { model: "gemini-3.8-flash-lite-tts", mode: "interactions" },
+  { model: "gemini-3.1-flash-tts-preview", mode: "sse" },
+  { model: "gemini-2.5-flash-preview-tts", mode: "sse" },
+];
+
+function buildTtsStreamCacheKey(params: {
+  text: string;
+  language: AudioBibleLanguage;
+  voice: AudioVoiceId;
+  tone: AudioReadingTone;
+  bookId?: string;
+  chapter?: number;
+  verse?: number;
+}): string {
+  const textHash = createHash("sha256").update(params.text).digest("hex").slice(0, 16);
+  return `tts-stream:${params.language}:${params.voice}:${params.tone}:${params.bookId ?? ""}:${params.chapter ?? ""}:${params.verse ?? ""}:${textHash}`;
+}
+
+function getCachedTtsStreamPayload(cacheKey: string): CachedPcmStreamPayload | null {
+  const primaryCached = ttsStreamPcmCache.get(cacheKey) ?? readTtsDiskCache(cacheKey);
+  const cached =
+    primaryCached && (!primaryCached.model || PRIMARY_TTS_MODELS.has(primaryCached.model))
+      ? primaryCached
+      : isTtsModelCoolingDown("gemini-3.8-flash-tts")
+        ? (primaryCached ?? ttsStreamFallbackPcmCache.get(cacheKey))
+        : null;
+  if (cached && (!cached.model || PRIMARY_TTS_MODELS.has(cached.model))) {
+    ttsStreamPcmCache.set(cacheKey, cached);
+  }
+  return cached;
+}
+
+/**
+ * Synthesizes (or serves from cache) raw 24kHz mono L16 PCM for a chunk,
+ * streaming bytes via `onPcmChunk` as they arrive while populating memory & disk caches.
+ */
+async function synthesizeTtsStreamPcm(params: {
+  apiKey: string;
+  text: string;
+  language: AudioBibleLanguage;
+  voice: AudioVoiceId;
+  tone: AudioReadingTone;
+  bookId?: string;
+  chapter?: number;
+  verse?: number;
+  signal: AbortSignal;
+  onPcmChunk?: (chunk: Buffer, meta: { mood: VerseMood; model: string; cached: boolean }) => Promise<void> | void;
+}): Promise<{ pcm: Buffer; mood: VerseMood; model: string; cached: boolean }> {
+  const { apiKey, text, language, voice, tone, bookId, chapter, verse, signal, onPcmChunk } = params;
+  const { style, mood, inlinePrompt } = buildVerseNarrationStyle({
+    text,
+    bookId,
+    language,
+    tone,
+  });
+  const cacheKey = buildTtsStreamCacheKey({ text, language, voice, tone, bookId, chapter, verse });
+
+  const cached = getCachedTtsStreamPayload(cacheKey);
+  if (cached) {
+    const model = cached.model || "gemini-3.8-flash-tts";
+    if (onPcmChunk && !signal.aborted) {
+      await onPcmChunk(cached.pcm, { mood: cached.mood, model, cached: true });
+    }
+    return { pcm: cached.pcm, mood: cached.mood, model, cached: true };
+  }
+
+  const audioAi = createAudioGeminiClient(apiKey, 60000);
+  const langCode = language === "ml" ? "ml-IN" : "en-US";
+  let lastError: unknown = null;
+
+  for (const candidate of STREAM_TTS_CANDIDATES) {
+    if (signal.aborted) {
+      throw new Error("Aborted");
+    }
+    if (isTtsModelCoolingDown(candidate.model)) continue;
+
+    const collected: Buffer[] = [];
+    let emittedAny = false;
+    let checkedHeader = false;
+
+    try {
+      if (candidate.mode === "interactions") {
+        const stream = await audioAi.interactions.create(
+          {
+            model: candidate.model,
+            store: false,
+            stream: true,
+            input: [
+              {
+                type: "text",
+                text,
+                annotations: [
+                  {
+                    type: "speech_metadata",
+                    style,
+                  },
+                ],
+              },
+            ],
+            response_format: { type: "audio" },
+            generation_config: {
+              speech_config: [
+                {
+                  language: langCode,
+                  voice,
+                },
+              ],
+            },
+          },
+          {
+            retries: { strategy: "attempt-count-backoff", maxRetries: 1 },
+            retry_codes: ["502", "503", "504"],
+          }
+        );
+
+        for await (const event of stream) {
+          if (signal.aborted) break;
+          if (event.event_type === "step.delta" && event.delta?.type === "audio" && event.delta.data) {
+            let chunk = Buffer.from(event.delta.data, "base64");
+            if (!checkedHeader && chunk.length > 0) {
+              checkedHeader = true;
+              chunk = Buffer.from(stripWavHeaderIfPresent(chunk));
+            }
+            if (chunk.length > 0) {
+              emittedAny = true;
+              collected.push(chunk);
+              if (onPcmChunk) {
+                await onPcmChunk(chunk, { mood, model: candidate.model, cached: false });
+              }
+            }
+          }
+        }
+      } else {
+        const sseText = language === "en" ? `${inlinePrompt}\n${text}` : text;
+        const sseChunks = await openGenerateContentTtsSseChunks({
+          apiKey,
+          model: candidate.model,
+          text: sseText,
+          voice,
+          signal,
+        });
+        for await (const rawChunk of sseChunks) {
+          if (signal.aborted) break;
+          let chunk = rawChunk;
+          if (!checkedHeader && chunk.length > 0) {
+            checkedHeader = true;
+            chunk = Buffer.from(stripWavHeaderIfPresent(chunk));
+          }
+          if (chunk.length > 0) {
+            emittedAny = true;
+            collected.push(chunk);
+            if (onPcmChunk) {
+              await onPcmChunk(chunk, { mood, model: candidate.model, cached: false });
+            }
+          }
+        }
+      }
+
+      if (signal.aborted) {
+        throw new Error("Aborted");
+      }
+
+      if (emittedAny && collected.length > 0) {
+        const merged = Buffer.concat(collected);
+        if (merged.length <= TTS_DISK_CACHE_MAX_BYTES) {
+          const entry: CachedPcmStreamPayload = { pcm: merged, mood, model: candidate.model };
+          if (PRIMARY_TTS_MODELS.has(candidate.model)) {
+            ttsStreamPcmCache.set(cacheKey, entry);
+            writeTtsDiskCache(cacheKey, entry);
+          } else {
+            ttsStreamFallbackPcmCache.set(cacheKey, entry);
+          }
+        }
+        return { pcm: merged, mood, model: candidate.model, cached: false };
+      }
+      lastError = new Error(`No audio returned from ${candidate.model}`);
+    } catch (candidateErr) {
+      if (signal.aborted) throw candidateErr;
+      lastError = candidateErr;
+      if (isRateLimitError(candidateErr)) {
+        markTtsModelCooldown(candidate.model, candidateErr);
+      }
+      // If partial bytes already streamed to caller, stop failing over mid-stream
+      if (emittedAny) {
+        if (collected.length > 0) {
+          return { pcm: Buffer.concat(collected), mood, model: candidate.model, cached: false };
+        }
+        throw candidateErr;
+      }
+    }
+  }
+
+  throw lastError ?? new Error("All expressive voice models are currently unavailable.");
+}
+
 // Endpoint: Low-latency continuous multi-verse Audio Bible stream (raw L16 PCM 24kHz mono)
 app.post("/api/audio/tts/stream", async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -1662,42 +1868,6 @@ app.post("/api/audio/tts/stream", async (req, res) => {
   }
 
   const { text, language, voice, tone, bookId, chapter, verse } = validation.data;
-  const { style, mood, inlinePrompt } = buildVerseNarrationStyle({
-    text,
-    bookId,
-    language,
-    tone,
-  });
-  const textHash = createHash("sha256").update(text).digest("hex").slice(0, 16);
-  // Always key cache by tone so every tone keeps its own genuine voice performance
-  const cacheKey = `tts-stream:${language}:${voice}:${tone}:${bookId ?? ""}:${chapter ?? ""}:${verse ?? ""}:${textHash}`;
-
-  const primaryCached = ttsStreamPcmCache.get(cacheKey) ?? readTtsDiskCache(cacheKey);
-  const cached =
-    primaryCached && (!primaryCached.model || PRIMARY_TTS_MODELS.has(primaryCached.model))
-      ? primaryCached
-      : isTtsModelCoolingDown("gemini-3.8-flash-tts")
-        ? (primaryCached ?? ttsStreamFallbackPcmCache.get(cacheKey))
-        : null;
-  if (cached) {
-    if (!cached.model || PRIMARY_TTS_MODELS.has(cached.model)) {
-      ttsStreamPcmCache.set(cacheKey, cached);
-    }
-    res.setHeader("Content-Type", "application/octet-stream");
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Accel-Buffering", "no");
-    res.setHeader("X-Audio-Sample-Rate", "24000");
-    res.setHeader("X-Audio-Channels", "1");
-    res.setHeader("X-Audio-Mood", cached.mood);
-    res.setHeader("X-Audio-Tone", tone);
-    res.setHeader("X-Audio-Cached", "1");
-    if (cached.model) res.setHeader("X-Audio-Model", cached.model);
-    res.end(cached.pcm);
-    return;
-  }
-
-  const audioAi = createAudioGeminiClient(apiKey, 60000);
-  const langCode = language === "ml" ? "ml-IN" : "en-US";
   const abortController = new AbortController();
   let clientClosed = false;
   res.on("close", () => {
@@ -1707,158 +1877,361 @@ app.post("/api/audio/tts/stream", async (req, res) => {
     }
   });
 
-  // Flagship gemini-3.8-flash-tts FIRST for truly human, nuanced English & Malayalam narration
-  const streamCandidates: Array<{ model: string; mode: "interactions" | "sse" }> = [
-    { model: "gemini-3.8-flash-tts", mode: "interactions" },
-    { model: "gemini-3.8-flash-lite-tts", mode: "interactions" },
-    { model: "gemini-3.1-flash-tts-preview", mode: "sse" },
-    { model: "gemini-2.5-flash-preview-tts", mode: "sse" },
-  ];
-
-  const beginStreamHeaders = (model: string) => {
-    res.setHeader("Content-Type", "application/octet-stream");
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Accel-Buffering", "no");
-    res.setHeader("X-Audio-Sample-Rate", "24000");
-    res.setHeader("X-Audio-Channels", "1");
-    res.setHeader("X-Audio-Mood", mood);
-    res.setHeader("X-Audio-Tone", tone);
-    res.setHeader("X-Audio-Cached", "0");
-    res.setHeader("X-Audio-Model", model);
-    res.flushHeaders?.();
-  };
-
-  let lastError: unknown = null;
   let headersStarted = false;
-
   try {
-    for (const candidate of streamCandidates) {
-      if (clientClosed) break;
-      if (isTtsModelCoolingDown(candidate.model)) continue;
-
-      const collected: Buffer[] = [];
-      let emittedAny = false;
-
-      try {
-        if (candidate.mode === "interactions") {
-          const stream = await audioAi.interactions.create(
-            {
-              model: candidate.model,
-              store: false,
-              stream: true,
-              input: [
-                {
-                  type: "text",
-                  text,
-                  annotations: [
-                    {
-                      type: "speech_metadata",
-                      style,
-                    },
-                  ],
-                },
-              ],
-              response_format: { type: "audio" },
-              generation_config: {
-                speech_config: [
-                  {
-                    language: langCode,
-                    voice,
-                  },
-                ],
-              },
-            },
-            {
-              retries: { strategy: "attempt-count-backoff", maxRetries: 1 },
-              retry_codes: ["502", "503", "504"],
-            }
-          );
-
-          for await (const event of stream) {
-            if (clientClosed) break;
-            if (event.event_type === "step.delta" && event.delta?.type === "audio" && event.delta.data) {
-              const chunk = Buffer.from(event.delta.data, "base64");
-              if (chunk.length > 0) {
-                if (!headersStarted) {
-                  beginStreamHeaders(candidate.model);
-                  headersStarted = true;
-                }
-                emittedAny = true;
-                collected.push(chunk);
-                res.write(chunk);
-              }
-            }
-          }
-        } else {
-          const sseText = language === "en" ? `${inlinePrompt}\n${text}` : text;
-          const sseChunks = await openGenerateContentTtsSseChunks({
-            apiKey,
-            model: candidate.model,
-            text: sseText,
-            voice,
-            signal: abortController.signal,
-          });
-          for await (const chunk of sseChunks) {
-            if (clientClosed) break;
-            if (!headersStarted) {
-              beginStreamHeaders(candidate.model);
-              headersStarted = true;
-            }
-            emittedAny = true;
-            collected.push(chunk);
-            res.write(chunk);
-          }
+    await synthesizeTtsStreamPcm({
+      apiKey,
+      text,
+      language,
+      voice,
+      tone,
+      bookId,
+      chapter,
+      verse,
+      signal: abortController.signal,
+      onPcmChunk: (chunk, meta) => {
+        if (clientClosed) return;
+        if (!headersStarted) {
+          headersStarted = true;
+          res.setHeader("Content-Type", "application/octet-stream");
+          res.setHeader("Cache-Control", "no-store");
+          res.setHeader("X-Accel-Buffering", "no");
+          res.setHeader("X-Audio-Sample-Rate", "24000");
+          res.setHeader("X-Audio-Channels", "1");
+          res.setHeader("X-Audio-Mood", meta.mood);
+          res.setHeader("X-Audio-Tone", tone);
+          res.setHeader("X-Audio-Cached", meta.cached ? "1" : "0");
+          res.setHeader("X-Audio-Model", meta.model);
+          res.flushHeaders?.();
         }
-
-        if (clientClosed || emittedAny) {
-          if (!clientClosed && collected.length > 0) {
-            const merged = Buffer.concat(collected);
-            if (merged.length <= TTS_DISK_CACHE_MAX_BYTES) {
-              const entry: CachedPcmStreamPayload = { pcm: merged, mood, model: candidate.model };
-              if (PRIMARY_TTS_MODELS.has(candidate.model)) {
-                ttsStreamPcmCache.set(cacheKey, entry);
-                writeTtsDiskCache(cacheKey, entry);
-              } else {
-                ttsStreamFallbackPcmCache.set(cacheKey, entry);
-              }
-            }
-          }
-          if (!res.writableEnded) {
-            res.end();
-          }
-          return;
-        }
-        lastError = new Error(`No audio returned from ${candidate.model}`);
-      } catch (candidateErr) {
-        if (clientClosed || abortController.signal.aborted) return;
-        lastError = candidateErr;
-        if (isRateLimitError(candidateErr)) {
-          markTtsModelCooldown(candidate.model, candidateErr);
-        }
-        // Only fall through to the next model if no bytes were flushed to the client yet
-        if (headersStarted) {
-          if (!res.writableEnded) res.end();
-          return;
-        }
-      }
+        res.write(chunk);
+      },
+    });
+    if (!clientClosed && !res.writableEnded) {
+      res.end();
     }
-
-    if (clientClosed) return;
+  } catch (err) {
+    if (clientClosed || abortController.signal.aborted) return;
     if (!res.headersSent) {
-      if (!lastError || isRateLimitError(lastError)) {
+      if (isRateLimitError(err)) {
         res.status(429).json({
           error: "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier.",
         });
         return;
       }
-      const classified = classifyGeminiError(lastError, "Audio Bible stream failed");
+      const classified = classifyGeminiError(err, "Audio Bible stream failed");
       res.status(classified.status).json({ error: classified.message });
     } else if (!res.writableEnded) {
       res.end();
     }
+  }
+});
+
+function writeWritableWithBackpressure(
+  stream: NodeJS.WritableStream,
+  data: Buffer,
+  isAborted: () => boolean
+): Promise<void> {
+  if (isAborted() || data.length === 0) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const onError = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+    const onDrain = () => {
+      cleanup();
+      resolve();
+    };
+    const cleanup = () => {
+      stream.off("error", onError);
+      stream.off("drain", onDrain);
+    };
+    stream.on("error", onError);
+    try {
+      const ok = stream.write(data);
+      if (ok) {
+        cleanup();
+        resolve();
+      } else {
+        stream.once("drain", onDrain);
+      }
+    } catch (err) {
+      cleanup();
+      reject(err);
+    }
+  });
+}
+
+// Endpoint: Continuous progressive HTTP MP3 chapter stream (<audio src="...">).
+// Eliminates per-chunk JS background fetches and blob: source swaps so lock-screen
+// playback runs natively on Android / Samsung One UI / iOS without stopping at ~30s.
+app.get("/api/audio/chapter-stream", async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    res.status(503).json({
+      error: "GEMINI_API_KEY is not configured in Settings > Secrets.",
+    });
+    return;
+  }
+
+  const validation = validateChapterStreamQuery(req.query as Record<string, unknown>);
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const { bookId, chapter, translationId, language, voice, tone, startVerse } = validation.data;
+  const book = findBookBySlugOrQuery(bookId);
+  if (!book) {
+    res.status(404).json({ error: "Book not found." });
+    return;
+  }
+
+  if (req.method === "HEAD") {
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Accept-Ranges", "none");
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).end();
+    return;
+  }
+
+  req.setTimeout?.(0);
+  res.setTimeout?.(0);
+
+  const abortController = new AbortController();
+  let clientClosed = false;
+  let ffmpegProc: ChildProcessWithoutNullStreams | null = null;
+  const getFfmpegProc = (): ChildProcessWithoutNullStreams | null => ffmpegProc;
+
+  const cleanupResources = () => {
+    clientClosed = true;
+    abortController.abort();
+    const proc = getFfmpegProc();
+    if (proc && !proc.killed) {
+      try {
+        proc.stdin.destroy();
+      } catch {
+        // Ignore
+      }
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      cleanupResources();
+    }
+  });
+
+  try {
+    const safeChapter = Math.min(chapter, book.chapterCount);
+    const { verses } = await getChapterVerses(translationId, book.slug, safeChapter);
+    if (clientClosed) return;
+    if (!verses || verses.length === 0) {
+      res.status(404).json({ error: "Chapter text unavailable on server." });
+      return;
+    }
+
+    const chunks = buildChapterAudioChunks(verses, {
+      language,
+      startFromVerse: startVerse,
+      firstChunkMaxChars: 380,
+      maxCharsPerChunk: 1400,
+      maxVersesPerChunk: 7,
+    });
+    if (chunks.length === 0) {
+      res.status(404).json({ error: "No speakable verses in chapter." });
+      return;
+    }
+
+    const startChunkPromise = (idx: number) => {
+      const chunk = chunks[idx];
+      return synthesizeTtsStreamPcm({
+        apiKey,
+        text: chunk.combinedText,
+        language,
+        voice,
+        tone,
+        bookId: book.id,
+        chapter: safeChapter,
+        verse: chunk.startVerse,
+        signal: abortController.signal,
+      }).catch((err) => {
+        if (clientClosed || abortController.signal.aborted) return null;
+        throw err;
+      });
+    };
+
+    let responseStarted = false;
+    let ffmpegDonePromise: Promise<void> | null = null;
+    let ffmpegStderr = "";
+
+    const ensureEncoderStarted = () => {
+      if (responseStarted && ffmpegProc) return;
+      responseStarted = true;
+      res.status(200);
+      res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Accept-Ranges", "none");
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Audio-Book", book.id);
+      res.setHeader("X-Audio-Chapter", String(safeChapter));
+      res.setHeader("X-Audio-Chunks", String(chunks.length));
+      res.flushHeaders?.();
+
+      const proc = spawn("ffmpeg", [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "s16le",
+        "-ar",
+        "24000",
+        "-ac",
+        "1",
+        "-i",
+        "pipe:0",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "64k",
+        "-reservoir",
+        "0",
+        "-flush_packets",
+        "1",
+        "-fflags",
+        "+flush_packets",
+        "-f",
+        "mp3",
+        "pipe:1",
+      ]);
+      ffmpegProc = proc;
+
+      proc.stderr.on("data", (d) => {
+        if (ffmpegStderr.length < 1024) {
+          ffmpegStderr += d.toString("utf8");
+        }
+      });
+
+      proc.stdin.on("error", () => {
+        // Closed stdin when client disconnects or ffmpeg exits early
+      });
+
+      ffmpegDonePromise = new Promise<void>((resolve, reject) => {
+        let ended = false;
+        const finish = (err?: unknown) => {
+          if (ended) return;
+          ended = true;
+          if (err) reject(err);
+          else resolve();
+        };
+
+        proc.stdout.on("data", (mp3Chunk: Buffer) => {
+          if (clientClosed || res.writableEnded) return;
+          const ok = res.write(mp3Chunk);
+          if (!ok) {
+            proc.stdout.pause();
+            res.once("drain", () => {
+              if (!clientClosed && !proc.killed) {
+                proc.stdout.resume();
+              }
+            });
+          }
+        });
+
+        proc.on("error", (err) => finish(err));
+        proc.on("close", (code) => {
+          if (clientClosed) {
+            finish();
+            return;
+          }
+          if (code && code !== 0) {
+            finish(new Error(ffmpegStderr.trim() || `FFmpeg exited with code ${code}`));
+            return;
+          }
+          finish();
+        });
+      });
+    };
+
+    const silenceGapPcm = Buffer.alloc(
+      Math.floor(24000 * CHAPTER_CHUNK_GAP_SECONDS) * 2
+    );
+
+    // Kick off Chunk 1 prefetch once Chunk 0 starts yielding audio so there is zero pause between chunks.
+    let nextPrefetchPromise: ReturnType<typeof startChunkPromise> | null = null;
+
+    // Stream Chunk 0 first directly as Gemini yields PCM deltas (fastest TTFB)
+    await synthesizeTtsStreamPcm({
+      apiKey,
+      text: chunks[0].combinedText,
+      language,
+      voice,
+      tone,
+      bookId: book.id,
+      chapter: safeChapter,
+      verse: chunks[0].startVerse,
+      signal: abortController.signal,
+      onPcmChunk: async (pcmChunk) => {
+        if (clientClosed) return;
+        ensureEncoderStarted();
+        if (chunks.length > 1 && !nextPrefetchPromise) {
+          nextPrefetchPromise = startChunkPromise(1);
+        }
+        const proc = getFfmpegProc();
+        if (proc && !proc.killed) {
+          await writeWritableWithBackpressure(proc.stdin, pcmChunk, () => clientClosed);
+        }
+      },
+    });
+
+    if (clientClosed) {
+      cleanupResources();
+      return;
+    }
+
+    // Sequentially feed Chunk 1..N while continuously pre-synthesizing Chunk i+1 ahead
+    for (let i = 1; i < chunks.length; i++) {
+      if (clientClosed) break;
+      const currentPromise = nextPrefetchPromise ?? startChunkPromise(i);
+      nextPrefetchPromise = i + 1 < chunks.length ? startChunkPromise(i + 1) : null;
+
+      const chunkResult = await currentPromise;
+      if (clientClosed || !chunkResult || chunkResult.pcm.length === 0) break;
+
+      const proc = getFfmpegProc();
+      if (proc && !proc.killed) {
+        await writeWritableWithBackpressure(proc.stdin, silenceGapPcm, () => clientClosed);
+        await writeWritableWithBackpressure(proc.stdin, chunkResult.pcm, () => clientClosed);
+      }
+    }
+
+    const proc = getFfmpegProc();
+    if (proc && !proc.killed) {
+      proc.stdin.end();
+    }
+    if (ffmpegDonePromise) {
+      await ffmpegDonePromise;
+    }
+    if (!clientClosed && !res.writableEnded) {
+      res.end();
+    }
   } catch (err) {
+    if (clientClosed || abortController.signal.aborted) return;
+    cleanupResources();
     if (!res.headersSent) {
-      const classified = classifyGeminiError(err, "Audio Bible stream failed");
+      if (isRateLimitError(err)) {
+        res.status(429).json({
+          error: "Daily expressive voice limit reached across available models.",
+        });
+        return;
+      }
+      const classified = classifyGeminiError(err, "Chapter audio stream failed");
       res.status(classified.status).json({ error: classified.message });
     } else if (!res.writableEnded) {
       res.end();

@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildChapterAudioChunks,
+  buildChapterStreamUrl,
   buildVerseNarrationStyle,
   buildVoicePreviewText,
   DEFAULT_AUDIO_BIBLE_PREFS,
@@ -14,9 +15,11 @@ import {
   parseAudioBiblePrefs,
   parseRetryDelayMs,
   prepareVerseTextForSpeech,
+  resolveChapterStreamVerse,
   resolveVerseInChunk,
   splitInt16PcmBytes,
   stripWavHeaderIfPresent,
+  validateChapterStreamQuery,
   validateTtsRequest,
   validateTtsStreamRequest,
   wrapInt16PcmAsWav,
@@ -210,6 +213,69 @@ describe("audio-bible narration helpers", () => {
     const step2 = splitInt16PcmBytes(b, step1.remainder);
     assert.deepEqual(Array.from(step2.evenBytes), [3, 4, 5, 6]);
     assert.equal(step2.remainder, null);
+  });
+
+  it("validates chapter stream queries, builds stream URLs, and tracks verses across continuous chapter streams", () => {
+    assert.equal(validateChapterStreamQuery({}).ok, false);
+    assert.equal(validateChapterStreamQuery({ bookId: "INVALID!", chapter: 1 }).ok, false);
+    assert.equal(validateChapterStreamQuery({ bookId: "PSA", chapter: 0 }).ok, false);
+
+    const valid = validateChapterStreamQuery({
+      bookId: "psa",
+      chapter: "23",
+      translationId: "en-web",
+      language: "en",
+      voice: "Charon",
+      tone: "reverent",
+      startVerse: "3",
+    });
+    assert.equal(valid.ok, true);
+    if (valid.ok) {
+      assert.deepEqual(valid.data, {
+        bookId: "PSA",
+        chapter: 23,
+        translationId: "en-web",
+        language: "en",
+        voice: "Charon",
+        tone: "reverent",
+        startVerse: 3,
+      });
+      const url = buildChapterStreamUrl(valid.data);
+      assert.match(url, /^\/api\/audio\/chapter-stream\?/);
+      assert.match(url, /bookId=PSA/);
+      assert.match(url, /chapter=23/);
+      assert.match(url, /startVerse=3/);
+    }
+
+    const verses = Array.from({ length: 10 }, (_, i) => ({
+      verse: i + 1,
+      text: `Verse ${i + 1} speaks of goodness, mercy, peace, and steadfast love forever.`,
+    }));
+    const chunks = buildChapterAudioChunks(verses, {
+      language: "en",
+      firstChunkMaxChars: 140,
+      maxCharsPerChunk: 280,
+      maxVersesPerChunk: 4,
+    });
+    assert.ok(chunks.length >= 2);
+    const startState = resolveChapterStreamVerse({
+      chunks,
+      elapsedSeconds: 0.2,
+      language: "en",
+      knownDurationSeconds: Number.POSITIVE_INFINITY,
+    });
+    assert.equal(startState.verse, 1);
+    assert.equal(startState.chunkIndex, 0);
+    assert.ok(Number.isFinite(startState.effectiveDurationSeconds));
+
+    const midState = resolveChapterStreamVerse({
+      chunks,
+      elapsedSeconds: startState.estimatedTotalSeconds * 0.75,
+      language: "en",
+      knownDurationSeconds: startState.estimatedTotalSeconds,
+    });
+    assert.ok(midState.verse >= 6 && midState.verse <= 10);
+    assert.ok(midState.chunkIndex >= 1);
   });
 
   it("detects daily rate limits, parses retry delays, and wraps PCM as valid WAV", () => {

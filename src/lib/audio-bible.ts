@@ -668,6 +668,162 @@ export function validateTtsStreamRequest(
   };
 }
 
+export interface ChapterStreamQueryParams {
+  bookId: string;
+  chapter: number;
+  translationId: string;
+  language: AudioBibleLanguage;
+  voice: AudioVoiceId;
+  tone: AudioReadingTone;
+  startVerse: number;
+}
+
+/**
+ * Validates query parameters for GET /api/audio/chapter-stream so <audio src="...">
+ * can stream an entire Bible chapter continuously without background JS fetches.
+ */
+export function validateChapterStreamQuery(
+  raw: Record<string, unknown> | null | undefined
+): { ok: true; data: ChapterStreamQueryParams } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object") {
+    return { ok: false, error: "Invalid query parameters." };
+  }
+
+  const bookRaw = typeof raw.bookId === "string" ? raw.bookId.trim().toUpperCase() : "";
+  if (!/^[A-Za-z0-9]{2,6}$/.test(bookRaw)) {
+    return { ok: false, error: "Valid bookId is required." };
+  }
+
+  const chapterNum = Number(raw.chapter);
+  if (!Number.isFinite(chapterNum) || chapterNum < 1 || chapterNum > 150) {
+    return { ok: false, error: "Valid chapter number is required." };
+  }
+
+  const translationRaw =
+    typeof raw.translationId === "string" ? raw.translationId.trim().toLowerCase() : "en-web";
+  if (!/^[a-z0-9_-]{2,32}$/.test(translationRaw)) {
+    return { ok: false, error: "Valid translationId is required." };
+  }
+
+  const startVerseRaw = raw.startVerse !== undefined ? Number(raw.startVerse) : 1;
+  const startVerse =
+    Number.isFinite(startVerseRaw) && startVerseRaw >= 1 && startVerseRaw <= 200
+      ? Math.floor(startVerseRaw)
+      : 1;
+
+  const language: AudioBibleLanguage =
+    raw.language === "ml" || translationRaw.startsWith("ml") ? "ml" : "en";
+  const voice: AudioVoiceId = isValidAudioVoiceId(raw.voice)
+    ? raw.voice
+    : DEFAULT_AUDIO_BIBLE_PREFS.voice;
+  const tone: AudioReadingTone = isValidAudioTone(raw.tone)
+    ? raw.tone
+    : DEFAULT_AUDIO_BIBLE_PREFS.tone;
+
+  return {
+    ok: true,
+    data: {
+      bookId: bookRaw,
+      chapter: Math.floor(chapterNum),
+      translationId: translationRaw,
+      language,
+      voice,
+      tone,
+      startVerse,
+    },
+  };
+}
+
+/**
+ * Builds the direct GET URL for <audio src="..."> progressive chapter MP3 streaming.
+ */
+export function buildChapterStreamUrl(params: ChapterStreamQueryParams): string {
+  const qs = new URLSearchParams({
+    bookId: params.bookId.toUpperCase(),
+    chapter: String(Math.max(1, Math.floor(params.chapter))),
+    translationId: params.translationId,
+    language: params.language,
+    voice: params.voice,
+    tone: params.tone,
+    startVerse: String(Math.max(1, Math.floor(params.startVerse || 1))),
+  });
+  return `/api/audio/chapter-stream?${qs.toString()}`;
+}
+
+export const CHAPTER_CHUNK_GAP_SECONDS = 0.35;
+
+/**
+ * Estimates total duration and resolves which verse is currently being spoken
+ * at `elapsedSeconds` inside a single continuous chapter MP3 stream (handling
+ * both live progressive streams where el.duration is Infinity and completed streams).
+ */
+export function resolveChapterStreamVerse(params: {
+  chunks: ReadonlyArray<ChapterAudioChunk>;
+  elapsedSeconds: number;
+  language: AudioBibleLanguage;
+  knownDurationSeconds?: number | null;
+}): {
+  verse: number;
+  chunkIndex: number;
+  estimatedTotalSeconds: number;
+  effectiveDurationSeconds: number;
+} {
+  const { chunks, elapsedSeconds, language, knownDurationSeconds } = params;
+  if (chunks.length === 0) {
+    return {
+      verse: 1,
+      chunkIndex: 0,
+      estimatedTotalSeconds: 0,
+      effectiveDurationSeconds: 0,
+    };
+  }
+
+  const chunkDurations = chunks.map(
+    (chunk, idx) =>
+      estimateChunkSecondsAtNormalRate(chunk.combinedText, language) +
+      (idx > 0 ? CHAPTER_CHUNK_GAP_SECONDS : 0)
+  );
+  const estimatedTotalSeconds = chunkDurations.reduce((sum, d) => sum + d, 0);
+  const hasKnownDuration =
+    typeof knownDurationSeconds === "number" &&
+    Number.isFinite(knownDurationSeconds) &&
+    knownDurationSeconds > 0;
+  const effectiveDurationSeconds = hasKnownDuration
+    ? knownDurationSeconds!
+    : Math.max(estimatedTotalSeconds, (Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0) + 1);
+
+  const safeElapsed = Math.max(0, Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0);
+  // If finite total duration is known, map elapsed linearly onto estimated chunk durations
+  const mappedElapsed =
+    hasKnownDuration && estimatedTotalSeconds > 0
+      ? (safeElapsed / knownDurationSeconds!) * estimatedTotalSeconds
+      : safeElapsed;
+
+  let acc = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const dur = chunkDurations[i];
+    if (mappedElapsed <= acc + dur || i === chunks.length - 1) {
+      const localElapsed = Math.max(0, mappedElapsed - acc);
+      const progress = dur > 0 ? Math.max(0, Math.min(0.9999, localElapsed / dur)) : 0;
+      return {
+        verse: resolveVerseInChunk(chunks[i], progress),
+        chunkIndex: i,
+        estimatedTotalSeconds,
+        effectiveDurationSeconds,
+      };
+    }
+    acc += dur;
+  }
+
+  const last = chunks[chunks.length - 1];
+  return {
+    verse: last.endVerse,
+    chunkIndex: chunks.length - 1,
+    estimatedTotalSeconds,
+    effectiveDurationSeconds,
+  };
+}
+
 /**
  * Safely splits an arbitrary byte chunk of 16-bit LE PCM audio into even-length
  * samples plus a 0-or-1-byte remainder carried into the next network chunk so
