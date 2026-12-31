@@ -552,51 +552,10 @@ export default function App() {
       ) : <AppHeader
         locale={locale}
         activeTab={activeTab}
-        songsSection={songsNavSection}
-        songsHeaderActiveTab={songsHeaderActiveTab}
-        songsCounts={songsCounts}
-        onNavigate={(tab) => {
-          if (tab !== "songs") {
-            setSongsSearchModalOpen(false);
-            setSongsOpenedBySearch(false);
-            setSongsSearchNonce(0);
-            setSongsBrowseNonce(0);
-            setSongsHomeNonce(0);
-          }
-          if (tab === "bible") {
-            handleOpenBibleTab();
-          } else {
-            setActiveTab(tab);
-          }
-        }}
-        onSelectSongsSection={(section) => {
-          const alreadyInSongs = activeTab === "songs";
-          setSongsNavSection(section);
-          setSongsOpenedBySearch(false);
-          setActiveTab("songs");
-          if (alreadyInSongs) {
-            setSongsSearchModalOpen(true);
-            setSongsBrowseNonce((n) => n + 1);
-          } else {
-            setSongsSearchModalOpen(false);
-          }
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        onOpenSongsHome={() => {
-          setActiveTab("songs");
-          setSongsOpenedBySearch(false);
-          setSongsSearchModalOpen(false);
-          setSongsHomeNonce((n) => n + 1);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        onOpenSongsSearch={() => {
-          setActiveTab("songs");
-          setSongsOpenedBySearch(true);
-          setSongsSearchModalOpen(true);
-          setSongsSearchNonce((n) => n + 1);
-        }}
-        onOpenSbnLive={() => handleOpenSbnLive("cues")}
-        chromeHidden={false}
+        activeArkMode={activeArkMode}
+        onBrandClick={() => handleSelectArkMode("ark")}
+        onSelectArkMode={handleSelectArkMode}
+        chromeHidden={activeTab === "bible" && readerChromeHidden}
       />}
 
       <main className="flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6">
