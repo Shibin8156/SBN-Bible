@@ -9,8 +9,10 @@ import {
   Loader2,
   Play,
   Search,
+  Tv,
   X,
 } from "lucide-react";
+import { suggestBibleQueryTypoFix } from "../../lib/voice-verse-parser";
 import { CANON_66 } from "../../data/canon";
 import type { Locale, VerseEntry } from "../../types/bible";
 import {
@@ -101,6 +103,7 @@ interface ProjectorBibleNavigatorProps {
   onRemoveRecentVerse?: (id: string) => void;
   onClearUnpinnedRecentVerses?: () => void;
   onQueueRecentVerse?: (entry: RecentProjectorVerse) => void;
+  onSendToStage?: (cueText: string) => void;
 }
 
 const SCOPE_OPTIONS: Array<{ id: BibleSearchScope; en: string; ml: string }> = [
@@ -139,6 +142,7 @@ export function ProjectorBibleNavigator({
   onRemoveRecentVerse,
   onClearUnpinnedRecentVerses,
   onQueueRecentVerse,
+  onSendToStage,
 }: ProjectorBibleNavigatorProps) {
   const isMl = locale === "ml";
   const pair = useMemo(
@@ -589,6 +593,14 @@ export function ProjectorBibleNavigator({
     [verseSearchQuery]
   );
 
+  const typoSuggestion = useMemo(
+    () =>
+      !instantSearchJump && verseSearchQuery.trim().length >= 3
+        ? suggestBibleQueryTypoFix(verseSearchQuery)
+        : null,
+    [instantSearchJump, verseSearchQuery]
+  );
+
   function handleQueueChapter() {
     if (primaryVerses.length === 0) return;
     const { slides, slidesSecondary } = buildChapterSlides();
@@ -917,7 +929,21 @@ export function ProjectorBibleNavigator({
             ) : searchError ? (
               <p className="py-8 text-center text-xs text-rose-400">{searchError}</p>
             ) : !searchResult || searchResult.items.length === 0 ? (
-              <div className="py-12 px-4 text-center space-y-1.5">
+              <div className="py-12 px-4 text-center space-y-2">
+                {typoSuggestion && (
+                  <div className="pb-1">
+                    <button
+                      type="button"
+                      data-testid="bible-typo-suggestion-btn"
+                      onClick={() => setVerseSearchQuery(typoSuggestion)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4b47b]/45 bg-[#d4b47b]/14 px-3 py-1.5 text-xs font-semibold text-[#f3dfb6] hover:bg-[#d4b47b]/24 cursor-pointer"
+                    >
+                      <span>
+                        Did you mean <strong>{typoSuggestion}</strong>?
+                      </span>
+                    </button>
+                  </div>
+                )}
                 <p className="text-xs font-semibold text-zinc-200">
                   {isMl
                     ? `"${verseSearchQuery}" എന്നതിനായി വാക്യങ്ങൾ കണ്ടെത്തിയില്ല.`
@@ -967,6 +993,22 @@ export function ProjectorBibleNavigator({
                           <BookOpen className="h-3 w-3" aria-hidden="true" />
                           <span>{isMl ? "അധ്യായം" : "Chapter"}</span>
                         </button>
+                        {onSendToStage && (
+                          <button
+                            type="button"
+                            data-testid={`bible-search-tostage-${hit.verseKey}`}
+                            onClick={() =>
+                              onSendToStage(
+                                `${hit.referenceEn} — ${hit.textEn || hit.textMl}`
+                              )
+                            }
+                            title="Send reference note to Stage Monitor only"
+                            className="inline-flex items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-200 hover:border-sky-400/60 cursor-pointer transition-colors"
+                          >
+                            <Tv className="h-3 w-3" aria-hidden="true" />
+                            <span>To Stage</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busy}

@@ -749,6 +749,59 @@ export function buildBibleSearchIndex(
   return { verses, chapterVerseIndices };
 }
 
+export async function buildBibleSearchIndexAsync(
+  rows: BibleCorpusRow[],
+  canon: CanonBook[] = CANON_66,
+  chunkSize = 250
+): Promise<BibleSearchIndex> {
+  const bookById = new Map<string, CanonBook>();
+  for (const b of canon) {
+    bookById.set(b.id, b);
+  }
+
+  const verses: IndexedBibleVerse[] = [];
+  const chapterVerseIndices = new Map<string, number[]>();
+
+  for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+    const [bookId, chapter, verse, rawEn, rawMl] = rows[rowIdx];
+    const book = bookById.get(bookId);
+    if (!book) continue;
+
+    const textEn = rawEn || "";
+    const textMl = rawMl || "";
+    const mlNormRaw = normalizeMalayalamSearchText(textMl);
+    const mlNorm = mlNormRaw === textMl ? textMl : mlNormRaw;
+    const mlPhonetic = malayalamToPhonetic(mlNorm);
+    const enClean = cleanLatinSearchText(textEn);
+
+    const idx = verses.length;
+    verses.push({
+      book,
+      chapter,
+      verse,
+      textEn,
+      textMl,
+      enClean,
+      mlNorm,
+      mlPhonetic,
+    });
+
+    const chKey = `${bookId}:${chapter}`;
+    let bucket = chapterVerseIndices.get(chKey);
+    if (!bucket) {
+      bucket = [];
+      chapterVerseIndices.set(chKey, bucket);
+    }
+    bucket.push(idx);
+
+    if ((rowIdx + 1) % chunkSize === 0 && rowIdx + 1 < rows.length) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 2));
+    }
+  }
+
+  return { verses, chapterVerseIndices };
+}
+
 function matchesScope(
   v: IndexedBibleVerse,
   scope: BibleSearchScope,

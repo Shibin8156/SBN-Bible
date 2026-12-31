@@ -9,6 +9,9 @@ export type ProjectorBackdropId =
   | "espresso"
   | "sanctuary-blue"
   | "light-paper"
+  | "visualizer-aurora"
+  | "visualizer-liquid"
+  | "visualizer-nebula"
   | "cross-sanctuary"
   | "starry-galilee"
   | "olive-sanctuary"
@@ -20,6 +23,8 @@ export type ProjectorBackdropId =
 export type ProjectorTextScale = "sm" | "md" | "lg" | "xl";
 export type ProjectorScriptMode = "both" | "primary" | "secondary";
 export type ProjectorBroadcastTheme = "lower-third-dark" | "chroma-green" | "transparent-key";
+export type ProjectorBroadcastStyle = "glass" | "strip" | "side-fade";
+export type ProjectorStageLayout = "classic" | "focus" | "compact";
 export type ProjectorFontFamily = "sans" | "serif" | "condensed";
 export type ProjectorTextAlign = "center" | "left" | "right";
 export type ProjectorLineSpacing = "compact" | "normal" | "relaxed";
@@ -32,7 +37,14 @@ export type ProjectorRemoteCommand =
   | { type: "step"; delta: number }
   | { type: "goto"; slideIndex: number }
   | { type: "mode"; mode: ProjectorDisplayMode }
-  | { type: "project-schedule-item"; itemId: string; songDetail?: SongDetail };
+  | { type: "project-schedule-item"; itemId: string; songDetail?: SongDetail }
+  | {
+      type: "set-music-meta";
+      transposeSteps?: number;
+      songCapo?: number;
+      bpm?: number | null;
+      bpmPulseEnabled?: boolean;
+    };
 
 export interface ProjectorState {
   songId: number | null;
@@ -41,6 +53,10 @@ export interface ProjectorState {
   songNativeTitle: string;
   songAuthor: string;
   songKey: string;
+  transposeSteps: number;
+  songCapo: number;
+  bpm: number | null;
+  bpmPulseEnabled: boolean;
   slides: string[];
   slidesSecondary: string[];
   slideIndex: number;
@@ -54,10 +70,17 @@ export interface ProjectorState {
   churchHeader: string;
   churchSubtitle: string;
   alertBanner: string;
+  alertExpiresAt: number | null;
+  quickTextOverlay: string;
+  qrImageDataUrl: string;
+  qrLabel: string;
   stageNote: string;
   speakerTimerEndsAt: number | null;
   speakerTimerLabel: string;
   broadcastTheme: ProjectorBroadcastTheme;
+  broadcastStyle: ProjectorBroadcastStyle;
+  stageLayout: ProjectorStageLayout;
+  stageShowChords: boolean;
   backdropMotion: boolean;
   textReadabilityBoost: boolean;
   remoteControlEnabled: boolean;
@@ -137,7 +160,7 @@ export function getOrCreateProjectorRoomId(): string {
   }
 }
 
-export type ProjectorOutputViewMode = "projector" | "stage" | "broadcast" | "remote";
+export type ProjectorOutputViewMode = "projector" | "stage" | "broadcast" | "md" | "remote";
 
 export function buildProjectorOutputPath(
   roomId: string,
@@ -150,6 +173,7 @@ export function buildProjectorOutputPath(
   const base = `/?projector=1&room=${encodeURIComponent(safe)}`;
   if (viewMode === "stage") return `${base}&view=stage`;
   if (viewMode === "broadcast") return `${base}&view=broadcast`;
+  if (viewMode === "md") return `${base}&view=md`;
   return base;
 }
 
@@ -192,6 +216,10 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   songNativeTitle: "",
   songAuthor: "",
   songKey: "",
+  transposeSteps: 0,
+  songCapo: 0,
+  bpm: null,
+  bpmPulseEnabled: true,
   slides: [],
   slidesSecondary: [],
   slideIndex: 0,
@@ -205,10 +233,17 @@ export const DEFAULT_PROJECTOR_STATE: ProjectorState = {
   churchHeader: CHURCH_NAME_DISPLAY,
   churchSubtitle: CHURCH_SUBTITLE_DEFAULT,
   alertBanner: "",
+  alertExpiresAt: null,
+  quickTextOverlay: "",
+  qrImageDataUrl: "",
+  qrLabel: "",
   stageNote: "",
   speakerTimerEndsAt: null,
   speakerTimerLabel: "Speaker Timer",
   broadcastTheme: "lower-third-dark",
+  broadcastStyle: "glass",
+  stageLayout: "classic",
+  stageShowChords: true,
   backdropMotion: true,
   textReadabilityBoost: false,
   remoteControlEnabled: true,
@@ -244,6 +279,8 @@ const VALID_BROADCAST_THEMES = new Set<ProjectorBroadcastTheme>([
   "chroma-green",
   "transparent-key",
 ]);
+const VALID_BROADCAST_STYLES = new Set<ProjectorBroadcastStyle>(["glass", "strip", "side-fade"]);
+const VALID_STAGE_LAYOUTS = new Set<ProjectorStageLayout>(["classic", "focus", "compact"]);
 const VALID_FONT_FAMILIES = new Set<ProjectorFontFamily>(["sans", "serif", "condensed"]);
 const VALID_TEXT_ALIGNS = new Set<ProjectorTextAlign>(["center", "left", "right"]);
 const VALID_LINE_SPACINGS = new Set<ProjectorLineSpacing>(["compact", "normal", "relaxed"]);
@@ -256,6 +293,9 @@ const VALID_BACKDROPS = new Set<ProjectorBackdropId>([
   "espresso",
   "sanctuary-blue",
   "light-paper",
+  "visualizer-aurora",
+  "visualizer-liquid",
+  "visualizer-nebula",
   "cross-sanctuary",
   "starry-galilee",
   "olive-sanctuary",
@@ -303,6 +343,19 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
     songNativeTitle: coerceString(p.songNativeTitle),
     songAuthor: coerceString(p.songAuthor),
     songKey: coerceString(p.songKey),
+    transposeSteps:
+      typeof p.transposeSteps === "number" && Number.isFinite(p.transposeSteps)
+        ? Math.max(-6, Math.min(6, Math.trunc(p.transposeSteps)))
+        : 0,
+    songCapo:
+      typeof p.songCapo === "number" && Number.isFinite(p.songCapo)
+        ? Math.max(0, Math.min(7, Math.trunc(p.songCapo)))
+        : 0,
+    bpm:
+      typeof p.bpm === "number" && Number.isFinite(p.bpm)
+        ? Math.max(40, Math.min(210, Math.round(p.bpm)))
+        : null,
+    bpmPulseEnabled: typeof p.bpmPulseEnabled === "boolean" ? p.bpmPulseEnabled : true,
     slides,
     slidesSecondary,
     slideIndex: clampSlideIndex(typeof p.slideIndex === "number" ? p.slideIndex : 0, totalSlides),
@@ -332,6 +385,13 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
     churchHeader,
     churchSubtitle: coerceString(p.churchSubtitle, CHURCH_SUBTITLE_DEFAULT),
     alertBanner: coerceString(p.alertBanner),
+    alertExpiresAt: coerceNullableNumber(p.alertExpiresAt),
+    quickTextOverlay: coerceString(p.quickTextOverlay).trim(),
+    qrImageDataUrl:
+      typeof p.qrImageDataUrl === "string" && p.qrImageDataUrl.startsWith("data:image/")
+        ? p.qrImageDataUrl
+        : "",
+    qrLabel: coerceString(p.qrLabel).trim(),
     stageNote: coerceString(p.stageNote),
     speakerTimerEndsAt: coerceNullableNumber(p.speakerTimerEndsAt),
     speakerTimerLabel: coerceString(p.speakerTimerLabel, "Speaker Timer"),
@@ -339,6 +399,15 @@ export function normalizeProjectorState(raw: unknown): ProjectorState {
       p.broadcastTheme && VALID_BROADCAST_THEMES.has(p.broadcastTheme)
         ? p.broadcastTheme
         : DEFAULT_PROJECTOR_STATE.broadcastTheme,
+    broadcastStyle:
+      p.broadcastStyle && VALID_BROADCAST_STYLES.has(p.broadcastStyle)
+        ? p.broadcastStyle
+        : DEFAULT_PROJECTOR_STATE.broadcastStyle,
+    stageLayout:
+      p.stageLayout && VALID_STAGE_LAYOUTS.has(p.stageLayout)
+        ? p.stageLayout
+        : DEFAULT_PROJECTOR_STATE.stageLayout,
+    stageShowChords: typeof p.stageShowChords === "boolean" ? p.stageShowChords : true,
     backdropMotion: typeof p.backdropMotion === "boolean" ? p.backdropMotion : true,
     textReadabilityBoost:
       typeof p.textReadabilityBoost === "boolean" ? p.textReadabilityBoost : false,
@@ -508,10 +577,15 @@ export function buildProjectorSongPatch(song: SongDetail): Partial<ProjectorStat
     songNativeTitle: song.nativeTitle,
     songAuthor: song.author,
     songKey: song.key,
+    transposeSteps: 0,
+    songCapo: 0,
+    bpm: null,
     slides: song.slides,
     slidesSecondary: song.slidesSecondary,
     slideIndex: 0,
     mode: "live",
+    qrImageDataUrl: "",
+    qrLabel: "",
     updatedAt: Date.now(),
   };
 }
@@ -574,6 +648,8 @@ export function buildProjectorScripturePatch(params: {
     slideIndex: 0,
     mode: "live",
     scriptMode: hasSec ? "both" : "primary",
+    qrImageDataUrl: "",
+    qrLabel: "",
     updatedAt: Date.now(),
   };
 }
@@ -600,6 +676,8 @@ export function buildProjectorCustomPatch(params: {
     slideIndex: 0,
     mode: "live",
     scriptMode: "primary",
+    qrImageDataUrl: "",
+    qrLabel: "",
     updatedAt: Date.now(),
   };
 }
@@ -630,6 +708,50 @@ export function formatSpeakerTimer(
     display: overtime ? `-${clock}` : clock,
     overtime,
   };
+}
+
+export function getActiveAlertBannerText(
+  state: Pick<ProjectorState, "alertBanner" | "alertExpiresAt">,
+  nowMs: number = Date.now()
+): string {
+  const text = (state.alertBanner || "").trim();
+  if (!text) return "";
+  if (
+    typeof state.alertExpiresAt === "number" &&
+    Number.isFinite(state.alertExpiresAt) &&
+    state.alertExpiresAt > 0 &&
+    nowMs >= state.alertExpiresAt
+  ) {
+    return "";
+  }
+  return text;
+}
+
+export function formatAlertExpiryRemaining(
+  expiresAt: number | null | undefined,
+  nowMs: number = Date.now()
+): string | null {
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= 0) {
+    return null;
+  }
+  const remSec = Math.max(0, Math.ceil((expiresAt - nowMs) / 1000));
+  if (remSec <= 0) return null;
+  if (remSec < 60) return `${remSec}s`;
+  const mins = Math.floor(remSec / 60);
+  const secs = remSec % 60;
+  return `${mins}m ${String(secs).padStart(2, "0")}s`;
+}
+
+export function formatNurseryAlertMessage(badgeCode: string, customNote?: string): string {
+  const cleanBadge = badgeCode.trim().replace(/^#/, "");
+  const cleanCustom = customNote?.trim() || "";
+  if (cleanBadge && cleanCustom) {
+    return `Nursery #${cleanBadge} · ${cleanCustom}`;
+  }
+  if (cleanBadge) {
+    return `Parents of Badge #${cleanBadge} — Please check the Nursery`;
+  }
+  return cleanCustom;
 }
 
 export function applyRemoteProjectorCommand(
@@ -781,6 +903,24 @@ export function applyRemoteProjectorCommand(
     };
   }
 
+  if (command.type === "set-music-meta") {
+    return {
+      applied: true,
+      state: normalizeProjectorState({
+        ...state,
+        ...(typeof command.transposeSteps === "number"
+          ? { transposeSteps: command.transposeSteps }
+          : {}),
+        ...(typeof command.songCapo === "number" ? { songCapo: command.songCapo } : {}),
+        ...(command.bpm !== undefined ? { bpm: command.bpm } : {}),
+        ...(typeof command.bpmPulseEnabled === "boolean"
+          ? { bpmPulseEnabled: command.bpmPulseEnabled }
+          : {}),
+        updatedAt: nowMs,
+      }),
+    };
+  }
+
   return { applied: false, state, reason: "Unsupported remote command." };
 }
 
@@ -844,29 +984,49 @@ export function saveWorshipSetlist(setlist: SongSummary[]): void {
 export const WORSHIP_SCHEDULE_STORAGE_KEY = "sbn_worship_schedule_v1";
 export const CUSTOM_SONGS_STORAGE_KEY = "sbn_custom_songs_v1";
 
+export interface ScheduleSectionFields {
+  sectionId?: string;
+  sectionLabel?: string;
+  plannedMinutes?: number;
+}
+
 export type WorshipScheduleItem =
-  | {
+  | (ScheduleSectionFields & {
       id: string;
       kind: "song";
       song: SongSummary;
       slides?: string[];
       slidesSecondary?: string[];
-    }
-  | {
+    })
+  | (ScheduleSectionFields & {
       id: string;
       kind: "scripture";
       reference: string;
       versionLabel: string;
       slides: string[];
       slidesSecondary: string[];
-    }
-  | {
+    })
+  | (ScheduleSectionFields & {
       id: string;
       kind: "custom";
       title: string;
       slides: string[];
       slidesSecondary?: string[];
-    };
+    });
+
+function pickScheduleSectionFields(entry: Partial<WorshipScheduleItem>): ScheduleSectionFields {
+  return {
+    ...(typeof entry.sectionId === "string" && entry.sectionId.trim()
+      ? { sectionId: entry.sectionId.trim() }
+      : {}),
+    ...(typeof entry.sectionLabel === "string" && entry.sectionLabel.trim()
+      ? { sectionLabel: entry.sectionLabel.trim() }
+      : {}),
+    ...(typeof entry.plannedMinutes === "number" && Number.isFinite(entry.plannedMinutes)
+      ? { plannedMinutes: Math.max(1, Math.min(180, Math.round(entry.plannedMinutes))) }
+      : {}),
+  };
+}
 
 function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
   if (!Array.isArray(input)) return [];
@@ -874,6 +1034,7 @@ function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
   for (const entry of input) {
     if (!entry || typeof entry !== "object") continue;
     const item = entry as Partial<WorshipScheduleItem>;
+    const sec = pickScheduleSectionFields(item);
     if (
       item.kind === "song" &&
       typeof item.id === "string" &&
@@ -882,6 +1043,7 @@ function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
       typeof item.song.title === "string"
     ) {
       valid.push({
+        ...sec,
         id: item.id,
         kind: "song",
         song: item.song,
@@ -903,6 +1065,7 @@ function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
       Array.isArray(item.slides)
     ) {
       valid.push({
+        ...sec,
         id: item.id,
         kind: "scripture",
         reference: item.reference,
@@ -919,6 +1082,7 @@ function coerceWorshipScheduleList(input: unknown): WorshipScheduleItem[] {
       Array.isArray(item.slides)
     ) {
       valid.push({
+        ...sec,
         id: item.id,
         kind: "custom",
         title: item.title,
@@ -1522,6 +1686,10 @@ export type ProjectorDisplayPreferenceKeys =
   | "churchHeader"
   | "churchSubtitle"
   | "broadcastTheme"
+  | "broadcastStyle"
+  | "stageLayout"
+  | "stageShowChords"
+  | "bpmPulseEnabled"
   | "backdropMotion"
   | "backdropDim"
   | "backdropBlur"
@@ -1691,6 +1859,10 @@ export function extractProjectorDisplayPreferences(
     churchHeader: state.churchHeader,
     churchSubtitle: state.churchSubtitle,
     broadcastTheme: state.broadcastTheme,
+    broadcastStyle: state.broadcastStyle,
+    stageLayout: state.stageLayout,
+    stageShowChords: state.stageShowChords,
+    bpmPulseEnabled: state.bpmPulseEnabled,
     backdropMotion: state.backdropMotion,
     backdropDim: state.backdropDim,
     backdropBlur: state.backdropBlur,

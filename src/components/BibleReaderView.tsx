@@ -182,6 +182,13 @@ interface Props {
   onOpenMeasurementProfile?: (unitId: string, returnContext?: ReturnPassageContext) => void;
   onOpenPatterns?: () => void;
   onChromeHiddenChange?: (hidden: boolean) => void;
+  onLaunchSbnLive?: (payload: {
+    reference: string;
+    versionLabel: string;
+    slides: string[];
+    slidesSecondary?: string[];
+    slideIndex?: number;
+  }) => void;
 }
 
 const VALID_TRANSLATION_ID_SET = new Set(TRANSLATIONS.map((t) => t.id));
@@ -206,6 +213,7 @@ export function BibleReaderView({
   onOpenMeasurementProfile,
   onOpenPatterns,
   onChromeHiddenChange,
+  onLaunchSbnLive,
 }: Props) {
   const { status: offlineStatus } = useOfflineBundles();
   const copy = UI_COPY[locale].reader;
@@ -2554,6 +2562,57 @@ export function BibleReaderView({
 
   const nativeBookDisplayName = useNativeMl ? currentBook.nameMl : currentBook.nameEn;
 
+  function handleLaunchSbnLiveFromReader() {
+    if (!onLaunchSbnLive) return;
+    const sortedSelection = [...selectedVerses].sort((a, b) => a - b);
+    const targetVerses = sortedSelection.length > 0 ? sortedSelection : verseNumbers;
+    const slides: string[] = [];
+    const slidesSecondary: string[] = [];
+
+    for (const vNum of targetVerses) {
+      const primaryText = lookupMap.get(`${primaryId}:${vNum}`)?.text?.trim() || "";
+      const secondaryText = compareId
+        ? lookupMap.get(`${compareId}:${vNum}`)?.text?.trim() || ""
+        : "";
+      if (primaryText || secondaryText) {
+        slides.push(primaryText ? `${vNum} ${primaryText}` : "");
+        if (compareId) {
+          slidesSecondary.push(secondaryText ? `${vNum} ${secondaryText}` : "");
+        }
+      }
+    }
+
+    const compareMetaCode = compareId
+      ? TRANSLATIONS.find((t) => t.id === compareId)?.code || ""
+      : "";
+    const versionLabel = compareMetaCode
+      ? `${primaryMeta.code} · ${compareMetaCode}`
+      : primaryMeta.code;
+
+    const refSuffix =
+      sortedSelection.length === 1
+        ? `:${sortedSelection[0]}`
+        : sortedSelection.length > 1
+          ? `:${sortedSelection[0]}-${sortedSelection[sortedSelection.length - 1]}`
+          : "";
+    const reference = `${nativeBookDisplayName} ${chapter}${refSuffix}`;
+    const startIdx =
+      sortedSelection.length === 0 && highlightVerse
+        ? Math.max(0, targetVerses.indexOf(highlightVerse))
+        : 0;
+
+    onLaunchSbnLive({
+      reference,
+      versionLabel,
+      slides: slides.length > 0 ? slides : [`${reference}`],
+      slidesSecondary:
+        compareId && slidesSecondary.some((s) => s.length > 0)
+          ? slidesSecondary
+          : undefined,
+      slideIndex: startIdx,
+    });
+  }
+
   return (
     <div
       className="transition-colors duration-300"
@@ -2642,6 +2701,7 @@ export function BibleReaderView({
         studyMentorLabel={copy.studyMentor}
         oldTestamentLabel={copy.oldTestament}
         newTestamentLabel={copy.newTestament}
+        onLaunchSbnLive={onLaunchSbnLive ? handleLaunchSbnLiveFromReader : undefined}
       />
 
       {/* Main Scripture Reading Canvas + Flanking Study Margins */}

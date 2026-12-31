@@ -70,8 +70,11 @@ const WorshipProjectorStudio = lazyWithRetry(
   (m) => m.WorshipProjectorStudio
 );
 import {
-  resolveSongsHeaderActiveTab,
-  type SongsHeaderActiveTab,
+  resolveActiveArkMode,
+  type ArkMode,
+} from "./lib/ark-nav";
+import type { InitialProjectorScripture } from "./components/WorshipProjectorStudio";
+import {
   type SongsNavCounts,
   type SongsNavSection,
 } from "./lib/songs-nav";
@@ -144,6 +147,7 @@ export default function App() {
   );
   const theme: ThemeMode = resolveEffectiveTheme(themePreference, systemPrefersDark);
   const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [homeArkMode, setHomeArkMode] = useState<ArkMode>("ark");
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Reader location (restored synchronously from last saved reading state — never resets to John 4)
@@ -181,40 +185,53 @@ export default function App() {
   const [songsNavSection, setSongsNavSection] = useState<SongsNavSection>(() =>
     loadSongsPreferences().defaultCategory
   );
-  const [songsSearchModalOpen, setSongsSearchModalOpen] = useState(false);
-  const [songsOpenedBySearch, setSongsOpenedBySearch] = useState(false);
+  const [requestedSong, setRequestedSong] = useState<{ id: number; nonce: number } | null>(
+    null
+  );
   const [songsSearchNonce, setSongsSearchNonce] = useState(0);
-  const [songsBrowseNonce, setSongsBrowseNonce] = useState(0);
-  const [songsHomeNonce, setSongsHomeNonce] = useState(0);
   const [songsCounts, setSongsCounts] = useState<SongsNavCounts>(() => getInitialSongsCounts());
-  const songsHeaderActiveTab: SongsHeaderActiveTab = resolveSongsHeaderActiveTab({
-    searchModalOpen: songsSearchModalOpen,
-    openedBySearch: songsOpenedBySearch,
-    savedOnly: songsNavSection === "saved",
-    activeCategory:
-      songsNavSection === "all" ||
-      songsNavSection === "malayalam" ||
-      songsNavSection === "sunday-school" ||
-      songsNavSection === "english"
-        ? songsNavSection
-        : "all",
-    showSetlistPanel: false,
-  });
-  const handleSongsSearchModalOpenChange = useCallback((open: boolean) => {
-    setSongsSearchModalOpen(open);
-    if (!open) setSongsOpenedBySearch(false);
-  }, []);
+  const activeArkMode = resolveActiveArkMode(activeTab, homeArkMode);
   const [readerChromeHidden, setReaderChromeHidden] = useState(false);
 
   // Global SBN Live Studio Launcher (Bible & Song Projection)
   const [sbnLiveOpen, setSbnLiveOpen] = useState(false);
   const [sbnLiveInitialTab, setSbnLiveInitialTab] = useState<"cues" | "songs" | "bible">("cues");
+  const [sbnLiveInitialScripture, setSbnLiveInitialScripture] =
+    useState<InitialProjectorScripture | null>(null);
   const [sbnLiveSetlist, setSbnLiveSetlist] = useState<SongSummary[]>(() => loadWorshipSetlist());
 
   function handleOpenSbnLive(tab: "cues" | "songs" | "bible" = "cues") {
     setSbnLiveSetlist(loadWorshipSetlist());
+    setSbnLiveInitialScripture(null);
     setSbnLiveInitialTab(tab);
     setSbnLiveOpen(true);
+  }
+
+  function handleLaunchSbnLiveFromReader(payload: Omit<InitialProjectorScripture, "nonce">) {
+    setSbnLiveSetlist(loadWorshipSetlist());
+    setSbnLiveInitialScripture({ ...payload, nonce: Date.now() });
+    setSbnLiveInitialTab("bible");
+    setSbnLiveOpen(true);
+  }
+
+  function handleSelectArkMode(mode: ArkMode) {
+    setHomeArkMode(mode);
+    setActiveTab("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenSongbook(section: SongsNavSection = "all", songId?: number) {
+    setSongsNavSection(section);
+    if (typeof songId === "number") {
+      setRequestedSong({ id: songId, nonce: Date.now() });
+    }
+    setActiveTab("songs");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleOpenSongsSearchOverlay() {
+    setActiveTab("songs");
+    setSongsSearchNonce((n) => n + 1);
   }
 
   function handleAddSbnLiveSong(summary: SongSummary) {
@@ -461,20 +478,22 @@ export default function App() {
   return (
     <div
       className={`min-h-dvh w-full overflow-x-clip flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
-        activeTab === "songs"
-          ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
-          : activeTab === "bible"
-            ? "bg-white dark:bg-black text-black dark:text-white selection:bg-[#9a743b]/25"
-            : "bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25"
+        activeArkMode === "ark"
+          ? "bg-[#070B14] text-[#F5F2EB] selection:bg-[#E5B567]/30"
+          : activeArkMode === "songs"
+            ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
+            : activeTab === "bible"
+              ? "bg-white dark:bg-black text-black dark:text-white selection:bg-[#1D4ED8]/20"
+              : "bg-[#F4F7FC] dark:bg-[#060A14] text-[#0A1224] dark:text-[#F1F5FB] selection:bg-[#1D4ED8]/20"
       }`}
     >
-      {/* Ambient Architectural Washes — Cool Blue Mist for Songs, Clean True White/Black for Bible, Warm Travertine elsewhere */}
-      {activeTab !== "bible" && (
+      {/* Ambient Architectural Washes — Cool Sapphire Depth Grid & Luminous Pools */}
+      {activeTab !== "bible" && activeArkMode !== "ark" && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
         >
-          {activeTab === "songs" ? (
+          {activeArkMode === "songs" ? (
             <>
               <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#D8E7F8]/55 dark:bg-[#14294A]/35 blur-[110px]" />
               <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#BFDBFE]/35 dark:bg-[#1D4ED8]/14 blur-[120px]" />
@@ -483,10 +502,11 @@ export default function App() {
             </>
           ) : (
             <>
-              <div className="absolute -top-24 -left-24 h-[460px] w-[460px] rounded-full bg-[#dfd5c5]/45 dark:bg-[#2e261d]/30 blur-[110px]" />
-              <div className="absolute top-[28%] -right-24 h-[500px] w-[500px] rounded-full bg-[#c7a46b]/18 dark:bg-[#9a743b]/12 blur-[120px]" />
-              <div className="absolute top-[58%] left-[12%] h-[420px] w-[420px] rounded-full bg-[#e6dccb]/45 dark:bg-[#28221b]/25 blur-[115px]" />
-              <div className="absolute -bottom-24 right-[15%] h-[460px] w-[460px] rounded-full bg-[#c7a46b]/16 dark:bg-[#9a743b]/10 blur-[120px]" />
+              <div className="sbn-home-grid absolute inset-0 opacity-65 dark:opacity-50" />
+              <div className="absolute -top-28 -left-24 h-[520px] w-[520px] rounded-full bg-[#BFDBFE]/42 dark:bg-[#1D4ED8]/18 blur-[120px]" />
+              <div className="absolute top-[22%] -right-24 h-[540px] w-[540px] rounded-full bg-[#C7D2FE]/34 dark:bg-[#312E81]/20 blur-[130px]" />
+              <div className="absolute top-[58%] left-[8%] h-[440px] w-[440px] rounded-full bg-[#DBEAFE]/38 dark:bg-[#0F2342]/30 blur-[120px]" />
+              <div className="absolute -bottom-28 right-[14%] h-[480px] w-[480px] rounded-full bg-[#FDE68A]/22 dark:bg-[#92400E]/12 blur-[130px]" />
             </>
           )}
         </div>
@@ -512,54 +532,13 @@ export default function App() {
       <AppHeader
         locale={locale}
         activeTab={activeTab}
-        songsSection={songsNavSection}
-        songsHeaderActiveTab={songsHeaderActiveTab}
-        songsCounts={songsCounts}
-        onNavigate={(tab) => {
-          if (tab !== "songs") {
-            setSongsSearchModalOpen(false);
-            setSongsOpenedBySearch(false);
-            setSongsSearchNonce(0);
-            setSongsBrowseNonce(0);
-            setSongsHomeNonce(0);
-          }
-          if (tab === "bible") {
-            handleOpenBibleTab();
-          } else {
-            setActiveTab(tab);
-          }
-        }}
-        onSelectSongsSection={(section) => {
-          const alreadyInSongs = activeTab === "songs";
-          setSongsNavSection(section);
-          setSongsOpenedBySearch(false);
-          setActiveTab("songs");
-          if (alreadyInSongs) {
-            setSongsSearchModalOpen(true);
-            setSongsBrowseNonce((n) => n + 1);
-          } else {
-            setSongsSearchModalOpen(false);
-          }
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        onOpenSongsHome={() => {
-          setActiveTab("songs");
-          setSongsOpenedBySearch(false);
-          setSongsSearchModalOpen(false);
-          setSongsHomeNonce((n) => n + 1);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        onOpenSongsSearch={() => {
-          setActiveTab("songs");
-          setSongsOpenedBySearch(true);
-          setSongsSearchModalOpen(true);
-          setSongsSearchNonce((n) => n + 1);
-        }}
-        onOpenSbnLive={() => handleOpenSbnLive("cues")}
+        activeArkMode={activeArkMode}
+        onBrandClick={() => handleSelectArkMode("ark")}
+        onSelectArkMode={handleSelectArkMode}
         chromeHidden={activeTab === "bible" && readerChromeHidden}
       />
 
-      <main className="flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6">
+      <main className={`flex-1 min-w-0 ${activeArkMode === "ark" ? "pb-0" : "pb-6 md:pb-8"}`}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -578,18 +557,15 @@ export default function App() {
               {activeTab === "home" && (
                 <HomeView
                   locale={locale}
+                  appTheme={theme}
+                  arkMode={homeArkMode}
+                  songsCounts={songsCounts}
+                  onSelectArkMode={handleSelectArkMode}
                   onOpenBible={handleOpenBible}
                   onResumeBible={handleOpenBibleTab}
-                  onOpenStudy={(ref) => handleOpenStudy(ref)}
-                  onNavigateTab={setActiveTab}
-                  onOpenExplore={(section) => {
-                    setExploreSection(section);
-                    setActiveTab("explore");
-                  }}
-                  onOpenCharacter={handleOpenCharacterProfile}
-                  onOpenPlace={handleOpenPlaceOnAtlas}
+                  onOpenSongbook={handleOpenSongbook}
+                  onOpenSongSearch={handleOpenSongsSearchOverlay}
                   onOpenSbnLive={handleOpenSbnLive}
-                  onSearchGlobal={handleSearchGlobal}
                 />
               )}
 
@@ -618,6 +594,7 @@ export default function App() {
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   onChromeHiddenChange={setReaderChromeHidden}
+                  onLaunchSbnLive={handleLaunchSbnLiveFromReader}
                 />
               )}
 
@@ -635,14 +612,9 @@ export default function App() {
                   locale={locale}
                   appTheme={theme}
                   activeSection={songsNavSection}
-                  onChangeSection={(section) => {
-                    setSongsOpenedBySearch(false);
-                    setSongsNavSection(section);
-                  }}
-                  homeOpenNonce={songsHomeNonce}
+                  onChangeSection={setSongsNavSection}
+                  requestedSong={requestedSong}
                   searchOpenNonce={songsSearchNonce}
-                  browseOpenNonce={songsBrowseNonce}
-                  onSearchModalOpenChange={handleSongsSearchModalOpenChange}
                   onCountsChange={setSongsCounts}
                 />
               )}
@@ -702,14 +674,18 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-4 text-xs">
-        <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 lg:px-6">
+      <footer
+        className={`no-print relative z-20 border-t bg-[#070B14] text-[#CBD5E1] py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-xs ${
+          activeArkMode === "ark" ? "border-[#E5B567]/14" : "border-white/10"
+        }`}
+      >
+        <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-display font-semibold tracking-wider text-[#f4efe6]">
+            <span className="font-display font-bold tracking-tight text-white">
               {UI_COPY[locale].brand}
             </span>
-            <span aria-hidden="true" className="text-[#8e8477]">·</span>
-            <span className="text-[#b5aba0]">{UI_COPY[locale].tagline}</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span className="text-slate-400">{UI_COPY[locale].tagline}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <PWAInstallButton locale={locale} variant="footer" />
@@ -719,12 +695,12 @@ export default function App() {
               onClick={handleToggleTheme}
               title={theme === "dark" ? "Light Mode" : "Dark Mode"}
               aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/6 text-white hover:border-[#60A5FA] hover:bg-white/10 shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
             >
               {theme === "dark" ? (
-                <Sun className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <Sun className="h-4 w-4 text-[#E4B65E]" aria-hidden="true" />
               ) : (
-                <Moon className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <Moon className="h-4 w-4 text-[#93C5FD]" aria-hidden="true" />
               )}
             </button>
             <button
@@ -733,9 +709,9 @@ export default function App() {
               onClick={() => setLocale((l) => (l === "en" ? "ml" : "en"))}
               title={locale === "en" ? "മലയാളം (Malayalam)" : "English"}
               aria-label={locale === "en" ? "Switch to Malayalam" : "Switch to English"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/6 text-[#f4efe6] hover:border-[#c7a46b] shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c7a46b]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/6 text-white hover:border-[#60A5FA] hover:bg-white/10 shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]"
             >
-              <Languages className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+              <Languages className="h-4 w-4 text-[#93C5FD]" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -744,12 +720,17 @@ export default function App() {
         <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#0a0f17]" />}>
           <WorshipProjectorStudio
             locale={locale}
+            appTheme={theme}
             initialTab={sbnLiveInitialTab}
+            initialScripture={sbnLiveInitialScripture}
             setlist={sbnLiveSetlist}
             onAddSongToSetlist={handleAddSbnLiveSong}
             onRemoveFromSetlist={handleRemoveSbnLiveSong}
             onMoveSetlistSong={handleMoveSbnLiveSong}
-            onClose={() => setSbnLiveOpen(false)}
+            onClose={() => {
+              setSbnLiveOpen(false);
+              setSbnLiveInitialScripture(null);
+            }}
           />
         </Suspense>
       )}

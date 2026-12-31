@@ -238,3 +238,82 @@ export function saveProjectorBiblePrefs(prefs: ProjectorBiblePrefs): void {
     // Ignore storage quota / privacy mode errors
   }
 }
+
+export interface SavedBibleVersionSet {
+  id: string;
+  label: string;
+  primaryVersionId: string;
+  secondaryVersionId: string | null;
+}
+
+const SAVED_VERSION_SETS_KEY = "sbn-live-bible-version-sets-v1";
+
+export function loadSavedBibleVersionSets(): SavedBibleVersionSet[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_VERSION_SETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is SavedBibleVersionSet =>
+          Boolean(item) &&
+          typeof item.id === "string" &&
+          typeof item.label === "string" &&
+          typeof item.primaryVersionId === "string"
+      )
+      .map((item) => {
+        const pair = normalizeProjectorVersionPair(
+          item.primaryVersionId,
+          item.secondaryVersionId
+        );
+        return {
+          id: item.id,
+          label: item.label.trim().slice(0, 32) || "Custom Set",
+          ...pair,
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomBibleVersionSet(
+  label: string,
+  primaryId: string,
+  secondaryId: string | null
+): SavedBibleVersionSet[] {
+  const pair = normalizeProjectorVersionPair(primaryId, secondaryId);
+  const cleanLabel =
+    label.trim().slice(0, 32) ||
+    formatProjectionVersionLabel(pair.primaryVersionId, pair.secondaryVersionId);
+  const existing = loadSavedBibleVersionSets();
+  const created: SavedBibleVersionSet = {
+    id: `set-${Date.now()}`,
+    label: cleanLabel,
+    ...pair,
+  };
+  const next = [created, ...existing.filter((s) => s.label !== cleanLabel)].slice(0, 8);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVED_VERSION_SETS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function deleteCustomBibleVersionSet(setId: string): SavedBibleVersionSet[] {
+  const next = loadSavedBibleVersionSets().filter((s) => s.id !== setId);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVED_VERSION_SETS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -10,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Disc3,
   Download,
   Edit3,
   Eraser,
@@ -21,19 +23,26 @@ import {
   Lock,
   Maximize2,
   Megaphone,
+  Mic,
   Minimize2,
+  Minus,
   Monitor,
   MonitorOff,
+  Moon,
   Music,
+  Music2,
   Play,
+  Plus,
   QrCode,
   Radio,
   Repeat,
   RotateCcw,
   Search,
   Settings,
+  Shuffle,
   Smartphone,
   Sparkles,
+  Sun,
   Trash2,
   Tv,
   Undo2,
@@ -45,7 +54,14 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import QRCode from "qrcode";
-import type { Locale, VerseEntry } from "../types/bible";
+import type { Locale, ThemeMode, VerseEntry } from "../types/bible";
+import {
+  SBN_LIVE_THEME_CHANGE_EVENT,
+  loadSbnLiveTheme,
+  saveSbnLiveTheme,
+  toggleSbnLiveTheme,
+  type SbnLiveThemeMode,
+} from "../lib/sbn-live-theme";
 import type { SongDetail, SongSummary } from "../types/songs";
 import { PROJECTOR_BACKDROPS, ProjectorScreen } from "./ProjectorScreen";
 import { RemoteControllerView } from "./RemoteControllerView";
@@ -63,9 +79,28 @@ import {
   type ProjectorSettingsTabId,
 } from "./projector/ProjectorSettingsModal";
 import { SbnLiveLaunchpad } from "./projector/SbnLiveLaunchpad";
+import { VoiceVerseListener } from "./projector/VoiceVerseListener";
+import { AmbientPadControlBar } from "./projector/AmbientPadControlBar";
+import { BoothTimersAndPagerPopover } from "./projector/BoothTimersAndPagerPopover";
+import { SongArrangementBar } from "./projector/SongArrangementBar";
+import { LiveScenesStrip } from "./projector/LiveScenesStrip";
+import {
+  BUILT_IN_LIVE_SCENES,
+  applyLiveSceneMacro,
+  extractLiveScenePatch,
+  loadCustomLiveScenes,
+  saveCustomLiveScenes,
+  type LiveSceneMacro,
+} from "../lib/live-scenes";
+import {
+  AmbientWorshipPadEngine,
+  normalizePadKey,
+  type PadKeyNote,
+} from "../lib/ambient-pad";
 import {
   fetchBibleChapterOfflineAware,
   fetchSongDetailOfflineAware,
+  getCachedBibleChapterSync,
   searchBibleOfflineAware,
   searchSongsOfflineAware,
 } from "../lib/local-api";
@@ -87,6 +122,11 @@ import {
   type QuickBibleJumpTarget,
 } from "../lib/bible-quick-jump";
 import {
+  buildScriptureSourceKey,
+  findNextVerseInChapters,
+  type NextBibleVersePayload,
+} from "../lib/next-verse-nav";
+import {
   CHURCH_NAME_DISPLAY,
   DEFAULT_PROJECTOR_STATE,
   PROJECTOR_PRESENCE_CHANNEL,
@@ -103,6 +143,7 @@ import {
   customSongToDetail,
   formatCountdownRemaining,
   formatSpeakerTimer,
+  getActiveAlertBannerText,
   getDisplayExtensionStatus,
   getNextScheduleItem,
   getNextSetlistSong,
@@ -152,6 +193,20 @@ import {
   type LiveScripturePinCandidate,
 } from "./projector/ProjectorRecentVersesStrip";
 import {
+  hasChordProMarkers,
+  recordTapTempo,
+  stripChordProChords,
+  type TapTempoState,
+} from "../lib/chordpro";
+import { computeCapoShapeKey, transposeMusicalKey } from "../lib/songs-settings";
+import {
+  appendSongUsageLog,
+  buildSundayServiceTemplate,
+  loadSongUsageLog,
+  saveSongUsageLog,
+  summarizeActivePlanSection,
+} from "../lib/service-plan";
+import {
   buildRecentVerseId,
   clearUnpinnedRecentProjectorVerses,
   extractLiveVerseRangeFromSlideText,
@@ -166,11 +221,22 @@ import {
   type UpsertRecentVerseInput,
 } from "../lib/recent-projector-verses";
 
+export interface InitialProjectorScripture {
+  reference: string;
+  versionLabel: string;
+  slides: string[];
+  slidesSecondary?: string[];
+  slideIndex?: number;
+  nonce: number;
+}
+
 interface WorshipProjectorStudioProps {
   locale: Locale;
+  appTheme?: ThemeMode;
   song?: SongDetail | null;
   initialSlideIndex?: number;
   initialTab?: "cues" | "songs" | "bible" | "notes";
+  initialScripture?: InitialProjectorScripture | null;
   setlist: SongSummary[];
   onSelectSetlistSong?: (summary: SongSummary) => Promise<void> | void;
   onAddSongToSetlist?: (summary: SongSummary) => void;
@@ -198,9 +264,11 @@ const QUICK_ALERTS_ML = [
 
 export function WorshipProjectorStudio({
   locale,
+  appTheme = "dark",
   song = null,
   initialSlideIndex = 0,
   initialTab,
+  initialScripture = null,
   setlist,
   onSelectSetlistSong,
   onAddSongToSetlist,
@@ -211,13 +279,91 @@ export function WorshipProjectorStudio({
 }: WorshipProjectorStudioProps) {
   const isMl = locale === "ml";
   const { fontId: malayalamFontId, setMalayalamFont } = useMalayalamFont();
+  const [studioTheme, setStudioTheme] = useState<SbnLiveThemeMode>(() =>
+    loadSbnLiveTheme(appTheme)
+  );
+  const isLight = studioTheme === "light";
 
-  // Room-scoped Output URL, Stage View URL, Broadcast URL, Phone Remote URL & QR Pairing
+  useEffect(() => {
+    const onThemeSync = (event: Event) => {
+      const next = (event as CustomEvent<SbnLiveThemeMode>).detail;
+      if (next === "light" || next === "dark") {
+        setStudioTheme(next);
+      }
+    };
+    window.addEventListener(SBN_LIVE_THEME_CHANGE_EVENT, onThemeSync);
+    return () => window.removeEventListener(SBN_LIVE_THEME_CHANGE_EVENT, onThemeSync);
+  }, []);
+
+  const handleSelectStudioTheme = useCallback((mode: SbnLiveThemeMode) => {
+    setStudioTheme(mode);
+    saveSbnLiveTheme(mode);
+  }, []);
+
+  const handleToggleStudioTheme = useCallback(() => {
+    const next = toggleSbnLiveTheme(studioTheme);
+    setStudioTheme(next);
+    saveSbnLiveTheme(next);
+  }, [studioTheme]);
+
+  const [showOutputDock, setShowOutputDock] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sbn-live-show-output-dock-v1") !== "0";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleChangeShowOutputDock = useCallback((show: boolean) => {
+    setShowOutputDock(show);
+    try {
+      localStorage.setItem("sbn-live-show-output-dock-v1", show ? "1" : "0");
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, []);
+
+  const [showBackdropStrip, setShowBackdropStrip] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sbn-live-show-backdrop-strip-v1") !== "0";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleChangeShowBackdropStrip = useCallback((show: boolean) => {
+    setShowBackdropStrip(show);
+    try {
+      localStorage.setItem("sbn-live-show-backdrop-strip-v1", show ? "1" : "0");
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, []);
+
+  const [showLiveScenesStrip, setShowLiveScenesStrip] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sbn-live-show-live-scenes-v1") !== "0";
+    } catch {
+      return true;
+    }
+  });
+
+  const handleChangeShowLiveScenesStrip = useCallback((show: boolean) => {
+    setShowLiveScenesStrip(show);
+    try {
+      localStorage.setItem("sbn-live-show-live-scenes-v1", show ? "1" : "0");
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, []);
+
+  // Room-scoped Output URL, Stage View URL, Broadcast URL, Music Director URL, Phone Remote URL & QR Pairing
   const roomId = useMemo(() => getOrCreateProjectorRoomId(), []);
   const restrictedPreview = useMemo(() => isRestrictedPreviewEnvironment(), []);
   const outputPath = useMemo(() => buildProjectorOutputPath(roomId, "projector"), [roomId]);
   const stageOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "stage"), [roomId]);
   const broadcastOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "broadcast"), [roomId]);
+  const mdOutputPath = useMemo(() => buildProjectorOutputPath(roomId, "md"), [roomId]);
   const remoteControlPath = useMemo(() => buildProjectorOutputPath(roomId, "remote"), [roomId]);
 
   const [projectorState, setProjectorState] = useState<ProjectorState>(() => {
@@ -230,6 +376,19 @@ export function WorshipProjectorStudio({
         ...stored,
         ...patch,
         slideIndex: clampSlideIndex(initialSlideIndex, total),
+      };
+    }
+    if (initialScripture && initialScripture.slides.length > 0) {
+      const patch = buildProjectorScripturePatch(initialScripture);
+      const total = Math.max(
+        initialScripture.slides.length,
+        initialScripture.slidesSecondary?.length || 0
+      );
+      return {
+        ...DEFAULT_PROJECTOR_STATE,
+        ...stored,
+        ...patch,
+        slideIndex: clampSlideIndex(initialScripture.slideIndex ?? 0, total),
       };
     }
     const base: ProjectorState = {
@@ -259,7 +418,7 @@ export function WorshipProjectorStudio({
 
   const [singleFullscreenOpen, setSingleFullscreenOpen] = useState(false);
   const [activeOutputView, setActiveOutputView] = useState<
-    "projector" | "stage" | "broadcast" | "remote"
+    "projector" | "stage" | "broadcast" | "md" | "remote"
   >("projector");
   const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<ProjectorSettingsTabId>("display");
@@ -267,6 +426,26 @@ export function WorshipProjectorStudio({
   const [quickFindOpen, setQuickFindOpen] = useState(false);
   const [readinessOpen, setReadinessOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
+  const [voiceListenerOpen, setVoiceListenerOpen] = useState(false);
+  const [quickOverlayOpen, setQuickOverlayOpen] = useState(false);
+  const [quickOverlayDraft, setQuickOverlayDraft] = useState("");
+  const [timersPopoverOpen, setTimersPopoverOpen] = useState(false);
+  const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [customScenes, setCustomScenes] = useState<LiveSceneMacro[]>(() =>
+    loadCustomLiveScenes()
+  );
+  const [activeSceneId, setActiveSceneId] = useState<string | null>(null);
+  const [padOpen, setPadOpen] = useState(false);
+  const [padPlaying, setPadPlaying] = useState(false);
+  const [padKey, setPadKey] = useState<PadKeyNote>("C");
+  const [padFollowSongKey, setPadFollowSongKey] = useState(true);
+  const [padVolume, setPadVolume] = useState(0.4);
+  const padEngineRef = useRef<AmbientWorshipPadEngine | null>(null);
+  useEffect(() => {
+    saveCustomLiveScenes(customScenes);
+  }, [customScenes]);
+  const tapTempoRef = useRef<TapTempoState>({ taps: [], bpm: null });
+  const [tapTempoState, setTapTempoState] = useState<TapTempoState>({ taps: [], bpm: null });
   const [quickTab, setQuickTab] = useState<QuickSwitcherTab>("songs");
   const [leftTab, setLeftTab] = useState<"cues" | "songs" | "bible" | "notes">(() => {
     if (initialTab) return initialTab;
@@ -293,7 +472,7 @@ export function WorshipProjectorStudio({
   const [editSecondaryDraft, setEditSecondaryDraft] = useState("");
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<0 | 5 | 8 | 12>(0);
   const [scheduleImportStatus, setScheduleImportStatus] = useState<string | null>(null);
-  const [setupQrTarget, setSetupQrTarget] = useState<"remote" | "output">("remote");
+  const [setupQrTarget, setSetupQrTarget] = useState<"remote" | "output" | "stage" | "md">("remote");
   const [displayStatus, setDisplayStatus] = useState<DisplayExtensionStatus>(() =>
     getDisplayExtensionStatus(typeof window !== "undefined" ? window.screen : null)
   );
@@ -338,6 +517,13 @@ export function WorshipProjectorStudio({
     loadRecentProjectorVerses()
   );
   const [loadingRecentVerseId, setLoadingRecentVerseId] = useState<string | null>(null);
+  const [nextVerseInfo, setNextVerseInfo] = useState<{
+    sourceKey: string;
+    versionSig: string;
+    payload: NextBibleVersePayload | null;
+    endOfBook: boolean;
+  } | null>(null);
+  const [nextVerseLoading, setNextVerseLoading] = useState(false);
 
   const quickSongBibleRef = useMemo(
     () =>
@@ -396,6 +582,20 @@ export function WorshipProjectorStudio({
     setActiveScheduleId(`song-${song.id}`);
     setEditingSlides(false);
   }, [song, initialSlideIndex]);
+
+  useEffect(() => {
+    if (!initialScripture || initialScripture.slides.length === 0) return;
+    const total = Math.max(
+      initialScripture.slides.length,
+      initialScripture.slidesSecondary?.length || 0
+    );
+    setProjectorState((prev) => ({
+      ...prev,
+      ...buildProjectorScripturePatch(initialScripture),
+      slideIndex: clampSlideIndex(initialScripture.slideIndex ?? 0, total),
+    }));
+    setEditingSlides(false);
+  }, [initialScripture]);
 
   // Honor initialTab when changed externally
   useEffect(() => {
@@ -574,7 +774,14 @@ export function WorshipProjectorStudio({
   useEffect(() => {
     if (!displayMenuOpen || settingsTab !== "screens" || typeof window === "undefined") return;
     let cancelled = false;
-    const targetPath = setupQrTarget === "remote" ? remoteControlPath : outputPath;
+    const targetPath =
+      setupQrTarget === "remote"
+        ? remoteControlPath
+        : setupQrTarget === "stage"
+          ? stageOutputPath
+          : setupQrTarget === "md"
+            ? mdOutputPath
+            : outputPath;
     const fullUrl = `${window.location.origin}${targetPath}`;
     QRCode.toDataURL(fullUrl, {
       width: 148,
@@ -590,13 +797,22 @@ export function WorshipProjectorStudio({
     return () => {
       cancelled = true;
     };
-  }, [displayMenuOpen, settingsTab, setupQrTarget, remoteControlPath, outputPath]);
+  }, [
+    displayMenuOpen,
+    settingsTab,
+    setupQrTarget,
+    remoteControlPath,
+    outputPath,
+    stageOutputPath,
+    mdOutputPath,
+  ]);
 
   const outputConnected =
     serverConnectedOutputs > 0 ||
     (lastOutputPongAt > 0 && nowMs - lastOutputPongAt < 9000);
   const countdownText = formatCountdownRemaining(projectorState.countdownEndsAt, nowMs);
   const speakerTimer = formatSpeakerTimer(projectorState.speakerTimerEndsAt, nowMs);
+  const activeAlertText = getActiveAlertBannerText(projectorState, nowMs);
 
   const totalSlides = getSlideCountFromState(projectorState);
   const safeSlideIndex = clampSlideIndex(projectorState.slideIndex, totalSlides);
@@ -863,6 +1079,14 @@ export function WorshipProjectorStudio({
     (summary: SongSummary, customDetail?: SongDetail) => {
       setActiveScheduleId(`song-${summary.id}`);
       setEditingSlides(false);
+      saveSongUsageLog(
+        appendSongUsageLog(loadSongUsageLog(), {
+          songId: summary.id,
+          title: summary.title,
+          nativeTitle: summary.nativeTitle || "",
+          key: summary.key || "",
+        })
+      );
       if (customDetail) {
         setProjectorState((prev) => ({
           ...prev,
@@ -887,6 +1111,18 @@ export function WorshipProjectorStudio({
         return;
       }
       if (item.kind === "scripture") {
+        const parsedRef = parsePassageRefOrRange(item.reference, CANON_66);
+        setActiveScriptureMeta(
+          parsedRef
+            ? {
+                bookSlug: parsedRef.book.slug,
+                chapter: parsedRef.chapter,
+                verseSelection: item.reference.includes(":")
+                  ? item.reference.split(":").slice(1).join(":").trim()
+                  : undefined,
+              }
+            : null
+        );
         setProjectorState((prev) => ({
           ...prev,
           ...buildProjectorScripturePatch({
@@ -914,6 +1150,8 @@ export function WorshipProjectorStudio({
           slideIndex: 0,
           mode: "live",
           scriptMode: hasSec ? "both" : "primary",
+          qrImageDataUrl: "",
+          qrLabel: "",
           updatedAt: nextMonotonicTimestamp(prev.updatedAt),
         }));
       }
@@ -1205,11 +1443,74 @@ export function WorshipProjectorStudio({
       updateState((prev) => ({
         ...prev,
         alertBanner: cleaned,
+        alertExpiresAt: null,
       }));
       setDisplayMenuOpen(false);
     },
     [updateState]
   );
+
+  const handleSendTimedAlert = useCallback(
+    (message: string, durationSeconds: number | null) => {
+      const cleaned = message.trim();
+      setAlertDraft(cleaned);
+      updateState((prev) => ({
+        ...prev,
+        alertBanner: cleaned,
+        alertExpiresAt:
+          cleaned && typeof durationSeconds === "number" && durationSeconds > 0
+            ? Date.now() + durationSeconds * 1000
+            : null,
+      }));
+    },
+    [updateState]
+  );
+
+  useEffect(() => {
+    return () => {
+      padEngineRef.current?.dispose();
+      padEngineRef.current = null;
+    };
+  }, []);
+
+  const padSyncedKey = useMemo(() => {
+    if (!padFollowSongKey) return padKey;
+    const transposed = projectorState.songKey?.trim()
+      ? transposeMusicalKey(projectorState.songKey.trim(), projectorState.transposeSteps || 0)
+      : "";
+    return transposed ? normalizePadKey(transposed) : padKey;
+  }, [padFollowSongKey, padKey, projectorState.songKey, projectorState.transposeSteps]);
+
+  useEffect(() => {
+    if (!padPlaying || !padEngineRef.current) return;
+    padEngineRef.current.setKey(padSyncedKey);
+  }, [padPlaying, padSyncedKey]);
+
+  const handleTogglePadPlay = useCallback(() => {
+    if (!padEngineRef.current) {
+      padEngineRef.current = new AmbientWorshipPadEngine();
+    }
+    if (padPlaying) {
+      padEngineRef.current.stop();
+      setPadPlaying(false);
+    } else {
+      padEngineRef.current.start(padSyncedKey, padVolume);
+      setPadPlaying(true);
+    }
+  }, [padPlaying, padSyncedKey, padVolume]);
+
+  const handleSelectPadKey = useCallback((nextKey: PadKeyNote) => {
+    setPadFollowSongKey(false);
+    setPadKey(nextKey);
+    if (padEngineRef.current && padPlaying) {
+      padEngineRef.current.setKey(nextKey);
+    }
+  }, [padPlaying]);
+
+  const handleChangePadVolume = useCallback((nextVol: number) => {
+    setPadVolume(nextVol);
+    padEngineRef.current?.setVolume(nextVol);
+  }, []);
 
   const handleCopyOutputUrl = useCallback(
     (pathToCopy: string = outputPath) => {
@@ -1705,9 +2006,89 @@ export function WorshipProjectorStudio({
     setQuickFindOpen(false);
   }
 
+  const handleLoadSundayTemplate = useCallback(() => {
+    const tpl = buildSundayServiceTemplate();
+    setSchedule((prev) => {
+      const existingIds = new Set(prev.map((i) => i.id));
+      const toAdd = tpl.filter((item) => !existingIds.has(item.id));
+      return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+    });
+    setScheduleImportStatus(
+      isMl ? "ഞായറാഴ്ച ആരാധന ക്രമം ചേർത്തു." : "Sunday service plan template loaded."
+    );
+    window.setTimeout(() => setScheduleImportStatus(null), 2600);
+  }, [isMl]);
+
+  const handleVoiceQueueReference = useCallback(
+    async (refStr: string) => {
+      const parsed = parsePassageRefOrRange(refStr, CANON_66);
+      if (!parsed) return;
+      const pair = normalizeProjectorVersionPair(primaryBibleVersionId, secondaryBibleVersionId);
+      const versions = getVersionRequestList(pair.primaryVersionId, pair.secondaryVersionId);
+      const versionLabel = formatProjectionVersionLabel(
+        pair.primaryVersionId,
+        pair.secondaryVersionId
+      );
+      const primaryIsMl = isMalayalamPrimary(pair.primaryVersionId);
+      const refDisplay = formatPassageDisplay(
+        parsed.book,
+        parsed.chapter,
+        parsed.selection,
+        primaryIsMl ? "ml" : "en"
+      );
+      try {
+        const data = await fetchBibleChapterOfflineAware(
+          parsed.book.slug,
+          parsed.chapter,
+          versions
+        );
+        const translations = data.translations || {};
+        const matchedPrimary = (translations[versions[0]]?.verses || []).filter((v) =>
+          isVerseInSelection(v.verse, parsed.selection)
+        );
+        const matchedSecondary = (versions[1] ? translations[versions[1]]?.verses || [] : []).filter(
+          (v) => isVerseInSelection(v.verse, parsed.selection)
+        );
+        if (matchedPrimary.length === 0) return;
+        const { slides, slidesSecondary } = buildBibleVerseSlides({
+          primaryVerses: matchedPrimary,
+          secondaryVerses: matchedSecondary,
+          versesPerSlide,
+        });
+        handleAddScheduleItem({
+          id: `voice-verse-${parsed.book.slug}-${parsed.chapter}-${Date.now()}`,
+          kind: "scripture",
+          reference: refDisplay,
+          versionLabel,
+          sectionId: "scripture",
+          sectionLabel: "Scripture Reading",
+          plannedMinutes: 4,
+          slides,
+          slidesSecondary,
+        });
+      } catch {
+        // Ignore network failure while queueing
+      }
+    },
+    [primaryBibleVersionId, secondaryBibleVersionId, versesPerSlide, handleAddScheduleItem]
+  );
+
+  const handleRecordTapTempo = useCallback(() => {
+    const nextTap = recordTapTempo(tapTempoRef.current, Date.now());
+    tapTempoRef.current = nextTap;
+    setTapTempoState(nextTap);
+    if (nextTap.bpm !== null) {
+      setProjectorState((prev) => ({
+        ...prev,
+        bpm: nextTap.bpm,
+        updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+      }));
+    }
+  }, []);
+
   const handleOpenOutputView = useCallback(
     (
-      view: "projector" | "stage" | "broadcast" | "remote" = "projector",
+      view: "projector" | "stage" | "broadcast" | "md" | "remote" = "projector",
       requestFs = true
     ) => {
       setActiveOutputView(view);
@@ -1843,6 +2224,9 @@ export function WorshipProjectorStudio({
           ...prev,
           mode: toggleProjectorMode(prev.mode, "logo"),
         }));
+      } else if (e.key === "t" || e.key === "T") {
+        e.preventDefault();
+        handleRecordTapTempo();
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         if (singleFullscreenOpen) {
@@ -1860,6 +2244,7 @@ export function WorshipProjectorStudio({
     handleGoToSlide,
     handleUndo,
     handleJumpToSectionKind,
+    handleRecordTapTempo,
     totalSlides,
     updateState,
     emergencyOpen,
@@ -1882,7 +2267,214 @@ export function WorshipProjectorStudio({
 
   const upNextSlideIndex = safeSlideIndex + 1;
   const hasUpNextSlide = upNextSlideIndex < totalSlides;
-  const upNextPrimary = hasUpNextSlide ? projectorState.slides[upNextSlideIndex]?.trim() : "";
+  const upNextPrimary = hasUpNextSlide
+    ? stripChordProChords(projectorState.slides[upNextSlideIndex]?.trim() || "")
+    : "";
+  const isScriptureLive = projectorState.contentKind === "scripture" && totalSlides > 0;
+  const activeVersionSig = useMemo(() => {
+    const pair = normalizeProjectorVersionPair(primaryBibleVersionId, secondaryBibleVersionId);
+    return getVersionRequestList(pair.primaryVersionId, pair.secondaryVersionId).join("+");
+  }, [primaryBibleVersionId, secondaryBibleVersionId]);
+  const activeScriptureSourceKey = useMemo(
+    () => (activeLiveScripture ? buildScriptureSourceKey(activeLiveScripture) : null),
+    [activeLiveScripture]
+  );
+
+  const resolveNextVerseFromBible = useCallback(
+    async (current: NonNullable<typeof activeLiveScripture>) => {
+      const pair = normalizeProjectorVersionPair(primaryBibleVersionId, secondaryBibleVersionId);
+      const versions = getVersionRequestList(pair.primaryVersionId, pair.secondaryVersionId);
+      const loadChapterPair = async (chapterNum: number) => {
+        const cached = getCachedBibleChapterSync(current.bookSlug, chapterNum, versions);
+        if (cached.hasAll) {
+          return {
+            p: cached.translations[versions[0]]?.verses || [],
+            s: versions[1] ? cached.translations[versions[1]]?.verses || [] : [],
+          };
+        }
+        const fetched = await fetchBibleChapterOfflineAware(
+          current.bookSlug,
+          chapterNum,
+          versions
+        );
+        const tr = fetched.translations || {};
+        return {
+          p: tr[versions[0]]?.verses || [],
+          s: versions[1] ? tr[versions[1]]?.verses || [] : [],
+        };
+      };
+
+      const curChapter = await loadChapterPair(current.chapter);
+      const firstPass = findNextVerseInChapters({
+        current,
+        chapterPrimary: curChapter.p,
+        chapterSecondary: curChapter.s,
+      });
+      if (!firstPass.needsNextChapter || !firstPass.nextChapterNumber) {
+        return {
+          payload: firstPass.nextVerse,
+          endOfBook: firstPass.endOfBook,
+        };
+      }
+      const nextChapter = await loadChapterPair(firstPass.nextChapterNumber);
+      const secondPass = findNextVerseInChapters({
+        current,
+        chapterPrimary: curChapter.p,
+        chapterSecondary: curChapter.s,
+        nextChapterPrimary: nextChapter.p,
+        nextChapterSecondary: nextChapter.s,
+      });
+      return {
+        payload: secondPass.nextVerse,
+        endOfBook: secondPass.endOfBook,
+      };
+    },
+    [primaryBibleVersionId, secondaryBibleVersionId]
+  );
+
+  useEffect(() => {
+    if (!isScriptureLive || hasUpNextSlide || !activeLiveScripture || !activeScriptureSourceKey) {
+      return;
+    }
+    if (
+      nextVerseInfo &&
+      nextVerseInfo.sourceKey === activeScriptureSourceKey &&
+      nextVerseInfo.versionSig === activeVersionSig
+    ) {
+      return;
+    }
+    let cancelled = false;
+    resolveNextVerseFromBible(activeLiveScripture)
+      .then((res) => {
+        if (cancelled) return;
+        setNextVerseInfo({
+          sourceKey: activeScriptureSourceKey,
+          versionSig: activeVersionSig,
+          payload: res.payload,
+          endOfBook: res.endOfBook,
+        });
+      })
+      .catch(() => {
+        // Silent preload fallback; clicking Next Verse retries on demand
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isScriptureLive,
+    hasUpNextSlide,
+    activeLiveScripture,
+    activeScriptureSourceKey,
+    activeVersionSig,
+    nextVerseInfo,
+    resolveNextVerseFromBible,
+  ]);
+
+  const currentNextVerseInfo =
+    isScriptureLive &&
+    !hasUpNextSlide &&
+    activeScriptureSourceKey &&
+    nextVerseInfo &&
+    nextVerseInfo.sourceKey === activeScriptureSourceKey &&
+    nextVerseInfo.versionSig === activeVersionSig
+      ? nextVerseInfo
+      : null;
+
+  const nextVerseAtBookEnd = Boolean(currentNextVerseInfo?.endOfBook);
+  const preloadedNextVerse = currentNextVerseInfo?.payload ?? null;
+  const showNextVerseAction = hasUpNextSlide || isScriptureLive;
+
+  const handleAdvanceNextVerse = useCallback(async () => {
+    if (hasUpNextSlide) {
+      handleStepSlide(1);
+      return;
+    }
+    if (!isScriptureLive || !activeLiveScripture) return;
+
+    const applyNextVerse = (payload: NextBibleVersePayload) => {
+      const pair = normalizeProjectorVersionPair(primaryBibleVersionId, secondaryBibleVersionId);
+      const primaryIsMl = isMalayalamPrimary(pair.primaryVersionId);
+      const versionLabel = formatProjectionVersionLabel(
+        pair.primaryVersionId,
+        pair.secondaryVersionId
+      );
+      const refDisplay = primaryIsMl ? payload.referenceMl : payload.referenceEn;
+
+      setBibleNavSlug(payload.bookSlug);
+      setBibleNavChapter(payload.chapter);
+      setActiveScriptureMeta({
+        bookSlug: payload.bookSlug,
+        chapter: payload.chapter,
+        verseSelection: String(payload.verse),
+      });
+      setProjectorState((prev) => ({
+        ...prev,
+        ...buildProjectorScripturePatch({
+          reference: refDisplay,
+          versionLabel,
+          slides: [payload.slidePrimary],
+          slidesSecondary: payload.slideSecondary ? [payload.slideSecondary] : [],
+        }),
+        updatedAt: nextMonotonicTimestamp(prev.updatedAt),
+      }));
+      recordRecentVerse({
+        bookSlug: payload.bookSlug,
+        chapter: payload.chapter,
+        verse: payload.verse,
+        referenceEn: payload.referenceEn,
+        referenceMl: payload.referenceMl,
+        snippetEn: !primaryIsMl ? payload.primaryText : payload.secondaryText || undefined,
+        snippetMl: primaryIsMl ? payload.primaryText : payload.secondaryText || undefined,
+      });
+    };
+
+    if (preloadedNextVerse) {
+      applyNextVerse(preloadedNextVerse);
+      return;
+    }
+
+    setNextVerseLoading(true);
+    try {
+      const res = await resolveNextVerseFromBible(activeLiveScripture);
+      if (activeScriptureSourceKey) {
+        setNextVerseInfo({
+          sourceKey: activeScriptureSourceKey,
+          versionSig: activeVersionSig,
+          payload: res.payload,
+          endOfBook: res.endOfBook,
+        });
+      }
+      if (res.payload) {
+        applyNextVerse(res.payload);
+      }
+    } finally {
+      setNextVerseLoading(false);
+    }
+  }, [
+    hasUpNextSlide,
+    handleStepSlide,
+    isScriptureLive,
+    activeLiveScripture,
+    preloadedNextVerse,
+    resolveNextVerseFromBible,
+    activeScriptureSourceKey,
+    activeVersionSig,
+    primaryBibleVersionId,
+    secondaryBibleVersionId,
+    recordRecentVerse,
+  ]);
+  const activePlanSummary = useMemo(
+    () => summarizeActivePlanSection(schedule, activeScheduleId),
+    [schedule, activeScheduleId]
+  );
+  const effectiveSongKey = projectorState.songKey?.trim()
+    ? transposeMusicalKey(projectorState.songKey.trim(), projectorState.transposeSteps || 0)
+    : "";
+  const capoShapeKey =
+    effectiveSongKey && (projectorState.songCapo || 0) > 0
+      ? computeCapoShapeKey(effectiveSongKey, projectorState.songCapo)
+      : "";
+  const activeBpm = projectorState.bpm ?? tapTempoState.bpm;
 
   return (
     <div
@@ -1890,7 +2482,9 @@ export function WorshipProjectorStudio({
       aria-modal="true"
       aria-label={isMl ? "SBN ലൈവ് പ്രൊജക്ടർ കൺസോൾ" : "SBN Live Projector Console"}
       data-testid="sbn-live-studio"
-      className="fixed inset-0 z-50 h-dvh flex flex-col bg-[#07090e] text-[#f5f2eb] overflow-hidden"
+      className={`fixed inset-0 z-50 h-dvh flex flex-col bg-[#07090e] text-[#f5f2eb] overflow-hidden ${
+        isLight ? "sbn-live-light" : ""
+      }`}
     >
       {/* Reactive Broadcast Ambient Background (compositor-friendly radial glows, no blur-3xl) */}
       <div
@@ -1901,8 +2495,15 @@ export function WorshipProjectorStudio({
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
         style={{
-          background:
-            projectorState.mode === "black"
+          background: isLight
+            ? projectorState.mode === "black"
+              ? "radial-gradient(ellipse 65% 45% at 15% 0%, rgba(244,63,94,0.09), transparent 65%), radial-gradient(ellipse 55% 40% at 88% 10%, rgba(225,29,72,0.06), transparent 65%)"
+              : projectorState.mode === "clear"
+                ? "radial-gradient(ellipse 65% 45% at 18% 0%, rgba(217,150,42,0.12), transparent 65%), radial-gradient(ellipse 50% 40% at 85% 15%, rgba(245,158,11,0.08), transparent 65%)"
+                : projectorState.mode === "logo"
+                  ? "radial-gradient(ellipse 65% 45% at 18% 0%, rgba(139,92,246,0.1), transparent 65%), radial-gradient(ellipse 55% 45% at 88% 12%, rgba(59,130,246,0.08), transparent 65%)"
+                  : "radial-gradient(ellipse 60% 42% at 12% 0%, rgba(16,185,129,0.09), transparent 65%), radial-gradient(ellipse 55% 42% at 52% 0%, rgba(217,150,42,0.07), transparent 65%), radial-gradient(ellipse 50% 45% at 92% 18%, rgba(59,130,246,0.09), transparent 65%)"
+            : projectorState.mode === "black"
               ? "radial-gradient(ellipse 65% 45% at 15% 0%, rgba(244,63,94,0.16), transparent 65%), radial-gradient(ellipse 55% 40% at 88% 10%, rgba(225,29,72,0.12), transparent 65%)"
               : projectorState.mode === "clear"
                 ? "radial-gradient(ellipse 65% 45% at 18% 0%, rgba(212,180,123,0.18), transparent 65%), radial-gradient(ellipse 50% 40% at 85% 15%, rgba(245,158,11,0.12), transparent 65%)"
@@ -2074,42 +2675,108 @@ export function WorshipProjectorStudio({
           )}
         </div>
 
-        {/* Right Icon Actions: Timer Sign, Quick Find, Settings, Output, Present, Close */}
+        {/* Right Icon Actions: Quick Timers/Pager, Quick Find, Settings, Output, Present, Close */}
         <div className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {(countdownText || speakerTimer || projectorState.alertBanner.trim()) && (
+          <div className="relative">
             <button
               type="button"
+              data-testid="studio-timers-trigger-btn"
+              aria-expanded={timersPopoverOpen}
               onClick={() => {
-                setSettingsTab("tools");
-                setDisplayMenuOpen(true);
+                setDisplayMenuOpen(false);
+                setTimersPopoverOpen((o) => !o);
               }}
               aria-label={
                 speakerTimer
                   ? speakerTimer.display
                   : countdownText
                     ? countdownText
-                    : isMl
-                      ? "സജീവ ടൈമർ / അറിയിപ്പ്"
-                      : "Active timer or stage notice"
+                    : activeAlertText
+                      ? activeAlertText
+                      : isMl
+                        ? "ടൈമറുകളും നഴ്സറി അലർട്ടും"
+                        : "Booth Timers & Nursery Pager"
               }
-              title={
-                speakerTimer
-                  ? speakerTimer.display
-                  : countdownText
-                    ? countdownText
-                    : isMl
-                      ? "സജീവ ടൈമർ / അറിയിപ്പ്"
-                      : "Active timer or stage notice"
-              }
-              className="relative inline-flex h-[26px] w-[26px] sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-amber-400/40 bg-amber-500/15 text-amber-200 shrink-0 cursor-pointer"
+              title={isMl ? "ടൈമറുകളും നഴ്സറി അലർട്ടും" : "Pre-Service Countdown, Speaker Timer & Nursery Pager"}
+              className={`relative inline-flex h-[26px] sm:h-8 items-center justify-center gap-1 rounded-lg border px-2 shrink-0 cursor-pointer transition-colors ${
+                countdownText || speakerTimer || activeAlertText
+                  ? "border-amber-400/55 bg-amber-500/18 text-amber-100"
+                  : timersPopoverOpen
+                    ? "border-[#d4b47b]/70 bg-[#d4b47b]/15 text-[#f0dec0]"
+                    : "border-white/[0.12] bg-[#090d16] text-zinc-200 hover:border-[#d4b47b]/55"
+              }`}
             >
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span
-                aria-hidden="true"
-                className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-amber-400"
-              />
+              <Clock className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+              {(countdownText || speakerTimer) && (
+                <span className="hidden md:inline font-mono-tabular text-[11px] font-bold">
+                  {countdownText || speakerTimer?.display}
+                </span>
+              )}
+              {!countdownText && !speakerTimer && (
+                <span className="hidden xl:inline text-[11px] font-semibold text-zinc-200 whitespace-nowrap">
+                  {isMl ? "ടൈമർ" : "Timers"}
+                </span>
+              )}
             </button>
-          )}
+
+            <BoothTimersAndPagerPopover
+              open={timersPopoverOpen}
+              isMl={isMl}
+              countdownText={countdownText}
+              speakerTimer={speakerTimer}
+              activeAlertText={activeAlertText}
+              alertExpiresAt={projectorState.alertExpiresAt}
+              nowMs={nowMs}
+              onClose={() => setTimersPopoverOpen(false)}
+              onStartCountdown={(mins, switchToLogo) => {
+                handleStartCountdown(mins, switchToLogo);
+                setTimersPopoverOpen(false);
+              }}
+              onStopCountdown={handleStopCountdown}
+              onStartSpeakerTimer={(mins) => {
+                handleStartSpeakerTimer(mins);
+                setTimersPopoverOpen(false);
+              }}
+              onStopSpeakerTimer={handleStopSpeakerTimer}
+              onSendTimedAlert={handleSendTimedAlert}
+              onClearAlert={() => handleSendTimedAlert("", null)}
+            />
+          </div>
+
+          <button
+            type="button"
+            data-testid="sbn-live-theme-toggle-btn"
+            onClick={handleToggleStudioTheme}
+            title={
+              isLight
+                ? isMl
+                  ? "ഡാർക്ക് മോഡിലേക്ക് മാറുക"
+                  : "Switch Studio to Dark Color Mode"
+                : isMl
+                  ? "ലൈറ്റ് മോഡിലേക്ക് മാറുക"
+                  : "Switch Studio to Light Color Mode"
+            }
+            aria-label={
+              isLight ? "Switch Studio to Dark Color Mode" : "Switch Studio to Light Color Mode"
+            }
+            className="inline-flex h-[26px] sm:h-8 items-center justify-center gap-1 rounded-lg border border-white/[0.12] bg-[#090d16] px-2 text-zinc-200 hover:border-[#d4b47b]/55 shrink-0 cursor-pointer transition-colors"
+          >
+            {isLight ? (
+              <>
+                <Moon className="h-3.5 w-3.5 text-slate-700 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline text-[11px] font-semibold whitespace-nowrap">
+                  {isMl ? "ഡാർക്ക്" : "Dark"}
+                </span>
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline text-[11px] font-semibold whitespace-nowrap">
+                  {isMl ? "ലൈറ്റ്" : "Light"}
+                </span>
+              </>
+            )}
+          </button>
 
           <button
             type="button"
@@ -2130,6 +2797,7 @@ export function WorshipProjectorStudio({
             aria-expanded={displayMenuOpen}
             aria-haspopup="dialog"
             onClick={() => {
+              setTimersPopoverOpen(false);
               setAlertDraft(projectorState.alertBanner);
               setDisplayMenuOpen((open) => !open);
             }}
@@ -2289,91 +2957,173 @@ export function WorshipProjectorStudio({
               })}
             </div>
 
-            {leftTab === "cues" && totalSlides > 0 && (
-              <div className="flex items-center gap-1.5 pb-1">
-                {projectorState.contentKind === "scripture" && activeScriptureMeta && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-1">
+              {(leftTab === "cues" || leftTab === "bible") && (
+                <>
                   <button
                     type="button"
-                    data-testid="live-cues-versions-btn"
-                    aria-expanded={liveVersionMenuOpen}
-                    onClick={() => setLiveVersionMenuOpen((open) => !open)}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      liveVersionMenuOpen
-                        ? "border-[#d4b47b] bg-[#d4b47b]/16 text-[#f0dec0]"
-                        : "border-white/[0.1] bg-[#0a0a0d] text-[#d4b47b] hover:border-[#d4b47b]/60"
+                    data-testid="projector-voice-verse-btn"
+                    aria-expanded={voiceListenerOpen}
+                    onClick={() => setVoiceListenerOpen((o) => !o)}
+                    title={isMl ? "വോയിസ് ടു വേർസ്" : "Voice-to-Verse Sermon Detector"}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                      voiceListenerOpen
+                        ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-100"
+                        : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-emerald-400/50 hover:text-emerald-200"
                     }`}
                   >
-                    {liveVersionSwitching ? (
-                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <BookOpen className="h-3 w-3" aria-hidden="true" />
-                    )}
-                    <span className="font-mono-tabular">{activeBibleVersionLabel}</span>
-                    <ChevronDown
-                      className={`h-3 w-3 transition-transform ${
-                        liveVersionMenuOpen ? "rotate-180" : ""
-                      }`}
-                      aria-hidden="true"
-                    />
+                    <Mic className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                    <span>{isMl ? "വോയിസ്" : "Voice"}</span>
                   </button>
-                )}
 
-                {!isInSetlist && onAddCurrentToSetlist && (
                   <button
                     type="button"
-                    onClick={onAddCurrentToSetlist}
-                    className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#0a0a0d] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 cursor-pointer transition-colors"
+                    data-testid="projector-quick-overlay-btn"
+                    aria-expanded={quickOverlayOpen}
+                    onClick={() => {
+                      setQuickOverlayDraft(projectorState.quickTextOverlay || "");
+                      setQuickOverlayOpen((o) => !o);
+                    }}
+                    title={isMl ? "അറിയിപ്പ് ഓവർലേ" : "Non-destructive Quick Text Overlay"}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                      projectorState.quickTextOverlay?.trim()
+                        ? "border-amber-400/75 bg-amber-500/20 text-amber-100"
+                        : quickOverlayOpen
+                          ? "border-[#d4b47b]/70 bg-[#d4b47b]/15 text-[#f0d8a8]"
+                          : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-amber-400/45"
+                    }`}
                   >
-                    <ListPlus className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
-                    <span>{isMl ? "ക്രമത്തിൽ" : "+ Schedule"}</span>
+                    <Megaphone className="h-3 w-3 text-amber-400" aria-hidden="true" />
+                    <span>{isMl ? "ഓവർലേ" : "Overlay"}</span>
                   </button>
-                )}
+                </>
+              )}
 
-                <div
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium ${
-                    autoLoopSeconds > 0
-                      ? "border-[#d4b47b]/50 bg-[#d4b47b]/12 text-[#f2d7a4]"
-                      : "border-white/[0.1] bg-[#0a0a0d] text-zinc-300"
-                  }`}
-                >
-                  <Repeat className="h-3 w-3 text-zinc-400" aria-hidden="true" />
-                  <select
-                    aria-label={isMl ? "ഓട്ടോ ലൂപ്പ്" : "Auto-advance slide loop"}
-                    data-testid="projector-autoloop-select"
-                    value={autoLoopSeconds}
-                    onChange={(e) =>
-                      setAutoLoopSeconds(Number(e.target.value) as 0 | 5 | 8 | 12)
-                    }
-                    className="bg-transparent focus:outline-none cursor-pointer"
-                  >
-                    <option value={0} className="bg-[#141418]">Loop: Off</option>
-                    <option value={5} className="bg-[#141418]">Loop: 5s</option>
-                    <option value={8} className="bg-[#141418]">Loop: 8s</option>
-                    <option value={12} className="bg-[#141418]">Loop: 12s</option>
-                  </select>
-                </div>
-
+              {(leftTab === "cues" || leftTab === "songs" || leftTab === "bible") && (
                 <button
                   type="button"
-                  data-testid="projector-edit-slides-btn"
-                  onClick={() => {
-                    if (editingSlides) {
-                      setEditingSlides(false);
-                    } else {
-                      handleOpenSlideEditor();
-                    }
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                    editingSlides
-                      ? "border-[#d4b47b] bg-[#d4b47b] text-[#14100b] font-semibold"
-                      : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-white/25"
+                  data-testid="studio-pad-toggle-btn"
+                  aria-expanded={padOpen}
+                  onClick={() => setPadOpen((o) => !o)}
+                  title={isMl ? "ആംബിയന്റ് വർഷിപ്പ് പാഡ്" : "Continuous Ambient Worship Pad"}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    padPlaying
+                      ? "border-emerald-400/80 bg-emerald-500/22 text-emerald-100"
+                      : padOpen
+                        ? "border-emerald-400/55 bg-emerald-500/12 text-emerald-200"
+                        : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-emerald-400/45"
                   }`}
                 >
-                  <Edit3 className="h-3 w-3" aria-hidden="true" />
-                  <span>{editingSlides ? (isMl ? "അടയ്ക്കുക" : "Done") : isMl ? "തിരുത്തുക" : "Edit"}</span>
+                  <Disc3
+                    className={`h-3 w-3 text-emerald-400 ${padPlaying ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  <span>{padPlaying ? `Pad · ${padSyncedKey}` : "Pad"}</span>
                 </button>
-              </div>
-            )}
+              )}
+
+              {leftTab === "cues" && totalSlides > 0 && (
+                <>
+                  {projectorState.contentKind === "scripture" && activeScriptureMeta && (
+                    <button
+                      type="button"
+                      data-testid="live-cues-versions-btn"
+                      aria-expanded={liveVersionMenuOpen}
+                      onClick={() => setLiveVersionMenuOpen((open) => !open)}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                        liveVersionMenuOpen
+                          ? "border-[#d4b47b] bg-[#d4b47b]/16 text-[#f0dec0]"
+                          : "border-white/[0.1] bg-[#0a0a0d] text-[#d4b47b] hover:border-[#d4b47b]/60"
+                      }`}
+                    >
+                      {liveVersionSwitching ? (
+                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <BookOpen className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span className="font-mono-tabular">{activeBibleVersionLabel}</span>
+                      <ChevronDown
+                        className={`h-3 w-3 transition-transform ${
+                          liveVersionMenuOpen ? "rotate-180" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+
+                  {!isInSetlist && onAddCurrentToSetlist && (
+                    <button
+                      type="button"
+                      onClick={onAddCurrentToSetlist}
+                      className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#0a0a0d] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 cursor-pointer transition-colors"
+                    >
+                      <ListPlus className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                      <span>{isMl ? "ക്രമത്തിൽ" : "+ Schedule"}</span>
+                    </button>
+                  )}
+
+                  <div
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium ${
+                      autoLoopSeconds > 0
+                        ? "border-[#d4b47b]/50 bg-[#d4b47b]/12 text-[#f2d7a4]"
+                        : "border-white/[0.1] bg-[#0a0a0d] text-zinc-300"
+                    }`}
+                  >
+                    <Repeat className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+                    <select
+                      aria-label={isMl ? "ഓട്ടോ ലൂപ്പ്" : "Auto-advance slide loop"}
+                      data-testid="projector-autoloop-select"
+                      value={autoLoopSeconds}
+                      onChange={(e) =>
+                        setAutoLoopSeconds(Number(e.target.value) as 0 | 5 | 8 | 12)
+                      }
+                      className="bg-transparent focus:outline-none cursor-pointer"
+                    >
+                      <option value={0} className="bg-[#141418]">Loop: Off</option>
+                      <option value={5} className="bg-[#141418]">Loop: 5s</option>
+                      <option value={8} className="bg-[#141418]">Loop: 8s</option>
+                      <option value={12} className="bg-[#141418]">Loop: 12s</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="studio-arrange-toggle-btn"
+                    aria-expanded={arrangeOpen}
+                    onClick={() => setArrangeOpen((v) => !v)}
+                    title={isMl ? "ഗാന ക്രമീകരണം" : "Reorder & repeat song sections live"}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                      arrangeOpen
+                        ? "border-sky-400/70 bg-sky-500/18 text-sky-100 font-semibold"
+                        : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-sky-400/45"
+                    }`}
+                  >
+                    <Shuffle className="h-3 w-3 text-sky-400" aria-hidden="true" />
+                    <span>{isMl ? "ക്രമം" : "Arrange"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="projector-edit-slides-btn"
+                    onClick={() => {
+                      if (editingSlides) {
+                        setEditingSlides(false);
+                      } else {
+                        handleOpenSlideEditor();
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                      editingSlides
+                        ? "border-[#d4b47b] bg-[#d4b47b] text-[#14100b] font-semibold"
+                        : "border-white/[0.1] bg-[#0a0a0d] text-zinc-200 hover:border-white/25"
+                    }`}
+                  >
+                    <Edit3 className="h-3 w-3" aria-hidden="true" />
+                    <span>{editingSlides ? (isMl ? "അടയ്ക്കുക" : "Done") : isMl ? "തിരുത്തുക" : "Edit"}</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {leftTab === "cues" &&
@@ -2391,6 +3141,84 @@ export function WorshipProjectorStudio({
                 />
               </div>
             )}
+
+          {quickOverlayOpen && (
+            <div
+              data-testid="projector-quick-overlay-bar"
+              className="shrink-0 border-b border-amber-400/25 bg-[#12100a] px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs"
+            >
+              <Megaphone className="h-3.5 w-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                data-testid="projector-quick-overlay-input"
+                value={quickOverlayDraft}
+                onChange={(e) => setQuickOverlayDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    updateState((p) => ({ ...p, quickTextOverlay: quickOverlayDraft.trim() }));
+                    setQuickOverlayOpen(false);
+                  }
+                }}
+                placeholder={
+                  isMl
+                    ? "സ്ലൈഡ് മായ്ക്കാതെ ഒരു അറിയിപ്പ് കാണിക്കുക..."
+                    : "Show quick notice without clearing the active slide..."
+                }
+                aria-label="Quick text overlay message"
+                className="flex-1 min-w-[180px] rounded-lg border border-white/15 bg-[#090b10] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-amber-400/70 focus:outline-none"
+              />
+              <button
+                type="button"
+                data-testid="projector-apply-overlay-btn"
+                onClick={() => {
+                  updateState((p) => ({ ...p, quickTextOverlay: quickOverlayDraft.trim() }));
+                  setQuickOverlayOpen(false);
+                }}
+                className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-[#14100b] hover:bg-amber-300 cursor-pointer"
+              >
+                {isMl ? "കാണിക്കുക" : "Show"}
+              </button>
+              {projectorState.quickTextOverlay?.trim() && (
+                <button
+                  type="button"
+                  data-testid="projector-clear-overlay-btn"
+                  onClick={() => {
+                    setQuickOverlayDraft("");
+                    updateState((p) => ({ ...p, quickTextOverlay: "" }));
+                    setQuickOverlayOpen(false);
+                  }}
+                  className="rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 cursor-pointer"
+                >
+                  {isMl ? "നീക്കുക" : "Clear"}
+                </button>
+              )}
+            </div>
+          )}
+
+          <VoiceVerseListener
+            open={voiceListenerOpen}
+            locale={locale}
+            onClose={() => setVoiceListenerOpen(false)}
+            onGoLiveReference={async (refStr) => {
+              await handleProjectBiblePassage(refStr);
+              setLeftTab("cues");
+            }}
+            onQueueReference={handleVoiceQueueReference}
+          />
+
+          <AmbientPadControlBar
+            open={padOpen}
+            isMl={isMl}
+            playing={padPlaying}
+            activeKey={padSyncedKey}
+            followSongKey={padFollowSongKey}
+            volume={padVolume}
+            effectiveSongKey={effectiveSongKey}
+            onTogglePlay={handleTogglePadPlay}
+            onSelectKey={handleSelectPadKey}
+            onToggleFollowSongKey={() => setPadFollowSongKey((v) => !v)}
+            onChangeVolume={handleChangePadVolume}
+          />
 
           {/* Active Left Tab Body */}
           <div className="lg:flex-1 lg:min-h-0 flex flex-col p-3.5 gap-3 lg:overflow-hidden">
@@ -2481,6 +3309,127 @@ export function WorshipProjectorStudio({
                       onClearUnpinned={handleClearUnpinnedRecentVerses}
                     />
 
+                    {/* Music Director Live Bar (Key Transpose / Capo / Tap Tempo BPM) */}
+                    {projectorState.contentKind === "song" && totalSlides > 0 && (
+                      <div
+                        data-testid="studio-music-bar"
+                        className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-[#12100b]/90 px-3 py-1.5 text-[11px]"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 font-bold text-[#f0d8a8]">
+                            <Music2 className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                            <span>Key: {effectiveSongKey || "—"}</span>
+                          </span>
+                          <div className="inline-flex items-center rounded-md border border-white/10 bg-black/40">
+                            <button
+                              type="button"
+                              data-testid="studio-transpose-down-btn"
+                              aria-label="Transpose key down"
+                              onClick={() =>
+                                updateState((p) => ({
+                                  ...p,
+                                  transposeSteps: Math.max(-6, (p.transposeSteps || 0) - 1),
+                                }))
+                              }
+                              className="p-1 text-zinc-300 hover:text-white cursor-pointer"
+                            >
+                              <Minus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <span className="px-1.5 font-mono-tabular text-zinc-300">
+                              {(projectorState.transposeSteps || 0) > 0
+                                ? `+${projectorState.transposeSteps}`
+                                : projectorState.transposeSteps || 0}
+                            </span>
+                            <button
+                              type="button"
+                              data-testid="studio-transpose-up-btn"
+                              aria-label="Transpose key up"
+                              onClick={() =>
+                                updateState((p) => ({
+                                  ...p,
+                                  transposeSteps: Math.min(6, (p.transposeSteps || 0) + 1),
+                                }))
+                              }
+                              className="p-1 text-zinc-300 hover:text-white cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="inline-flex items-center rounded-md border border-white/10 bg-black/40">
+                            <button
+                              type="button"
+                              aria-label="Decrease capo"
+                              onClick={() =>
+                                updateState((p) => ({
+                                  ...p,
+                                  songCapo: Math.max(0, (p.songCapo || 0) - 1),
+                                }))
+                              }
+                              className="p-1 text-zinc-300 hover:text-white cursor-pointer"
+                            >
+                              <Minus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <span className="px-1.5 font-mono-tabular text-sky-200">
+                              Capo {projectorState.songCapo || 0}
+                              {capoShapeKey ? ` · ${capoShapeKey}` : ""}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase capo"
+                              onClick={() =>
+                                updateState((p) => ({
+                                  ...p,
+                                  songCapo: Math.min(7, (p.songCapo || 0) + 1),
+                                }))
+                              }
+                              className="p-1 text-zinc-300 hover:text-white cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="studio-tap-tempo-btn"
+                            onClick={handleRecordTapTempo}
+                            title="Tap repeatedly or press T to set song BPM"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 font-semibold text-emerald-200 hover:bg-emerald-500/25 cursor-pointer transition-colors"
+                          >
+                            <Activity className="h-3 w-3" aria-hidden="true" />
+                            <span>Tap Beat (T)</span>
+                            {activeBpm && (
+                              <span className="font-mono-tabular text-white ml-0.5">
+                                {activeBpm} BPM
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <SongArrangementBar
+                      open={arrangeOpen && totalSlides > 0}
+                      isMl={isMl}
+                      slides={projectorState.slides}
+                      slidesSecondary={projectorState.slidesSecondary}
+                      onApplyOrder={(rebuilt) => {
+                        updateState(
+                          (prev) => ({
+                            ...prev,
+                            slides: rebuilt.slides,
+                            slidesSecondary: rebuilt.slidesSecondary,
+                            slideIndex: 0,
+                          }),
+                          true
+                        );
+                        setArrangeOpen(false);
+                      }}
+                      onClose={() => setArrangeOpen(false)}
+                    />
+
                     {/* Section Jump Map (Verse / Chorus / Bridge) */}
                     {sectionShortcuts.length > 0 && (
                       <div
@@ -2540,6 +3489,7 @@ export function WorshipProjectorStudio({
                       ) : totalSlides === 0 ? (
                         <SbnLiveLaunchpad
                           locale={locale}
+                          isLight={isLight}
                           loadingRef={launchpadLoadingRef}
                           onOpenBible={() => setLeftTab("bible")}
                           onOpenSongs={() => setLeftTab("songs")}
@@ -2551,8 +3501,12 @@ export function WorshipProjectorStudio({
                           {Array.from({ length: totalSlides }, (_, idx) => {
                             const active = idx === safeSlideIndex && projectorState.mode === "live";
                             const isNext = idx === safeSlideIndex + 1;
-                            const primary = projectorState.slides[idx]?.trim() || "";
-                            const secondary = projectorState.slidesSecondary[idx]?.trim() || "";
+                            const rawPrimary = projectorState.slides[idx]?.trim() || "";
+                            const primary = stripChordProChords(rawPrimary);
+                            const slideHasChords = hasChordProMarkers(rawPrimary);
+                            const secondary = stripChordProChords(
+                              projectorState.slidesSecondary[idx]?.trim() || ""
+                            );
                             const secTag = slideSections[idx];
 
                             return (
@@ -2603,6 +3557,11 @@ export function WorshipProjectorStudio({
                                         }`}
                                       >
                                         {secTag.shortLabel}
+                                      </span>
+                                    )}
+                                    {slideHasChords && (
+                                      <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#f4cb77]">
+                                        Chords
                                       </span>
                                     )}
                                   </div>
@@ -2781,6 +3740,9 @@ export function WorshipProjectorStudio({
                 onRemoveRecentVerse={handleRemoveRecentVerse}
                 onClearUnpinnedRecentVerses={handleClearUnpinnedRecentVerses}
                 onQueueRecentVerse={(entry) => void handleQueueRecentVerse(entry)}
+                onSendToStage={(cueText) =>
+                  updateState((prev) => ({ ...prev, stageNote: cueText }))
+                }
               />
             )}
 
@@ -2797,6 +3759,8 @@ export function WorshipProjectorStudio({
                 onProjectCustom={(patch) => {
                   setProjectorState((prev) => ({
                     ...prev,
+                    qrImageDataUrl: "",
+                    qrLabel: "",
                     ...patch,
                     updatedAt: nextMonotonicTimestamp(prev.updatedAt),
                   }));
@@ -2864,7 +3828,7 @@ export function WorshipProjectorStudio({
 
             <div className="relative p-3 pb-2 bg-[#06090f]/80">
               <div className="relative">
-                <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/[0.12] bg-black shadow-xl">
+                <div className="sbn-live-keep-dark relative aspect-video w-full overflow-hidden rounded-xl border border-white/[0.12] bg-black shadow-xl">
                   <ProjectorScreen state={projectorState} embedded />
                 </div>
                 <span aria-hidden="true" className="pointer-events-none absolute -top-1 -left-1 h-2.5 w-2.5 border-t-2 border-l-2 border-white/40 rounded-tl-sm" />
@@ -2875,85 +3839,130 @@ export function WorshipProjectorStudio({
             </div>
 
             {/* 1-Click Output Quick-Switch Dock */}
-            <div className="grid grid-cols-4 gap-1.5 px-3 pb-2.5 bg-[#06090f]/80">
-              {(
-                [
-                  {
-                    key: "projector" as const,
-                    label: "Hall",
-                    Icon: Monitor,
-                    href: outputPath,
-                    cls: "border-[#d4b47b]/30 bg-[#d4b47b]/[0.09] text-[#f0d8a8] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/[0.18]",
-                  },
-                  {
-                    key: "stage" as const,
-                    label: "Stage",
-                    Icon: Tv,
-                    href: stageOutputPath,
-                    cls: "border-emerald-400/30 bg-emerald-500/[0.09] text-emerald-200 hover:border-emerald-400/75 hover:bg-emerald-500/[0.18]",
-                  },
-                  {
-                    key: "broadcast" as const,
-                    label: "OBS",
-                    Icon: Radio,
-                    href: broadcastOutputPath,
-                    cls: "border-violet-400/30 bg-violet-500/[0.09] text-violet-200 hover:border-violet-400/75 hover:bg-violet-500/[0.18]",
-                  },
-                  {
-                    key: "remote" as const,
-                    label: "Remote",
-                    Icon: Smartphone,
-                    href: remoteControlPath,
-                    cls: "border-sky-400/30 bg-sky-500/[0.09] text-sky-200 hover:border-sky-400/75 hover:bg-sky-500/[0.18]",
-                  },
-                ]
-              ).map(({ key, label, Icon, href, cls }) => (
-                <a
-                  key={key}
-                  href={href}
-                  target={restrictedPreview ? undefined : "_blank"}
-                  rel={restrictedPreview ? undefined : "noopener noreferrer"}
-                  onClick={(e) => {
-                    if (restrictedPreview) {
-                      e.preventDefault();
-                      handleOpenOutputView(key, key === "projector");
-                    }
-                  }}
-                  className={`inline-flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold transition-colors whitespace-nowrap ${cls}`}
-                >
-                  <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
-                </a>
-              ))}
-            </div>
+            {showOutputDock && (
+              <div
+                data-testid="output-quick-switch-dock"
+                className="grid grid-cols-5 gap-1 px-3 pb-2.5 bg-[#06090f]/80"
+              >
+                {(
+                  [
+                    {
+                      key: "projector" as const,
+                      label: "Hall",
+                      Icon: Monitor,
+                      href: outputPath,
+                      cls: "border-[#d4b47b]/30 bg-[#d4b47b]/[0.09] text-[#f0d8a8] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/[0.18]",
+                    },
+                    {
+                      key: "stage" as const,
+                      label: "Stage",
+                      Icon: Tv,
+                      href: stageOutputPath,
+                      cls: "border-emerald-400/30 bg-emerald-500/[0.09] text-emerald-200 hover:border-emerald-400/75 hover:bg-emerald-500/[0.18]",
+                    },
+                    {
+                      key: "md" as const,
+                      label: "MD",
+                      Icon: Music2,
+                      href: mdOutputPath,
+                      cls: "border-amber-400/30 bg-amber-500/[0.09] text-amber-200 hover:border-amber-400/75 hover:bg-amber-500/[0.18]",
+                    },
+                    {
+                      key: "broadcast" as const,
+                      label: "OBS",
+                      Icon: Radio,
+                      href: broadcastOutputPath,
+                      cls: "border-violet-400/30 bg-violet-500/[0.09] text-violet-200 hover:border-violet-400/75 hover:bg-violet-500/[0.18]",
+                    },
+                    {
+                      key: "remote" as const,
+                      label: "Remote",
+                      Icon: Smartphone,
+                      href: remoteControlPath,
+                      cls: "border-sky-400/30 bg-sky-500/[0.09] text-sky-200 hover:border-sky-400/75 hover:bg-sky-500/[0.18]",
+                    },
+                  ]
+                ).map(({ key, label, Icon, href, cls }) => (
+                  <a
+                    key={key}
+                    href={href}
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
+                    data-testid={`output-dock-${key}-link`}
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        handleOpenOutputView(key, key === "projector");
+                      }
+                    }}
+                    className={`inline-flex items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-[10px] sm:text-[11px] font-semibold transition-colors whitespace-nowrap ${cls}`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </a>
+                ))}
+              </div>
+            )}
 
             {/* Hairline Up Next Strip */}
             <div className="border-t border-white/[0.08] px-3.5 py-2 text-xs bg-[#0d111a]/70">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-zinc-400">
+                <span className="text-[11px] font-medium text-zinc-400 truncate">
                   {hasUpNextSlide
                     ? isMl
                       ? `അടുത്ത സ്ലൈഡ് · ${upNextSlideIndex + 1}`
                       : `Up Next · Slide ${String(upNextSlideIndex + 1).padStart(2, "0")}`
-                    : isMl
-                      ? "കാത്തിരിക്കുന്നു"
-                      : totalSlides === 0
-                        ? "Standby"
-                        : "Final Slide"}
+                    : isScriptureLive
+                      ? preloadedNextVerse
+                        ? isMl
+                          ? `അടുത്തത് · ${preloadedNextVerse.referenceMl}`
+                          : `Up Next · ${preloadedNextVerse.referenceEn}`
+                        : nextVerseAtBookEnd
+                          ? isMl
+                            ? "പുസ്തകത്തിന്റെ അവസാനം"
+                            : "End of Book"
+                          : isMl
+                            ? "അടുത്ത വാക്യം"
+                            : "Up Next"
+                      : isMl
+                        ? "കാത്തിരിക്കുന്നു"
+                        : totalSlides === 0
+                          ? "Standby"
+                          : "Final Slide"}
                 </span>
-                {hasUpNextSlide && (
+                {showNextVerseAction && (
                   <button
                     type="button"
-                    onClick={() => handleStepSlide(1)}
-                    className="text-[11px] font-bold text-emerald-300 hover:text-emerald-200 cursor-pointer"
+                    data-testid="output-next-verse-btn"
+                    disabled={
+                      nextVerseLoading ||
+                      (!hasUpNextSlide && (nextVerseAtBookEnd || !activeLiveScripture))
+                    }
+                    onClick={() => void handleAdvanceNextVerse()}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 hover:text-emerald-200 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    {isMl ? "പോകുക →" : "Advance →"}
+                    {nextVerseLoading && (
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isScriptureLive
+                        ? isMl
+                          ? "അടുത്ത വാക്യം →"
+                          : "Next Verse →"
+                        : isMl
+                          ? "പോകുക →"
+                          : "Advance →"}
+                    </span>
                   </button>
                 )}
               </div>
               {hasUpNextSlide ? (
                 <p className="mt-0.5 text-[11px] text-zinc-100 line-clamp-1 whitespace-pre-line scripture-ml">
                   {upNextPrimary}
+                </p>
+              ) : preloadedNextVerse ? (
+                <p className="mt-0.5 text-[11px] text-zinc-100 line-clamp-1 scripture-ml">
+                  {preloadedNextVerse.slidePrimary}
                 </p>
               ) : nextScheduleItem ? (
                 <button
@@ -2975,75 +3984,111 @@ export function WorshipProjectorStudio({
                     ? isMl
                       ? "ബൈബിളിൽ നിന്നോ ഗാനങ്ങളിൽ നിന്നോ തിരഞ്ഞെടുക്കുക."
                       : "Pick a verse or song to go live."
-                    : isMl
-                      ? "ഈ ഇനത്തിന്റെ അവസാന സ്ലൈഡിലാണ്."
-                      : "End of current item."}
+                    : nextVerseAtBookEnd
+                      ? isMl
+                        ? "ഈ പുസ്തകത്തിന്റെ അവസാന വാക്യമാണിത്."
+                        : "Final verse of this book."
+                      : isMl
+                        ? "ഈ ഇനത്തിന്റെ അവസാന സ്ലൈഡിലാണ്."
+                        : "End of current item."}
                 </p>
               )}
             </div>
 
             {/* 1-Click Favorite Backdrop Strip + Expand All */}
-            <div className="border-t border-white/[0.08] px-3.5 py-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-zinc-400 truncate">
-                  {isMl ? "പശ്ചാത്തലം:" : "Backdrop:"}{" "}
-                  <strong className="font-semibold text-white">
-                    {isMl ? activeBackdropInfo?.labelMl : activeBackdropInfo?.labelEn}
-                  </strong>
-                </span>
-                <button
-                  type="button"
-                  data-testid="projector-backdrop-toggle-btn"
-                  aria-expanded={backdropsExpanded}
-                  onClick={() => setBackdropsExpanded((o) => !o)}
-                  className="inline-flex items-center gap-0.5 font-semibold text-violet-300 hover:text-violet-200 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <span>{backdropsExpanded ? (isMl ? "കുറവ്" : "Less") : isMl ? "എല്ലാം" : "More"}</span>
-                  <ChevronDown
-                    className={`h-3 w-3 transition-transform ${backdropsExpanded ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-
+            {showBackdropStrip && (
               <div
-                role="group"
-                aria-label={isMl ? "പ്രൊജക്ടർ പശ്ചാത്തലം" : "Projector backdrop theme"}
-                className="grid grid-cols-6 gap-1.5"
+                data-testid="live-output-backdrop-strip"
+                className="border-t border-white/[0.08] px-3.5 py-2.5 space-y-2"
               >
-                {(backdropsExpanded ? PROJECTOR_BACKDROPS : PROJECTOR_BACKDROPS.slice(0, 6)).map(
-                  (b) => {
-                    const selected = projectorState.backdrop === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        title={isMl ? b.labelMl : b.labelEn}
-                        aria-label={isMl ? b.labelMl : b.labelEn}
-                        aria-pressed={selected}
-                        onClick={() =>
-                          updateState((p) => ({ ...p, backdrop: b.id as ProjectorBackdropId }))
-                        }
-                        className={`group relative aspect-video w-full overflow-hidden rounded-md border ${b.swatchClass} cursor-pointer transition-all ${
-                          selected
-                            ? "ring-2 ring-[#d4b47b] border-transparent scale-[1.03] shadow-[0_0_12px_-2px_rgba(212,180,123,0.65)]"
-                            : "opacity-80 hover:opacity-100 hover:scale-[1.04] border-white/15"
-                        }`}
-                      >
-                        {b.image && (
-                          <img
-                            src={b.image}
-                            alt=""
-                            aria-hidden="true"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
-                          />
-                        )}
-                      </button>
-                    );
-                  }
-                )}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-zinc-400 truncate">
+                    {isMl ? "പശ്ചാത്തലം:" : "Backdrop:"}{" "}
+                    <strong className="font-semibold text-white">
+                      {isMl ? activeBackdropInfo?.labelMl : activeBackdropInfo?.labelEn}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="projector-backdrop-toggle-btn"
+                    aria-expanded={backdropsExpanded}
+                    onClick={() => setBackdropsExpanded((o) => !o)}
+                    className="inline-flex items-center gap-0.5 font-semibold text-violet-300 hover:text-violet-200 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>{backdropsExpanded ? (isMl ? "കുറവ്" : "Less") : isMl ? "എല്ലാം" : "More"}</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${backdropsExpanded ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label={isMl ? "പ്രൊജക്ടർ പശ്ചാത്തലം" : "Projector backdrop theme"}
+                  className="sbn-live-keep-dark grid grid-cols-6 gap-1.5"
+                >
+                  {(backdropsExpanded ? PROJECTOR_BACKDROPS : PROJECTOR_BACKDROPS.slice(0, 6)).map(
+                    (b) => {
+                      const selected = projectorState.backdrop === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          title={isMl ? b.labelMl : b.labelEn}
+                          aria-label={isMl ? b.labelMl : b.labelEn}
+                          aria-pressed={selected}
+                          onClick={() =>
+                            updateState((p) => ({ ...p, backdrop: b.id as ProjectorBackdropId }))
+                          }
+                          className={`group relative aspect-video w-full overflow-hidden rounded-md border ${b.swatchClass} cursor-pointer transition-all ${
+                            selected
+                              ? "ring-2 ring-[#d4b47b] border-transparent scale-[1.03] shadow-[0_0_12px_-2px_rgba(212,180,123,0.65)]"
+                              : "opacity-80 hover:opacity-100 hover:scale-[1.04] border-white/15"
+                          }`}
+                        >
+                          {b.image && (
+                            <img
+                              src={b.image}
+                              alt=""
+                              aria-hidden="true"
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+                            />
+                          )}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+
+            {showLiveScenesStrip && (
+              <LiveScenesStrip
+                isMl={isMl}
+                builtInScenes={BUILT_IN_LIVE_SCENES}
+                customScenes={customScenes}
+                activeSceneId={activeSceneId}
+                onApplyScene={(scene) => {
+                  setActiveSceneId(scene.id);
+                  updateState((prev) => applyLiveSceneMacro(prev, scene), true);
+                }}
+                onSaveCurrentScene={(label) => {
+                  const newScene: LiveSceneMacro = {
+                    id: `custom-${Date.now()}`,
+                    label,
+                    labelMl: label,
+                    patch: extractLiveScenePatch(projectorStateRef.current),
+                  };
+                  setCustomScenes((prev) => [...prev, newScene]);
+                  setActiveSceneId(newScene.id);
+                }}
+                onDeleteCustomScene={(id) => {
+                  setCustomScenes((prev) => prev.filter((s) => s.id !== id));
+                  setActiveSceneId((curr) => (curr === id ? null : curr));
+                }}
+              />
+            )}
           </div>
 
           {/* 2. Rich Multi-Accent Unified Worship Schedule Queue */}
@@ -3052,13 +4097,27 @@ export function WorshipProjectorStudio({
             className="order-3 lg:order-none flex flex-col rounded-2xl border border-white/[0.1] bg-[#0e121b]/95 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.75)] overflow-hidden shrink-0 lg:flex-1 lg:min-h-[180px]"
           >
             <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-gradient-to-r from-[#121724] via-[#0e121b] to-[#151320] px-3.5 py-2 text-xs">
-              <div className="inline-flex items-center gap-2">
-                <ListPlus className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-                <span className="font-bold text-white">
+              <div className="inline-flex items-center gap-2 min-w-0">
+                <ListPlus className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+                <span className="font-bold text-white truncate">
                   {isMl ? `ആരാധന ക്രമം (${schedule.length})` : `Service Queue (${schedule.length})`}
                 </span>
+                {activePlanSummary && (
+                  <span className="hidden xl:inline-flex items-center rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 truncate max-w-[115px]">
+                    {activePlanSummary.sectionLabel}
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-testid="load-sunday-template-btn"
+                  onClick={handleLoadSundayTemplate}
+                  title={isMl ? "സൺഡേ സർവീസ് പ്ലാൻ ചേർക്കുക" : "Load ready-to-run Sunday service template"}
+                  className="rounded-md border border-sky-400/30 bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/22 cursor-pointer transition-colors"
+                >
+                  {isMl ? "+ സൺഡേ" : "+ Sunday Plan"}
+                </button>
                 <input
                   ref={scheduleImportInputRef}
                   type="file"
@@ -3139,6 +4198,13 @@ export function WorshipProjectorStudio({
                     >
                       + Note
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadSundayTemplate}
+                      className="rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/22 cursor-pointer transition-colors"
+                    >
+                      + Sunday Plan
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -3191,17 +4257,31 @@ export function WorshipProjectorStudio({
                           <KindIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p
-                            className={`truncate font-medium ${
-                              isCurrent ? "text-[#faf6ef] font-semibold" : "text-zinc-200"
-                            }`}
-                          >
-                            <span className="font-mono-tabular text-zinc-500 mr-1.5">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            {label}
-                          </p>
-                          <p className="truncate text-[11px] text-zinc-500">{subLabel}</p>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p
+                              className={`truncate font-medium ${
+                                isCurrent ? "text-[#faf6ef] font-semibold" : "text-zinc-200"
+                              }`}
+                            >
+                              <span className="font-mono-tabular text-zinc-500 mr-1.5">
+                                {String(idx + 1).padStart(2, "0")}
+                              </span>
+                              {label}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {item.sectionLabel && (
+                              <span className="rounded bg-white/[0.08] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider text-amber-200 shrink-0">
+                                {item.sectionLabel}
+                              </span>
+                            )}
+                            {typeof item.plannedMinutes === "number" && (
+                              <span className="font-mono-tabular text-[10px] text-zinc-500 shrink-0">
+                                {item.plannedMinutes}m
+                              </span>
+                            )}
+                            <p className="truncate text-[11px] text-zinc-500">{subLabel}</p>
+                          </div>
                         </div>
                       </button>
                       <div className="flex items-center gap-0.5 shrink-0 opacity-75 group-hover:opacity-100">
@@ -3711,6 +4791,7 @@ export function WorshipProjectorStudio({
                 [
                   { id: "projector", label: "Audience" },
                   { id: "stage", label: "Stage" },
+                  { id: "md", label: "MD" },
                   { id: "broadcast", label: "OBS" },
                   { id: "remote", label: "Remote" },
                 ] as const
@@ -3718,6 +4799,7 @@ export function WorshipProjectorStudio({
                 <button
                   key={tab.id}
                   type="button"
+                  data-testid={`inapp-output-tab-${tab.id}`}
                   onClick={() => setActiveOutputView(tab.id)}
                   className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
                     activeOutputView === tab.id
@@ -3836,12 +4918,17 @@ export function WorshipProjectorStudio({
             {activeOutputView === "remote" ? (
               <RemoteControllerView initialRoomId={roomId} embeddedPreview />
             ) : (
-              <ProjectorScreen
-                state={projectorState}
-                viewMode={activeOutputView}
-                roomIdOverride={roomId}
-                hideFullscreenControls
-              />
+              <div className="h-full w-full sbn-live-keep-dark">
+                <ProjectorScreen
+                  state={projectorState}
+                  viewMode={activeOutputView}
+                  roomIdOverride={roomId}
+                  hideFullscreenControls
+                  onMusicMetaUpdated={(patch) =>
+                    updateState((prev) => ({ ...prev, ...patch }), false)
+                  }
+                />
+              </div>
             )}
           </div>
         </div>
@@ -3849,6 +4936,14 @@ export function WorshipProjectorStudio({
       <ProjectorSettingsModal
         open={displayMenuOpen}
         locale={locale}
+        studioTheme={studioTheme}
+        onChangeStudioTheme={handleSelectStudioTheme}
+        showOutputDock={showOutputDock}
+        onChangeShowOutputDock={handleChangeShowOutputDock}
+        showBackdropStrip={showBackdropStrip}
+        onChangeShowBackdropStrip={handleChangeShowBackdropStrip}
+        showLiveScenesStrip={showLiveScenesStrip}
+        onChangeShowLiveScenesStrip={handleChangeShowLiveScenesStrip}
         activeTab={settingsTab}
         onTabChange={setSettingsTab}
         onClose={() => setDisplayMenuOpen(false)}
@@ -3882,6 +4977,7 @@ export function WorshipProjectorStudio({
         outputPath={outputPath}
         stageOutputPath={stageOutputPath}
         broadcastOutputPath={broadcastOutputPath}
+        mdOutputPath={mdOutputPath}
         remoteControlPath={remoteControlPath}
         onOpenOutputView={handleOpenOutputView}
         setupQrTarget={setupQrTarget}

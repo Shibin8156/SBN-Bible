@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -8,12 +9,24 @@ import {
   ListMusic,
   Loader2,
   Lock,
+  Minus,
   MonitorOff,
+  Moon,
   Music,
+  Music2,
   Play,
+  Plus,
   Radio,
   Sparkles,
+  Sun,
 } from "lucide-react";
+import {
+  SBN_LIVE_THEME_CHANGE_EVENT,
+  loadSbnLiveTheme,
+  saveSbnLiveTheme,
+  toggleSbnLiveTheme,
+  type SbnLiveThemeMode,
+} from "../lib/sbn-live-theme";
 import {
   CHURCH_NAME_DISPLAY,
   clampSlideIndex,
@@ -28,12 +41,19 @@ import {
   sendRemoteProjectorCommand,
   stripProjectorStanzaNumbers,
   subscribeProjectorState,
-  type ProjectorDisplayMode,
   type ProjectorRemoteCommand,
   type ProjectorState,
   type WorshipScheduleItem,
 } from "../lib/projector-sync";
 import { fetchSongDetailOfflineAware } from "../lib/local-api";
+import {
+  hasChordProMarkers,
+  recordTapTempo,
+  stripChordProChords,
+  type TapTempoState,
+} from "../lib/chordpro";
+import { computeCapoShapeKey, transposeMusicalKey } from "../lib/songs-settings";
+import { ChordProLyricsBlock } from "./projector/MusicDirectorOutput";
 
 interface RemoteControllerViewProps {
   initialRoomId?: string;
@@ -102,6 +122,27 @@ export function RemoteControllerView({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [remoteTab, setRemoteTab] = useState<RemoteTab>("live");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [showBandChords, setShowBandChords] = useState(true);
+  const [tapState, setTapState] = useState<TapTempoState>({ taps: [], bpm: null });
+  const [remoteTheme, setRemoteTheme] = useState<SbnLiveThemeMode>(() => loadSbnLiveTheme("dark"));
+  const isLight = remoteTheme === "light";
+
+  useEffect(() => {
+    const onThemeSync = (event: Event) => {
+      const next = (event as CustomEvent<SbnLiveThemeMode>).detail;
+      if (next === "light" || next === "dark") {
+        setRemoteTheme(next);
+      }
+    };
+    window.addEventListener(SBN_LIVE_THEME_CHANGE_EVENT, onThemeSync);
+    return () => window.removeEventListener(SBN_LIVE_THEME_CHANGE_EVENT, onThemeSync);
+  }, []);
+
+  function handleToggleRemoteTheme() {
+    const next = toggleSbnLiveTheme(remoteTheme);
+    setRemoteTheme(next);
+    saveSbnLiveTheme(next);
+  }
 
   useEffect(() => {
     setLiveState(readStoredProjectorState(roomId));
@@ -126,9 +167,10 @@ export function RemoteControllerView({
   const isScripture = liveState.contentKind === "scripture";
   const rawCurrent =
     liveState.slides[safeIndex]?.trim() || liveState.slidesSecondary[safeIndex]?.trim() || "";
+  const currentHasChords = !isScripture && hasChordProMarkers(rawCurrent);
   const currentText = isScripture
     ? rawCurrent
-    : stripProjectorStanzaNumbers(rawCurrent);
+    : stripChordProChords(stripProjectorStanzaNumbers(rawCurrent));
   const rawNext =
     safeIndex + 1 < totalSlides
       ? liveState.slides[safeIndex + 1]?.trim() || liveState.slidesSecondary[safeIndex + 1]?.trim() || ""
@@ -136,11 +178,17 @@ export function RemoteControllerView({
   const nextText = rawNext
     ? isScripture
       ? rawNext
-      : stripProjectorStanzaNumbers(rawNext)
+      : stripChordProChords(stripProjectorStanzaNumbers(rawNext))
     : "";
   const speakerTimer = formatSpeakerTimer(liveState.speakerTimerEndsAt, nowMs);
   const countdownText = formatCountdownRemaining(liveState.countdownEndsAt, nowMs);
   const isLocked = liveState.remoteControlEnabled === false;
+  const transposeSteps = liveState.transposeSteps || 0;
+  const baseKey = liveState.songKey?.trim() || "";
+  const effectiveKey = baseKey ? transposeMusicalKey(baseKey, transposeSteps) : "";
+  const capo = liveState.songCapo || 0;
+  const capoShape = effectiveKey && capo > 0 ? computeCapoShapeKey(effectiveKey, capo) : "";
+  const displayBpm = liveState.bpm ?? tapState.bpm;
 
   const serviceQueue = liveState.serviceQueue || [];
   const songCount = useMemo(
@@ -219,7 +267,9 @@ export function RemoteControllerView({
   return (
     <div
       data-testid="projector-remote-view"
-      className={`${embeddedPreview ? "min-h-full" : "min-h-dvh"} w-full bg-[#070b11] text-slate-100`}
+      className={`${embeddedPreview ? "min-h-full" : "min-h-dvh"} w-full bg-[#070b11] text-slate-100 ${
+        isLight ? "sbn-live-light" : ""
+      }`}
     >
       <div
         className={`${embeddedPreview ? "min-h-full" : "min-h-dvh"} flex flex-col justify-between p-4 sm:p-6 gap-3.5 max-w-xl mx-auto`}
@@ -236,6 +286,24 @@ export function RemoteControllerView({
               </h1>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="remote-theme-toggle-btn"
+                onClick={handleToggleRemoteTheme}
+                aria-label={isLight ? "Switch remote to dark mode" : "Switch remote to light mode"}
+                title={isLight ? "Dark Mode" : "Light Mode"}
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-full border cursor-pointer transition-colors ${
+                  isLight
+                    ? "border-slate-300 bg-slate-100 text-slate-700 hover:border-sky-500/60 hover:bg-slate-200"
+                    : "border-slate-700 bg-slate-800/70 text-slate-200 hover:border-sky-400/50"
+                }`}
+              >
+                {isLight ? (
+                  <Moon className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
+                ) : (
+                  <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                )}
+              </button>
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                   connected
@@ -334,6 +402,86 @@ export function RemoteControllerView({
 
           {remoteTab === "live" ? (
             <>
+              {/* Band & Music Controls Bar when presenting songs */}
+              {!isScripture && (
+                <section
+                  data-testid="remote-music-bar"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-[#0d1420] px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Music2 className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                    <button
+                      type="button"
+                      disabled={isLocked || sending}
+                      onClick={() =>
+                        void dispatchCommand({
+                          type: "set-music-meta",
+                          transposeSteps: Math.max(-11, transposeSteps - 1),
+                        })
+                      }
+                      aria-label="Transpose key down"
+                      className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:border-[#d4b47b] disabled:opacity-40 cursor-pointer"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="font-mono-tabular font-bold text-[#f3cb74] min-w-[2.6rem] text-center">
+                      {effectiveKey || `${transposeSteps >= 0 ? "+" : ""}${transposeSteps}`}
+                      {capoShape ? ` C${capo}:${capoShape}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isLocked || sending}
+                      onClick={() =>
+                        void dispatchCommand({
+                          type: "set-music-meta",
+                          transposeSteps: Math.min(11, transposeSteps + 1),
+                        })
+                      }
+                      aria-label="Transpose key up"
+                      className="rounded border border-slate-700 bg-slate-900 p-1 text-slate-200 hover:border-[#d4b47b] disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      data-testid="remote-tap-bpm-btn"
+                      onClick={() => {
+                        const nextTap = recordTapTempo(tapState, Date.now());
+                        setTapState(nextTap);
+                        if (nextTap.bpm !== null) {
+                          void dispatchCommand({
+                            type: "set-music-meta",
+                            bpm: nextTap.bpm,
+                            bpmPulseEnabled: true,
+                          });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-2 py-1 font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Activity className="h-3 w-3" aria-hidden="true" />
+                      <span>{displayBpm ? `${displayBpm} BPM` : "Tap BPM"}</span>
+                    </button>
+                    {currentHasChords && (
+                      <button
+                        type="button"
+                        onClick={() => setShowBandChords((v) => !v)}
+                        className={`rounded-lg border px-2 py-1 font-semibold cursor-pointer ${
+                          showBandChords
+                            ? "border-[#d4b47b] bg-[#d4b47b]/20 text-[#f3cb74]"
+                            : "border-slate-700 bg-slate-900 text-slate-400"
+                        }`}
+                      >
+                        Chords
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
+
               <section className="rounded-2xl border border-sky-500/35 bg-[#101929] p-4 space-y-2 shadow-lg">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em]">
                   <span className="text-emerald-400">
@@ -343,12 +491,22 @@ export function RemoteControllerView({
                     {totalSlides > 0 ? `${safeIndex + 1} / ${totalSlides}` : "0 / 0"}
                   </span>
                 </div>
-                <p
-                  data-testid="remote-current-slide"
-                  className="whitespace-pre-line text-lg sm:text-xl font-semibold leading-relaxed text-white font-[family-name:var(--font-sans-ml)] min-h-[5.5rem]"
-                >
-                  {currentText || "Waiting for the booth to launch a song or scripture."}
-                </p>
+                {currentHasChords && showBandChords ? (
+                  <div className="min-h-[5.5rem] flex items-center justify-center text-center">
+                    <ChordProLyricsBlock
+                      text={rawCurrent}
+                      transposeSteps={transposeSteps}
+                      size="compact"
+                    />
+                  </div>
+                ) : (
+                  <p
+                    data-testid="remote-current-slide"
+                    className="whitespace-pre-line text-lg sm:text-xl font-semibold leading-relaxed text-white font-[family-name:var(--font-sans-ml)] min-h-[5.5rem]"
+                  >
+                    {currentText || "Waiting for the booth to launch a song or scripture."}
+                  </p>
+                )}
               </section>
 
               <section className="rounded-2xl border border-slate-800 bg-[#0d1420] p-3.5 space-y-1">
@@ -500,6 +658,11 @@ export function RemoteControllerView({
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
+                            {item.sectionLabel && (
+                              <span className="inline-block rounded bg-sky-500/18 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-0.5">
+                                {item.sectionLabel}
+                              </span>
+                            )}
                             <p className="truncate text-sm font-bold text-white font-[family-name:var(--font-sans-ml)]">
                               <span className="font-mono-tabular text-slate-500 mr-1.5 text-xs">
                                 {String(idx + 1).padStart(2, "0")}

@@ -3,6 +3,7 @@ export type ShowcaseStageState = "live" | "black" | "clear" | "logo";
 export type ShowcaseScriptMode = "both" | "ml" | "en";
 export type ShowcaseTextScale = "sm" | "md" | "lg";
 export type ShowcaseBroadcastTheme = "lower-third" | "chroma" | "glass";
+export type ShowcaseQueueFilter = "all" | "scripture" | "song";
 export type ShowcaseBackdropId =
   | "hall"
   | "beams"
@@ -93,6 +94,35 @@ export const SHOWCASE_SLIDES: ShowcaseSlide[] = [
     whisperMl: "സമാപന ആശീർവാദത്തിനായി തയ്യാറാകുക",
     defaultBackdrop: "night",
   },
+  {
+    id: "song-grace",
+    kind: "song",
+    referenceEn: "Closing Hymn",
+    referenceMl: "സമാപന ഗാനം",
+    versionLabel: "SBN Songs · Key G",
+    primaryMl: "എന്നുമേ നിന്റെ കൃപ മതിയേ\nയേശുവേ എൻ ബലമായവനെ",
+    primaryEn: "Your grace is enough for every day,\nJesus my strength along the way.",
+    upNextEn: "Bridge · All honor and glory belong to You",
+    upNextMl: "ബ്രിഡ്ജ് · സർവ്വ മഹത്വവും നിനക്കു മാത്രം",
+    whisperEn: "Soft keys under final prayer",
+    whisperMl: "സമാപന പ്രാർത്ഥനയിൽ മൃദുവായി വായിക്കുക",
+    defaultBackdrop: "galilee",
+  },
+  {
+    id: "phil-4-13",
+    kind: "scripture",
+    referenceEn: "Philippians 4:13",
+    referenceMl: "ഫിലിപ്പിയർ 4:13",
+    versionLabel: "WEB · IRVMAL",
+    verseNum: "13.",
+    primaryMl: "എന്നെ ശക്തനാക്കുന്നവൻ മുഖാന്തരം ഞാൻ സകലത്തിനും മതിയായവനാകുന്നു.",
+    primaryEn: "I can do all things through Christ, who strengthens me.",
+    upNextEn: "14. However you did well that you shared in my affliction.",
+    upNextMl: "14. എങ്കിലും നിങ്ങൾ എന്റെ കഷ്ടതയിൽ പങ്കുചേർന്നതു നന്നു.",
+    whisperEn: "Benediction & send-off slide",
+    whisperMl: "ആശീർവാദത്തോടെയുള്ള സമാപന സ്ലൈഡ്",
+    defaultBackdrop: "beams",
+  },
 ];
 
 export const SHOWCASE_TEXT_SCALES: ShowcaseTextScale[] = ["sm", "md", "lg"];
@@ -152,4 +182,35 @@ export function formatShowcaseCounter(
   const safeTotal = Math.max(1, total);
   const safeIdx = Math.min(safeTotal, Math.max(1, index + 1));
   return `${String(safeIdx).padStart(2, "0")} / ${String(safeTotal).padStart(2, "0")}`;
+}
+
+export function moveShowcaseQueueItem(
+  queue: ShowcaseSlide[],
+  id: string,
+  direction: "up" | "down"
+): ShowcaseSlide[] {
+  const idx = queue.findIndex((item) => item.id === id);
+  if (idx === -1) return queue;
+  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= queue.length) return queue;
+  const next = [...queue];
+  const [moved] = next.splice(idx, 1);
+  next.splice(targetIdx, 0, moved);
+  return next;
+}
+
+export function filterShowcaseSlides(
+  queue: ShowcaseSlide[],
+  filter: ShowcaseQueueFilter
+): ShowcaseSlide[] {
+  if (filter === "all") return queue;
+  return queue.filter((slide) => slide.kind === filter);
+}
+
+export function getNextQueueSlide(
+  queue: ShowcaseSlide[],
+  activeIndex: number
+): ShowcaseSlide | null {
+  if (queue.length <= 1) return null;
+  return queue[stepShowcaseSlide(activeIndex, 1, queue.length)] ?? null;
 }

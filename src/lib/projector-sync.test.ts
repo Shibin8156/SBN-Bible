@@ -693,5 +693,99 @@ test("PROJECTOR_THEME_PRESETS, resetProjectorDisplayPreferences, and parseProjec
   assert.ok(resetState.updatedAt > activeState.updatedAt);
 });
 
+test("StageFlo music-meta command, MD route, visualizers, broadcastStyle, stageLayout, and quickTextOverlay normalize cleanly", () => {
+  assert.equal(buildProjectorOutputPath("MCC-99", "md"), "/?projector=1&room=MCC-99&view=md");
+
+  const normalized = normalizeProjectorState({
+    backdrop: "visualizer-aurora",
+    broadcastStyle: "side-fade",
+    stageLayout: "focus",
+    transposeSteps: 14,
+    songCapo: -3,
+    bpm: 320,
+    bpmPulseEnabled: false,
+    stageShowChords: false,
+    quickTextOverlay: "  Nursery Check-in  ",
+  });
+  assert.equal(normalized.backdrop, "visualizer-aurora");
+  assert.equal(normalized.broadcastStyle, "side-fade");
+  assert.equal(normalized.stageLayout, "focus");
+  assert.equal(normalized.transposeSteps, 6);
+  assert.equal(normalized.songCapo, 0);
+  assert.equal(normalized.bpm, 210);
+  assert.equal(normalized.bpmPulseEnabled, false);
+  assert.equal(normalized.stageShowChords, false);
+  assert.equal(normalized.quickTextOverlay, "Nursery Check-in");
+
+  const metaRes = applyRemoteProjectorCommand(
+    DEFAULT_PROJECTOR_STATE,
+    { type: "set-music-meta", transposeSteps: 2, songCapo: 3, bpm: 92, bpmPulseEnabled: true },
+    9000
+  );
+  assert.equal(metaRes.applied, true);
+  assert.equal(metaRes.state.transposeSteps, 2);
+  assert.equal(metaRes.state.songCapo, 3);
+  assert.equal(metaRes.state.bpm, 92);
+  assert.equal(metaRes.state.bpmPulseEnabled, true);
+  assert.equal(metaRes.state.updatedAt, 9000);
+});
+
+import {
+  formatAlertExpiryRemaining,
+  formatNurseryAlertMessage,
+  getActiveAlertBannerText,
+} from "./projector-sync.ts";
+
+test("Timed Nursery / Pager alert helpers format messages and expire cleanly", () => {
+  assert.equal(
+    formatNurseryAlertMessage("104"),
+    "Parents of Badge #104 — Please check the Nursery"
+  );
+  assert.equal(
+    formatNurseryAlertMessage("#22", "Toddler Room"),
+    "Nursery #22 · Toddler Room"
+  );
+
+  const normalized = normalizeProjectorState({
+    alertBanner: "Parents of Badge #104 — Please check the Nursery",
+    alertExpiresAt: 50000,
+  });
+  assert.equal(normalized.alertExpiresAt, 50000);
+  assert.equal(
+    getActiveAlertBannerText(normalized, 35000),
+    "Parents of Badge #104 — Please check the Nursery"
+  );
+  assert.equal(formatAlertExpiryRemaining(normalized.alertExpiresAt, 35000), "15s");
+  assert.equal(getActiveAlertBannerText(normalized, 50000), "");
+  assert.equal(formatAlertExpiryRemaining(normalized.alertExpiresAt, 50000), null);
+});
+
+test("QR slide fields sanitize to data:image/ URLs and clear when projecting a song or scripture", () => {
+  const validQr = "data:image/png;base64,iVBORw0KGgo=";
+  const clean = normalizeProjectorState({
+    qrImageDataUrl: validQr,
+    qrLabel: "  Scan to Give  ",
+  });
+  assert.equal(clean.qrImageDataUrl, validQr);
+  assert.equal(clean.qrLabel, "Scan to Give");
+
+  const unsafe = normalizeProjectorState({
+    qrImageDataUrl: "javascript:alert(1)",
+    qrLabel: "Bad",
+  });
+  assert.equal(unsafe.qrImageDataUrl, "");
+
+  const scripturePatch = buildProjectorScripturePatch({
+    reference: "John 3:16",
+    versionLabel: "WEB",
+    slides: ["16 For God so loved"],
+  });
+  assert.equal(scripturePatch.qrImageDataUrl, "");
+  assert.equal(scripturePatch.qrLabel, "");
+});
+
+
+
+
 
 

@@ -97,7 +97,7 @@ export function getPWAInstallGuideContent(
       case "android-chromium":
         return {
           title: "Android-ൽ ഇൻസ്റ്റാൾ ചെയ്യുക",
-          subtitle: "ഓഫ്‌ലൈൻ വായനയ്ക്കായി SBN BIBLE ഫോണിൽ ആപ്പായി ചേർക്കുക.",
+          subtitle: "ഓഫ്‌ലൈൻ വായനയ്ക്കായി SBN Ark ഫോണിൽ ആപ്പായി ചേർക്കുക.",
           steps: [
             "ബ്രൗസറിന്റെ മുകളിലെ വലതുവശത്തുള്ള മെനു (⋮) അമർത്തുക.",
             "'Install app' അല്ലെങ്കിൽ 'Add to Home screen' തിരഞ്ഞെടുക്കുക.",
@@ -109,10 +109,10 @@ export function getPWAInstallGuideContent(
       case "desktop-chromium":
         return {
           title: "കമ്പ്യൂട്ടറിൽ ഇൻസ്റ്റാൾ ചെയ്യുക",
-          subtitle: "SBN BIBLE ഒരു പ്രത്യേക വിൻഡോയിൽ ഓഫ്‌ലൈൻ സൗകര്യത്തോടെ ഉപയോഗിക്കാം.",
+          subtitle: "SBN Ark ഒരു പ്രത്യേക വിൻഡോയിൽ ഓഫ്‌ലൈൻ സൗകര്യത്തോടെ ഉപയോഗിക്കാം.",
           steps: [
             "അഡ്രസ് ബാറിന്റെ വലതുവശത്തുള്ള Install ഐക്കൺ ക്ലിക്ക് ചെയ്യുക.",
-            "അല്ലെങ്കിൽ ബ്രൗസർ മെനു (⋮) → 'Save and share' / 'Apps' → 'Install SBN BIBLE' തിരഞ്ഞെടുക്കുക.",
+            "അല്ലെങ്കിൽ ബ്രൗസർ മെനു (⋮) → 'Save and share' / 'Apps' → 'Install SBN Ark' തിരഞ്ഞെടുക്കുക.",
             "'Install' അമർത്തുക.",
           ],
           showCopyUrl: false,
@@ -139,7 +139,7 @@ export function getPWAInstallGuideContent(
         };
       default:
         return {
-          title: "SBN BIBLE ഇൻസ്റ്റാൾ ചെയ്യുക",
+          title: "SBN Ark ഇൻസ്റ്റാൾ ചെയ്യുക",
           subtitle: "ഓഫ്‌ലൈൻ വായനയ്ക്കായി നിങ്ങളുടെ ഉപകരണത്തിൽ ആപ്പായി ചേർക്കുക.",
           steps: [
             "ബ്രൗസർ മെനു തുറക്കുക.",
@@ -164,8 +164,8 @@ export function getPWAInstallGuideContent(
       };
     case "ios-safari":
       return {
-        title: "Install SBN BIBLE on iOS",
-        subtitle: "Add SBN BIBLE to your Home Screen for full-screen offline reading.",
+        title: "Install SBN Ark on iOS",
+        subtitle: "Add SBN Ark to your Home Screen for full-screen offline reading.",
         steps: [
           "Tap the Share button in the Safari toolbar.",
           "Scroll down and tap 'Add to Home Screen'.",
@@ -187,7 +187,7 @@ export function getPWAInstallGuideContent(
     case "android-chromium":
       return {
         title: "Install on Android",
-        subtitle: "Add SBN BIBLE to your phone for quick offline Bible and songs access.",
+        subtitle: "Add SBN Ark to your phone for quick offline Bible and songs access.",
         steps: [
           "Tap the browser menu button (⋮) in the top right corner.",
           "Tap 'Install app' or 'Add to Home screen'.",
@@ -199,10 +199,10 @@ export function getPWAInstallGuideContent(
     case "desktop-chromium":
       return {
         title: "Install on Desktop",
-        subtitle: "Run SBN BIBLE as a standalone app with offline Bible and songs.",
+        subtitle: "Run SBN Ark as a standalone app with offline Bible and songs.",
         steps: [
           "Click the Install icon on the right side of the browser address bar.",
-          "Or open the browser menu (⋮) → 'Cast, save, and share' / 'Apps' → 'Install SBN BIBLE'.",
+          "Or open the browser menu (⋮) → 'Cast, save, and share' / 'Apps' → 'Install SBN Ark'.",
           "Click 'Install' to confirm.",
         ],
         showCopyUrl: false,
@@ -210,7 +210,7 @@ export function getPWAInstallGuideContent(
     case "desktop-safari":
       return {
         title: "Install on Mac",
-        subtitle: "Add SBN BIBLE to your Dock from Safari.",
+        subtitle: "Add SBN Ark to your Dock from Safari.",
         steps: [
           "Open the Safari menu bar and click File → 'Add to Dock...'.",
           "Confirm the name and click 'Add'.",
@@ -229,8 +229,8 @@ export function getPWAInstallGuideContent(
       };
     default:
       return {
-        title: "Install SBN BIBLE",
-        subtitle: "Add SBN BIBLE to your device for offline Bible and songs access.",
+        title: "Install SBN Ark",
+        subtitle: "Add SBN Ark to your device for offline Bible and songs access.",
         steps: [
           "Open your browser's menu.",
           "Choose 'Install app' or 'Add to Home Screen'.",

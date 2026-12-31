@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale, ThemeMode } from "../types/bible";
 import type { SongCategoryInfo, SongDetail, SongSummary } from "../types/songs";
-import { Bookmark, ChevronLeft, ChevronRight, Loader2, Music, Pause, Play, Search, Settings, X } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Loader2, Music, Pause, Play, Radio, Search, Settings, X } from "lucide-react";
 import sanctuaryBackdropImg from "../assets/images/songs_sanctuary_backdrop_1798267968074.jpg";
 import { SongsSearchModal } from "./songs/SongsSearchModal";
 import { SongsSettingsDrawer } from "./songs/SongsSettingsDrawer";
@@ -60,6 +60,7 @@ interface Props {
   appTheme?: ThemeMode;
   activeSection?: SongsNavSection;
   onChangeSection?: (section: SongsNavSection) => void;
+  requestedSong?: { id: number; nonce: number } | null;
   homeOpenNonce?: number;
   searchOpenNonce?: number;
   browseOpenNonce?: number;
@@ -88,6 +89,7 @@ export function SongsView({
   appTheme = "light",
   activeSection = "all",
   onChangeSection,
+  requestedSong = null,
   homeOpenNonce = 0,
   searchOpenNonce = 0,
   browseOpenNonce = 0,
@@ -158,8 +160,12 @@ export function SongsView({
   const [totalMatches, setTotalMatches] = useState<number>(() => initialListHit?.total || 0);
   const [totalPages, setTotalPages] = useState<number>(() => initialListHit?.totalPages || 1);
 
-  const [selectedSongId, setSelectedSongId] = useState<number | null>(() => initialSongId);
-  const [selectedSong, setSelectedSong] = useState<SongDetail | null>(() => initialSongDetail);
+  const [selectedSongId, setSelectedSongId] = useState<number | null>(
+    () => requestedSong?.id ?? initialSongId
+  );
+  const [selectedSong, setSelectedSong] = useState<SongDetail | null>(() =>
+    requestedSong?.id ? getCachedSongDetailSync(requestedSong.id) ?? initialSongDetail : initialSongDetail
+  );
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
 
   const scriptMode = preferences.scriptMode;
@@ -231,6 +237,15 @@ export function SongsView({
   const prevHomeNonceRef = useRef(homeOpenNonce);
   const prevSearchNonceRef = useRef(searchOpenNonce);
   const prevBrowseNonceRef = useRef(browseOpenNonce);
+  const prevRequestedSongNonceRef = useRef(requestedSong?.nonce ?? 0);
+
+  useEffect(() => {
+    if (requestedSong && requestedSong.nonce !== prevRequestedSongNonceRef.current) {
+      prevRequestedSongNonceRef.current = requestedSong.nonce;
+      setSelectedSongId(requestedSong.id);
+      setSearchModalOpen(false);
+    }
+  }, [requestedSong]);
 
   useEffect(() => {
     if (homeOpenNonce !== prevHomeNonceRef.current) {
@@ -1023,6 +1038,33 @@ export function SongsView({
               )}
 
               <div className="relative ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {selectedSong && slideCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="songs-header-sbn-live-btn"
+                    onClick={() => {
+                      setProjectorStartSlide(0);
+                      setProjectorConsoleOpen(true);
+                    }}
+                    title={isMl ? "SBN ലൈവ് പ്രൊജക്ഷൻ തുറക്കുക" : "Launch SBN Live Projection"}
+                    aria-label={isMl ? "SBN ലൈവ് പ്രൊജക്ഷൻ തുറക്കുക" : "Launch SBN Live Projection"}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E4B65E]/55 bg-[#0A1224]/78 px-3 sm:px-3.5 text-xs font-semibold text-[#F8DFAA] shadow-sm backdrop-blur-md hover:bg-[#E4B65E] hover:text-[#0A1224] cursor-pointer transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E4B65E]"
+                  >
+                    <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">{isMl ? "SBN ലൈവ്" : "SBN Live"}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="songs-header-search-btn"
+                  onClick={() => setSearchModalOpen(true)}
+                  title={isMl ? "ഗാനം തിരയുക" : "Search songs"}
+                  aria-label={isMl ? "ഗാനം തിരയുക" : "Search songs"}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#081222]/55 text-white shadow-sm backdrop-blur-md hover:bg-[#1D4ED8]/80 hover:border-white/40 cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#93C5FD]"
+                >
+                  <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+                </button>
                 {selectedSong && (
                   <button
                     type="button"
@@ -1548,7 +1590,7 @@ export function SongsView({
       {(autoScrollActive || metronomeActive) && !settingsDrawerOpen && !projectorConsoleOpen && (
         <div
           data-testid="songs-floating-stage-bar"
-          className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-[#1E3A5F]/18 dark:border-[#93C5FD]/22 bg-[#FAFBFD]/95 dark:bg-[#0D1829]/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
+          className="fixed bottom-[4.75rem] md:bottom-[4.9rem] left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full border border-[#1E3A5F]/18 dark:border-[#93C5FD]/22 bg-[#FAFBFD]/95 dark:bg-[#0D1829]/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
         >
           {autoScrollActive && (
             <>
@@ -1754,6 +1796,7 @@ export function SongsView({
         >
           <WorshipProjectorStudio
             locale={locale}
+            appTheme={appTheme}
             song={selectedSong}
             initialSlideIndex={projectorStartSlide}
             setlist={worshipSetlist}

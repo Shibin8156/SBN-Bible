@@ -15,7 +15,7 @@ interface Props {
   locale: Locale;
   initialBookSlug?: string;
   onOpenBible: (bookSlug: string, chapter: number, verse?: number) => void;
-  onOpenStudy: (refOrTopic: string) => void;
+  onOpenStudy?: (refOrTopic: string) => void;
 }
 
 const TOTAL_BOOKS = CANON_ARCHIVE.length; // 66
@@ -605,7 +605,7 @@ export function CurvedBibleArchiveHero({
       onPointerUp={handleStagePointerUp}
       onPointerLeave={handleStagePointerLeave}
       aria-label={locale === "ml" ? "66 ബൈബിൾ പുസ്തകങ്ങളുടെ ശേഖരം" : "66-Book Bible Archive"}
-      className={`bible-archive-stage relative flex w-full flex-col justify-between gap-5 sm:gap-6 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 py-5 sm:py-7 select-none ${
+      className={`bible-archive-stage relative flex w-full flex-col justify-between gap-5 sm:gap-6 overflow-hidden border-b border-slate-900/[0.07] dark:border-white/[0.08] py-5 sm:py-7 select-none ${
         isDragging ? "cursor-grabbing" : ""
       }`}
       style={{
@@ -614,23 +614,27 @@ export function CurvedBibleArchiveHero({
         ["--book-accent" as string]: activeBook.plateAccent,
       }}
     >
-      {/* 1. Subtle Active-Book Ambient Light Wash + Paper Grain */}
+      {/* 1. Subtle Active-Book Ambient Light Wash + Architectural Grid */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 left-[12%] h-72 w-72 rounded-full opacity-[0.12] dark:opacity-[0.14] blur-3xl transition-colors duration-700"
+        className="sbn-home-grid pointer-events-none absolute inset-0 opacity-45 dark:opacity-35"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-28 left-[14%] h-80 w-80 rounded-full opacity-[0.16] dark:opacity-[0.22] blur-3xl transition-colors duration-700"
         style={{ backgroundColor: activeBook.plateAccent }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 right-[12%] h-72 w-72 rounded-full bg-[#c7a46b]/14 dark:bg-[#9a743b]/12 blur-3xl"
+        className="pointer-events-none absolute -bottom-24 right-[14%] h-80 w-80 rounded-full bg-[#3B82F6]/12 dark:bg-[#1D4ED8]/16 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#f3efe8]/75 dark:from-[#12100e]/75 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F4F7FC] dark:from-[#060A14] to-transparent"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.05] dark:opacity-[0.03] mix-blend-multiply dark:mix-blend-soft-light"
+        className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.025] mix-blend-multiply dark:mix-blend-soft-light"
         style={{ backgroundImage: PAPER_GRAIN_DATA_URI }}
       />
 
@@ -772,7 +776,7 @@ export function CurvedBibleArchiveHero({
               <span className="font-mono-tabular text-xs font-semibold text-[var(--muted)]">
                 {String(activeBook.bookNumber).padStart(2, "0")}/66
               </span>
-              <h1
+              <h2
                 className={`book-accent-text font-archive-sans font-bold tracking-[-0.025em] leading-[1.15] truncate ${
                   locale === "ml"
                     ? "scripture-serif-ml text-2xl sm:text-3xl"
@@ -780,7 +784,7 @@ export function CurvedBibleArchiveHero({
                 }`}
               >
                 {locale === "ml" ? activeBook.nameMl : activeBook.nameEn}
-              </h1>
+              </h2>
             </div>
           </div>
 
@@ -821,15 +825,15 @@ export function CurvedBibleArchiveHero({
             </p>
           </div>
 
-          {/* Reader & Study Actions — Unified Compact Dock */}
-          <div className="pt-1 inline-flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 rounded-2xl sm:rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/85 dark:bg-[#1c1916]/85 backdrop-blur-xl p-1 text-[11px] sm:text-xs font-semibold shadow-sm max-w-full">
+          {/* Reader & Study Actions — Modern Floating Command Dock */}
+          <div className="pt-1 inline-flex flex-wrap sm:flex-nowrap items-center justify-center gap-1 rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.12] bg-white/92 dark:bg-[#0E1629]/90 backdrop-blur-xl p-1 sm:p-1.5 text-[11px] sm:text-xs font-semibold shadow-[0_12px_32px_-12px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] max-w-full">
             <button
               type="button"
               onClick={() => onOpenBible(activeBook.slug, 1)}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-white shadow-xs hover:brightness-110 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              className="sbn-btn-sheen inline-flex max-w-full items-center gap-1.5 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 text-white shadow-sm hover:brightness-110 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: activeBook.plateAccent }}
             >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {locale === "ml"
                   ? `${activeBook.nameMl} വായിക്കുക`
@@ -840,28 +844,32 @@ export function CurvedBibleArchiveHero({
             <button
               type="button"
               onClick={() => openDetailSheet(activeBook)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[#0A1224] dark:text-[#F1F5FB] hover:bg-slate-100 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
             >
               <FileText
-                className="h-3.5 w-3.5"
+                className="h-3.5 w-3.5 shrink-0"
                 style={{ color: activeBook.plateAccent }}
                 aria-hidden="true"
               />
-              <span>{locale === "ml" ? "വിവരങ്ങൾ" : "Book Overview"}</span>
+              <span className="hidden sm:inline">{locale === "ml" ? "വിവരങ്ങൾ" : "Book Overview"}</span>
+              <span className="sm:hidden">{locale === "ml" ? "വിവരങ്ങൾ" : "Overview"}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onOpenStudy(activeBook.keyVerseRef)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)]/85 hover:text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
-            >
-              <GraduationCap
-                className="h-3.5 w-3.5"
-                style={{ color: activeBook.plateAccent }}
-                aria-hidden="true"
-              />
-              <span>{locale === "ml" ? "പഠന സഹായി" : "Study Guide"}</span>
-            </button>
+            {onOpenStudy && (
+              <button
+                type="button"
+                onClick={() => onOpenStudy(activeBook.keyVerseRef)}
+                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-slate-600 dark:text-slate-300 hover:text-[#0A1224] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
+              >
+                <GraduationCap
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{ color: activeBook.plateAccent }}
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">{locale === "ml" ? "പഠന സഹായി" : "Study Guide"}</span>
+                <span className="sm:hidden">{locale === "ml" ? "പഠനം" : "Study"}</span>
+              </button>
+            )}
           </div>
 
           {/* Quiet Cover Tap Behavior Preference (persisted in localStorage) */}
@@ -873,14 +881,14 @@ export function CurvedBibleArchiveHero({
             <span className="font-medium">
               {locale === "ml" ? "കവർ തൊടുമ്പോൾ:" : "Tap cover to:"}
             </span>
-            <div className="inline-flex items-center rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2]/70 dark:bg-[#1c1916]/70 p-0.5">
+            <div className="inline-flex items-center rounded-xl border border-slate-900/[0.08] dark:border-white/[0.12] bg-white/80 dark:bg-[#0E1629]/80 p-0.5">
               <button
                 type="button"
                 aria-pressed={coverTapMode === "read"}
                 onClick={() => handleChangeCoverTapMode("read")}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
                   coverTapMode === "read"
-                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
+                    ? "bg-[#1D4ED8] text-white"
                     : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -890,9 +898,9 @@ export function CurvedBibleArchiveHero({
                 type="button"
                 aria-pressed={coverTapMode === "overview"}
                 onClick={() => handleChangeCoverTapMode("overview")}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
                   coverTapMode === "overview"
-                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
+                    ? "bg-[#1D4ED8] text-white"
                     : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -1111,22 +1119,24 @@ export function CurvedBibleArchiveHero({
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const ref = `${sheetBook.nameEn} ${selectedChapter}`;
-                          setSheetBook(null);
-                          onOpenStudy(ref);
-                        }}
-                        className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] px-5 py-3 font-archive-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
-                      >
-                        <Compass
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: sheetBook.plateAccent }}
-                          aria-hidden="true"
-                        />
-                        <span>{locale === "ml" ? "ആഴത്തിൽ പഠിക്കുക" : "Analyze in Study Mentor"}</span>
-                      </button>
+                      {onOpenStudy && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ref = `${sheetBook.nameEn} ${selectedChapter}`;
+                            setSheetBook(null);
+                            onOpenStudy(ref);
+                          }}
+                          className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] px-5 py-3 font-archive-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+                        >
+                          <Compass
+                            className="h-4 w-4 shrink-0"
+                            style={{ color: sheetBook.plateAccent }}
+                            aria-hidden="true"
+                          />
+                          <span>{locale === "ml" ? "ആഴത്തിൽ പഠിക്കുക" : "Analyze in Study Mentor"}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

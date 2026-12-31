@@ -42,5 +42,5 @@ export function getThemeColorHex(effectiveTheme: ThemeMode, activeTab: NavTab): 
   if (activeTab === "songs") {
     return effectiveTheme === "dark" ? "#09111e" : "#f2f6fc";
   }
-  return effectiveTheme === "dark" ? "#12100e" : "#f3efe8";
+  return effectiveTheme === "dark" ? "#060a14" : "#f4f7fc";
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Eraser, ListPlus, MessageSquare, Play } from "lucide-react";
+import { Eraser, ListPlus, MessageSquare, Play, QrCode } from "lucide-react";
+import QRCode from "qrcode";
 import type { Locale } from "../../types/bible";
 import {
   WORSHIP_STAGE_TEMPLATES,
@@ -45,6 +46,49 @@ export function ProjectorStageNotesTab({
     "Welcome to MCC Athinilam Worship Service\n\nFellowship Tea & Refreshments after Worship"
   );
   const [secondaryText, setSecondaryText] = useState("");
+  const [qrUrlDraft, setQrUrlDraft] = useState("");
+  const [qrCaptionDraft, setQrCaptionDraft] = useState("Scan to Connect");
+  const [qrBusy, setQrBusy] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
+
+  async function handleProjectQrSlide(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanedUrl = qrUrlDraft.trim();
+    if (!cleanedUrl) {
+      setQrError(isMl ? "ഒരു URL അല്ലെങ്കിൽ വാചകം നൽകുക." : "Enter a link, Wi-Fi string, or message.");
+      return;
+    }
+    setQrBusy(true);
+    setQrError(null);
+    try {
+      const dataUrl = await QRCode.toDataURL(cleanedUrl, {
+        width: 480,
+        margin: 2,
+        color: { dark: "#070b14", light: "#ffffff" },
+      });
+      const caption = qrCaptionDraft.trim() || "Scan QR Code";
+      onProjectCustom({
+        songId: null,
+        contentKind: "custom",
+        songTitle: caption,
+        songNativeTitle: caption,
+        songAuthor: cleanedUrl,
+        songKey: "",
+        slides: [caption],
+        slidesSecondary: [],
+        slideIndex: 0,
+        mode: "live",
+        scriptMode: "primary",
+        qrImageDataUrl: dataUrl,
+        qrLabel: caption,
+        updatedAt: Date.now(),
+      });
+    } catch {
+      setQrError(isMl ? "QR സൃഷ്ടിക്കാൻ കഴിഞ്ഞില്ല." : "Could not generate QR code.");
+    } finally {
+      setQrBusy(false);
+    }
+  }
 
   function buildCustomItem(): WorshipScheduleItem | null {
     const slides = splitLyricsToSlides(primaryText);
@@ -220,6 +264,80 @@ export function ProjectorStageNotesTab({
           ))}
         </div>
       </div>
+
+      {/* Scannable QR Slide Generator (Offering / Guest Form / Wi-Fi / Livestream) */}
+      <form
+        onSubmit={(e) => void handleProjectQrSlide(e)}
+        data-testid="qr-slide-generator-form"
+        className="rounded-xl border border-sky-400/25 bg-[#0c111b] p-3.5 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-300">
+            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isMl ? "QR സ്ലൈഡ് (നൽകൽ / കണക്ട്)" : "QR Code Slide (Giving / Connect / Wi-Fi)"}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { label: "Giving", url: "https://example.org/give", cap: "Scan for Online Giving" },
+              { label: "Guest Card", url: "https://example.org/welcome", cap: "Welcome · Scan to Connect" },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => {
+                  setQrUrlDraft(preset.url);
+                  setQrCaptionDraft(preset.cap);
+                  setQrError(null);
+                }}
+                className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-300 hover:border-sky-400/50 hover:text-white cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            data-testid="qr-slide-url-input"
+            value={qrUrlDraft}
+            onChange={(e) => setQrUrlDraft(e.target.value)}
+            placeholder="https://... or Wi-Fi / text"
+            aria-label="QR code URL or content"
+            className="rounded-lg border border-white/[0.1] bg-[#070b12] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-sky-400/70 focus:outline-none"
+          />
+          <input
+            type="text"
+            data-testid="qr-slide-caption-input"
+            value={qrCaptionDraft}
+            onChange={(e) => setQrCaptionDraft(e.target.value)}
+            placeholder="Headline on screen..."
+            aria-label="QR slide headline"
+            maxLength={64}
+            className="rounded-lg border border-white/[0.1] bg-[#070b12] px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-sky-400/70 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {qrError ? (
+            <p className="text-[11px] text-rose-400">{qrError}</p>
+          ) : (
+            <p className="text-[11px] text-zinc-400">
+              Generates an instant high-contrast QR card on the Sanctuary output.
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={qrBusy}
+            data-testid="qr-slide-golive-btn"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-3.5 py-1.5 text-xs font-bold text-[#06121d] hover:bg-sky-300 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{qrBusy ? "Generating..." : "Go Live QR"}</span>
+          </button>
+        </div>
+      </form>
 
       {/* Custom Announcements / Sermon Notes Builder */}
       <div className="border-t border-white/[0.07] pt-3.5 space-y-2.5">
