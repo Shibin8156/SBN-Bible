@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
-import { ListPlus, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { FileUp, ListPlus, Loader2, Play, Plus, Search, Trash2, X } from "lucide-react";
 import type { Locale } from "../../types/bible";
 import type { SongDetail, SongSummary } from "../../types/songs";
+import { parseChordProSongSheet } from "../../lib/chordpro";
 import {
   customSongToDetail,
   customSongToSummary,
@@ -60,6 +61,9 @@ export function ProjectorSongsBrowserTab({
   const [newKey, setNewKey] = useState("");
   const [newLyrics, setNewLyrics] = useState("");
   const [newLyricsSecondary, setNewLyricsSecondary] = useState("");
+  const [sheetImporterOpen, setSheetImporterOpen] = useState(false);
+  const [rawSheetDraft, setRawSheetDraft] = useState("");
+  const sheetFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [scrollHide, setScrollHide] = useState<ScrollHideState>(
     INITIAL_SCROLL_HIDE_STATE
@@ -207,7 +211,34 @@ export function ProjectorSongsBrowserTab({
     setNewKey("");
     setNewLyrics("");
     setNewLyricsSecondary("");
+    setSheetImporterOpen(false);
+    setRawSheetDraft("");
     setCreatorOpen(false);
+  }
+
+  function applyImportedSheetText(rawText: string) {
+    const parsed = parseChordProSongSheet(rawText);
+    if (parsed.title && !newTitle.trim()) setNewTitle(parsed.title);
+    else if (parsed.title) setNewTitle(parsed.title);
+    if (parsed.key) setNewKey(parsed.key);
+    if (parsed.slides.length > 0) {
+      setNewLyrics(parsed.slides.join("\n\n"));
+    }
+    setSheetImporterOpen(false);
+    setRawSheetDraft("");
+  }
+
+  function handleSheetFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        applyImportedSheetText(reader.result);
+      }
+    };
+    reader.readAsText(file);
   }
 
   const hasVisibleSongs =
@@ -332,13 +363,83 @@ export function ProjectorSongsBrowserTab({
         </div>
       </div>
 
-      {/* Inline Custom Song Creator */}
+      {/* Inline Custom Song Creator + ChordPro / Text Sheet Importer */}
       {creatorOpen && (
         <form
           onSubmit={handleCreateSong}
           data-testid="projector-custom-song-form"
           className="shrink-0 rounded-xl border border-[#d4b47b]/25 bg-[#0c0c0f] p-3.5 space-y-2.5 text-xs"
         >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-white/[0.06]">
+            <span className="font-semibold text-[#e6c993]">
+              {isMl ? "സ്വന്തം ഗാനം ചേർക്കുക" : "Create Song or Import ChordPro"}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={sheetFileInputRef}
+                type="file"
+                accept=".cho,.chordpro,.crd,.txt,.pro,text/plain"
+                onChange={handleSheetFileUpload}
+                className="hidden"
+                aria-label="Upload ChordPro or lyric text file"
+              />
+              <button
+                type="button"
+                onClick={() => sheetFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md border border-white/12 bg-[#141418] px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/55 cursor-pointer"
+              >
+                <FileUp className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                <span>.cho / .txt File</span>
+              </button>
+              <button
+                type="button"
+                data-testid="toggle-chordpro-importer-btn"
+                onClick={() => setSheetImporterOpen((o) => !o)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  sheetImporterOpen
+                    ? "border-sky-400 bg-sky-500/20 text-sky-100"
+                    : "border-sky-400/35 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20"
+                }`}
+              >
+                <span>Paste ChordPro</span>
+              </button>
+            </div>
+          </div>
+
+          {sheetImporterOpen && (
+            <div
+              data-testid="chordpro-paste-importer"
+              className="rounded-lg border border-sky-400/25 bg-[#090d14] p-2.5 space-y-2"
+            >
+              <textarea
+                rows={4}
+                data-testid="chordpro-paste-textarea"
+                value={rawSheetDraft}
+                onChange={(e) => setRawSheetDraft(e.target.value)}
+                placeholder="{title: Way Maker}&#10;{key: E}&#10;{tempo: 68}&#10;&#10;[Verse 1]&#10;[E]You are here [B]moving in our midst"
+                aria-label="Paste ChordPro or song sheet text"
+                className="w-full rounded-md border border-white/10 bg-[#0d1118] px-2.5 py-2 text-[11px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:border-sky-400/60 focus:outline-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSheetImporterOpen(false)}
+                  className="rounded px-2.5 py-1 text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="chordpro-parse-fill-btn"
+                  disabled={!rawSheetDraft.trim()}
+                  onClick={() => applyImportedSheetText(rawSheetDraft)}
+                  className="rounded-md bg-sky-400 px-3 py-1 text-[11px] font-bold text-[#06121d] hover:bg-sky-300 disabled:opacity-40 cursor-pointer"
+                >
+                  Parse & Fill Form
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               type="text"

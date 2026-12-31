@@ -21,7 +21,7 @@ import {
   saveLastReadingState,
 } from "./lib/reader-helpers";
 import { AppHeader } from "./components/AppHeader";
-import { HomeView } from "./components/HomeView";
+import { HomeView, HomeNavigation } from "./components/HomeView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { PWAInstallButton } from "./components/PWAInstallButton";
 import { lazyWithRetry, retryDynamicImport } from "./lib/lazy-import";
@@ -143,7 +143,23 @@ export default function App() {
       : false
   );
   const theme: ThemeMode = resolveEffectiveTheme(themePreference, systemPrefersDark);
-  const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [activeTab, setActiveTab] = useState<NavTab>(() => window.location.hash === "#songs" ? "songs" : window.location.hash === "#explore" ? "explore" : window.location.hash === "#study" ? "study" : window.location.hash === "#reader" ? "bible" : "home");
+  useEffect(() => {
+    const followReaderLink = () => {
+      if (window.location.hash === "#reader") setActiveTab("bible");
+      else if (window.location.hash === "#songs") setActiveTab("songs");
+      else if (window.location.hash === "#explore") setActiveTab("explore");
+      else if (window.location.hash === "#study") setActiveTab("study");
+      else if (!window.location.hash) setActiveTab(tab => tab === "bible" || tab === "study" || tab === "explore" ? "home" : tab);
+    };
+    window.addEventListener("hashchange", followReaderLink);
+    return () => window.removeEventListener("hashchange", followReaderLink);
+  }, []);
+  useEffect(() => {
+    if ((activeTab !== "songs" && window.location.hash === "#songs") || (activeTab !== "explore" && window.location.hash === "#explore") || (activeTab !== "bible" && window.location.hash === "#reader") || (activeTab !== "study" && window.location.hash === "#study")) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
+  }, [activeTab]);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Reader location (restored synchronously from last saved reading state — never resets to John 4)
@@ -207,7 +223,14 @@ export default function App() {
   const [readerChromeHidden, setReaderChromeHidden] = useState(false);
 
   // Global SBN Live Studio Launcher (Bible & Song Projection)
-  const [sbnLiveOpen, setSbnLiveOpen] = useState(false);
+  const [sbnLiveOpen, setSbnLiveOpen] = useState(() => window.location.hash === "#live");
+  useEffect(() => {
+    const openLive = () => {
+      if (window.location.hash === "#live") setSbnLiveOpen(true);
+    };
+    window.addEventListener("hashchange", openLive);
+    return () => window.removeEventListener("hashchange", openLive);
+  }, []);
   const [sbnLiveInitialTab, setSbnLiveInitialTab] = useState<"cues" | "songs" | "bible">("cues");
   const [sbnLiveSetlist, setSbnLiveSetlist] = useState<SongSummary[]>(() => loadWorshipSetlist());
 
@@ -463,8 +486,8 @@ export default function App() {
       className={`min-h-dvh w-full overflow-x-clip flex flex-col selection:bg-[#1D4ED8]/20 transition-colors duration-300 ${
         activeTab === "songs"
           ? "bg-[#F2F6FC] dark:bg-[#09111E] text-[#0F213A] dark:text-[#F0F6FF]"
-          : activeTab === "bible"
-            ? "bg-white dark:bg-black text-black dark:text-white selection:bg-[#9a743b]/25"
+          : activeTab === "bible" || activeTab === "study" || activeTab === "explore"
+            ? "bg-[#f6f7fc] dark:bg-[#090e1d] text-[#141c38] dark:text-[#f2f4ff] selection:bg-[#887afa]/25"
             : "bg-[#f3efe8] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6] selection:bg-[#9a743b]/25"
       }`}
     >
@@ -509,7 +532,24 @@ export default function App() {
         </div>
       )}
 
-      <AppHeader
+      {activeTab === "home" || activeTab === "study" || activeTab === "explore" || activeTab === "bible" ? (
+        <HomeNavigation
+          active={activeTab}
+          hidden={activeTab === "bible" && readerChromeHidden}
+          locale={locale}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onLanguage={() => setLocale(locale === "en" ? "ml" : "en")}
+          onNavigate={(tab) => {
+            if (tab === "bible") handleOpenBibleTab();
+            else setActiveTab(tab);
+            window.scrollTo(0, 0);
+          }}
+          onLive={() => handleOpenSbnLive("cues")}
+          onSearch={handleSearchGlobal}
+          onOpenBible={handleOpenBible}
+        />
+      ) : <AppHeader
         locale={locale}
         activeTab={activeTab}
         songsSection={songsNavSection}
@@ -556,8 +596,8 @@ export default function App() {
           setSongsSearchNonce((n) => n + 1);
         }}
         onOpenSbnLive={() => handleOpenSbnLive("cues")}
-        chromeHidden={activeTab === "bible" && readerChromeHidden}
-      />
+        chromeHidden={false}
+      />}
 
       <main className="flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6">
         <AnimatePresence mode="wait">
@@ -579,9 +619,18 @@ export default function App() {
                 <HomeView
                   locale={locale}
                   onOpenBible={handleOpenBible}
-                  onResumeBible={handleOpenBibleTab}
+                  onResumeBible={() => {
+                    handleOpenBibleTab();
+                    window.scrollTo(0, 0);
+                  }}
                   onOpenStudy={(ref) => handleOpenStudy(ref)}
-                  onNavigateTab={setActiveTab}
+                  onNavigateTab={(tab) => {
+                    if (tab === "songs") {
+                      setSongsHomeNonce((n) => n + 1);
+                    }
+                    setActiveTab(tab);
+                    window.scrollTo(0, 0);
+                  }}
                   onOpenExplore={(section) => {
                     setExploreSection(section);
                     setActiveTab("explore");
@@ -589,7 +638,6 @@ export default function App() {
                   onOpenCharacter={handleOpenCharacterProfile}
                   onOpenPlace={handleOpenPlaceOnAtlas}
                   onOpenSbnLive={handleOpenSbnLive}
-                  onSearchGlobal={handleSearchGlobal}
                 />
               )}
 
@@ -702,7 +750,7 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-4 text-xs">
+      {activeTab !== "home" && activeTab !== "bible" && activeTab !== "study" && activeTab !== "explore" && <footer className="no-print border-t border-[#1b1815]/10 dark:border-white/10 bg-[#1c1916] text-[#d6cec2] pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:py-4 text-xs">
         <div className="mx-auto flex max-w-[1440px] flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 lg:px-6">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-display font-semibold tracking-wider text-[#f4efe6]">
@@ -739,7 +787,7 @@ export default function App() {
             </button>
           </div>
         </div>
-      </footer>
+      </footer>}
       {sbnLiveOpen && (
         <Suspense fallback={<div className="fixed inset-0 z-50 bg-[#0a0f17]" />}>
           <WorshipProjectorStudio
@@ -749,7 +797,10 @@ export default function App() {
             onAddSongToSetlist={handleAddSbnLiveSong}
             onRemoveFromSetlist={handleRemoveSbnLiveSong}
             onMoveSetlistSong={handleMoveSbnLiveSong}
-            onClose={() => setSbnLiveOpen(false)}
+            onClose={() => {
+              setSbnLiveOpen(false);
+              if (window.location.hash === "#live") history.replaceState(null, "", location.pathname + location.search);
+            }}
           />
         </Suspense>
       )}

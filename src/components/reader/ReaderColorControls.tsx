@@ -56,8 +56,8 @@ export function ReaderColorControls({
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Palette className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
-          <span className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+          <Palette className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
+          <span className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
             {locale === "ml" ? "പശ്ചാത്തലവും അക്ഷര നിറവും" : "Background & Font Color"}
           </span>
         </div>
@@ -74,7 +74,7 @@ export function ReaderColorControls({
               type="button"
               data-testid="reader-color-reset-btn"
               onClick={() => handleSelectPreset("auto")}
-              className="inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>{locale === "ml" ? "ഓട്ടോയിലേക്ക് മാറ്റുക" : "Reset to Auto"}</span>
@@ -96,8 +96,8 @@ export function ReaderColorControls({
               onClick={() => handleSelectPreset(preset.id)}
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
                 active
-                  ? "border-[#9a743b] ring-2 ring-[#9a743b]/30 dark:border-[#d4b47b] dark:ring-[#d4b47b]/30 bg-black/5 dark:bg-white/10 text-black dark:text-white"
-                  : "border-black/14 dark:border-white/15 bg-transparent text-neutral-700 dark:text-neutral-200 hover:border-[#9a743b]/70"
+                  ? "border-[#5948ca] ring-2 ring-[#5948ca]/30 dark:border-[#b7b0ff] dark:ring-[#b7b0ff]/30 bg-black/5 dark:bg-white/10 text-black dark:text-white"
+                  : "border-black/14 dark:border-white/15 bg-transparent text-neutral-700 dark:text-neutral-200 hover:border-[#5948ca]/70"
               }`}
             >
               <span
@@ -142,7 +142,7 @@ export function ReaderColorControls({
                 onClick={() => onChange(applyCustomBackgroundColor(value, swatch.hex, deviceTheme))}
                 className={`h-6 w-6 rounded-full border cursor-pointer transition-transform hover:scale-110 ${
                   active
-                    ? "ring-2 ring-[#9a743b] dark:ring-[#d4b47b] ring-offset-1 border-black/30 dark:border-white/40"
+                    ? "ring-2 ring-[#5948ca] dark:ring-[#b7b0ff] ring-offset-1 border-black/30 dark:border-white/40"
                     : "border-black/20 dark:border-white/25"
                 }`}
                 style={{ backgroundColor: swatch.hex }}
@@ -150,7 +150,7 @@ export function ReaderColorControls({
             );
           })}
           <label
-            className="ml-auto inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-black px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:text-neutral-200 cursor-pointer hover:border-[#9a743b]"
+            className="ml-auto inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-black px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:text-neutral-200 cursor-pointer hover:border-[#5948ca]"
             title={locale === "ml" ? "ഇഷ്ടമുള്ള പശ്ചാത്തല നിറം" : "Pick custom background color"}
           >
             <input
@@ -184,7 +184,7 @@ export function ReaderColorControls({
                 onClick={() => onChange(applyCustomFontColor(value, swatch.hex, deviceTheme))}
                 className={`h-6 w-6 rounded-full border cursor-pointer transition-transform hover:scale-110 ${
                   active
-                    ? "ring-2 ring-[#9a743b] dark:ring-[#d4b47b] ring-offset-1 border-black/30 dark:border-white/40"
+                    ? "ring-2 ring-[#5948ca] dark:ring-[#b7b0ff] ring-offset-1 border-black/30 dark:border-white/40"
                     : "border-black/20 dark:border-white/25"
                 }`}
                 style={{ backgroundColor: swatch.hex }}
@@ -192,7 +192,7 @@ export function ReaderColorControls({
             );
           })}
           <label
-            className="ml-auto inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-black px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:text-neutral-200 cursor-pointer hover:border-[#9a743b]"
+            className="ml-auto inline-flex items-center gap-1 rounded-full border border-black/15 dark:border-white/15 bg-white dark:bg-black px-2 py-0.5 text-[11px] font-medium text-neutral-700 dark:text-neutral-200 cursor-pointer hover:border-[#5948ca]"
             title={locale === "ml" ? "ഇഷ്ടമുള്ള അക്ഷര നിറം" : "Pick custom font color"}
           >
             <input

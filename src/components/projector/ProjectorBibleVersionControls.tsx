@@ -1,13 +1,18 @@
-import { ArrowLeftRight, Check } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeftRight, BookmarkPlus, Check, X } from "lucide-react";
 import type { Locale } from "../../types/bible";
 import {
   PROJECTOR_ENGLISH_VERSIONS,
   PROJECTOR_MALAYALAM_VERSIONS,
   PROJECTOR_VERSION_PRESETS,
+  deleteCustomBibleVersionSet,
   getProjectorVersionShortName,
+  loadSavedBibleVersionSets,
   matchesVersionPreset,
   normalizeProjectorVersionPair,
+  saveCustomBibleVersionSet,
   swapProjectorVersionPair,
+  type SavedBibleVersionSet,
 } from "../../lib/projector-bible-versions";
 
 interface ProjectorBibleVersionControlsProps {
@@ -31,6 +36,11 @@ export function ProjectorBibleVersionControls({
 }: ProjectorBibleVersionControlsProps) {
   const isMl = locale === "ml";
   const pair = normalizeProjectorVersionPair(primaryVersionId, secondaryVersionId);
+  const [savedSets, setSavedSets] = useState<SavedBibleVersionSet[]>(() =>
+    loadSavedBibleVersionSets()
+  );
+  const [savingOpen, setSavingOpen] = useState(false);
+  const [setNameDraft, setSetNameDraft] = useState("");
 
   function handlePrimaryChange(nextPrimary: string) {
     const normalized = normalizeProjectorVersionPair(nextPrimary, pair.secondaryVersionId);
@@ -48,6 +58,25 @@ export function ProjectorBibleVersionControls({
     onChangePair(swapped.primaryVersionId, swapped.secondaryVersionId);
   }
 
+  function handleSaveCurrentSet(e: React.FormEvent) {
+    e.preventDefault();
+    const defaultLabel = `${getProjectorVersionShortName(pair.primaryVersionId)}${
+      pair.secondaryVersionId ? ` + ${getProjectorVersionShortName(pair.secondaryVersionId)}` : ""
+    }`;
+    const next = saveCustomBibleVersionSet(
+      setNameDraft.trim() || defaultLabel,
+      pair.primaryVersionId,
+      pair.secondaryVersionId
+    );
+    setSavedSets(next);
+    setSetNameDraft("");
+    setSavingOpen(false);
+  }
+
+  function handleDeleteSet(id: string) {
+    setSavedSets(deleteCustomBibleVersionSet(id));
+  }
+
   return (
     <div
       data-testid={compact ? "quick-bible-version-controls" : "bible-nav-version-panel"}
@@ -55,9 +84,21 @@ export function ProjectorBibleVersionControls({
     >
       {/* 1-Click Favorite Version Presets */}
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-          {isMl ? "വേഗത്തിലുള്ള വിവർത്തനങ്ങൾ" : "Quick Presets"}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            {isMl ? "വേഗത്തിലുള്ള വിവർത്തനങ്ങൾ" : "Quick Presets"}
+          </p>
+          <button
+            type="button"
+            data-testid="bible-version-save-set-toggle"
+            onClick={() => setSavingOpen((v) => !v)}
+            className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#d4b47b] hover:text-[#f0dec0] cursor-pointer"
+          >
+            <BookmarkPlus className="h-3 w-3" aria-hidden="true" />
+            <span>{isMl ? "സെറ്റ് സേവ്" : "Save Pair"}</span>
+          </button>
+        </div>
+
         <div className="flex flex-wrap items-center gap-1.5">
           {PROJECTOR_VERSION_PRESETS.map((preset) => {
             const active = matchesVersionPreset(
@@ -82,7 +123,63 @@ export function ProjectorBibleVersionControls({
               </button>
             );
           })}
+
+          {savedSets.map((custom) => {
+            const active =
+              custom.primaryVersionId === pair.primaryVersionId &&
+              (custom.secondaryVersionId ?? null) === (pair.secondaryVersionId ?? null);
+            return (
+              <span
+                key={custom.id}
+                className={`inline-flex items-center rounded-md border text-[11px] font-semibold overflow-hidden ${
+                  active
+                    ? "border-sky-400 bg-sky-500/25 text-white"
+                    : "border-sky-400/30 bg-sky-500/10 text-sky-200"
+                }`}
+              >
+                <button
+                  type="button"
+                  data-testid={`bible-saved-set-${custom.id}`}
+                  onClick={() =>
+                    onChangePair(custom.primaryVersionId, custom.secondaryVersionId)
+                  }
+                  className="px-2 py-1 cursor-pointer hover:text-white"
+                >
+                  {custom.label}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove saved version set ${custom.label}`}
+                  onClick={() => handleDeleteSet(custom.id)}
+                  className="px-1.5 py-1 text-zinc-400 hover:text-rose-300 cursor-pointer border-l border-white/10"
+                >
+                  <X className="h-2.5 w-2.5" aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
         </div>
+
+        {savingOpen && (
+          <form onSubmit={handleSaveCurrentSet} className="flex items-center gap-1.5 pt-1">
+            <input
+              type="text"
+              data-testid="bible-version-save-set-input"
+              value={setNameDraft}
+              onChange={(e) => setSetNameDraft(e.target.value)}
+              placeholder="Set name (e.g. Sunday Youth ESV+IRV)"
+              maxLength={40}
+              className="flex-1 rounded-md border border-white/15 bg-[#0a0a0d] px-2.5 py-1 text-[11px] text-white placeholder:text-zinc-500 focus:border-[#d4b47b] focus:outline-none"
+            />
+            <button
+              type="submit"
+              data-testid="bible-version-save-set-confirm"
+              className="rounded-md bg-[#d4b47b] px-2.5 py-1 text-[11px] font-bold text-[#09090b] hover:bg-[#e5c997] cursor-pointer"
+            >
+              Save
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Primary + Optional Parallel Secondary Selectors + Swap */}

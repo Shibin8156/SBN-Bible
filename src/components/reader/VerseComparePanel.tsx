@@ -187,8 +187,8 @@ export function VerseComparePanel({
       {/* Header */}
       <div className="flex items-center justify-between gap-1.5">
         <div className="flex items-center gap-1 min-w-0">
-          <Columns2 className="h-3 w-3 shrink-0 text-[#9a743b] dark:text-[#d4b47b]" />
-          <span className="text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+          <Columns2 className="h-3 w-3 shrink-0 text-[#5948ca] dark:text-[#b7b0ff]" />
+          <span className="text-[11px] font-semibold text-[#19223c] dark:text-[#eef2ff] truncate">
             {locale === "ml" ? "വിവർത്തന താരതമ്യം" : "Compare Versions"}
           </span>
           {loadedVisibleCount > 0 && (
@@ -203,7 +203,7 @@ export function VerseComparePanel({
             type="button"
             onClick={handleCopyAll}
             disabled={loadedVisibleCount === 0}
-            className="inline-flex h-6 items-center gap-1 rounded-md border border-black/10 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] px-1.5 text-[10px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b]/50 disabled:opacity-40 cursor-pointer transition-colors"
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-black/10 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] px-1.5 text-[10px] font-medium text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca]/50 disabled:opacity-40 cursor-pointer transition-colors"
             title={locale === "ml" ? "എല്ലാം പകർത്തുക" : "Copy all compared versions"}
           >
             {copiedAll ? (
@@ -226,7 +226,7 @@ export function VerseComparePanel({
             type="button"
             onClick={onClose}
             aria-label={locale === "ml" ? "താരതമ്യം അടയ്ക്കുക" : "Close compare panel"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#19223c] dark:hover:text-white cursor-pointer"
           >
             <X className="h-3 w-3" />
           </button>
@@ -251,8 +251,8 @@ export function VerseComparePanel({
                 onClick={() => setLangFilter(tab.id)}
                 className={`rounded-sm px-2 py-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
                   active
-                    ? "bg-white dark:bg-[#2a2723] text-[#1b1815] dark:text-[#f4efe6] shadow-2xs"
-                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#1b1815] dark:hover:text-white"
+                    ? "bg-white dark:bg-[#2a2723] text-[#19223c] dark:text-[#eef2ff] shadow-2xs"
+                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#19223c] dark:hover:text-white"
                 }`}
               >
                 {locale === "ml" ? tab.labelMl : tab.labelEn}
@@ -267,7 +267,7 @@ export function VerseComparePanel({
           onClick={() => setHighlightDiff((prev) => !prev)}
           className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
             highlightDiff
-              ? "border-[#9a743b]/40 dark:border-[#d4b47b]/40 bg-[#9a743b]/10 dark:bg-[#d4b47b]/15 text-[#7d5721] dark:text-[#e5c78f]"
+              ? "border-[#5948ca]/40 dark:border-[#b7b0ff]/40 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/15 text-[#43399d] dark:text-[#b7b0ff]"
               : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-400"
           }`}
           title={
@@ -285,7 +285,7 @@ export function VerseComparePanel({
       <div className="max-h-[28vh] overflow-y-auto space-y-1 pr-0.5">
         {loading && loadedVisibleCount <= 1 && (
           <div className="flex items-center justify-center gap-2 py-5 text-xs text-neutral-500 dark:text-neutral-400">
-            <Loader2 className="h-4 w-4 animate-spin text-[#9a743b] dark:text-[#d4b47b]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#5948ca] dark:text-[#b7b0ff]" />
             <span>
               {locale === "ml"
                 ? "മറ്റു ബൈബിൾ പതിപ്പുകൾ ലോഡ് ചെയ്യുന്നു..."
@@ -311,20 +311,20 @@ export function VerseComparePanel({
               data-testid={`compare-version-row-${meta.id}`}
               className={`rounded-lg border p-2 transition-colors ${
                 isPrimary
-                  ? "border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/[0.06] dark:bg-[#d4b47b]/[0.09]"
-                  : "border-black/8 dark:border-white/10 bg-white/80 dark:bg-[#111111]/80"
+                  ? "border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#5948ca]/[0.06] dark:bg-[#b7b0ff]/[0.09]"
+                  : "border-black/8 dark:border-white/10 bg-white/80 dark:bg-[#090e1d]/80"
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 mb-0.5">
                 <div className="flex items-center gap-1 min-w-0">
-                  <span className="text-[10.5px] font-bold tracking-wide text-[#1b1815] dark:text-[#f4efe6] shrink-0">
+                  <span className="text-[10.5px] font-bold tracking-wide text-[#19223c] dark:text-[#eef2ff] shrink-0">
                     {meta.code}
                   </span>
                   <span className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
                     {meta.languageCode === "ml" ? meta.nativeName.split("(")[0].trim() : meta.fullName}
                   </span>
                   {isPrimary && (
-                    <span className="text-[9.5px] font-semibold text-[#855e25] dark:text-[#d4b47b] shrink-0">
+                    <span className="text-[9.5px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] shrink-0">
                       · {locale === "ml" ? "നിലവിലുള്ളത്" : "Current"}
                     </span>
                   )}
@@ -339,7 +339,7 @@ export function VerseComparePanel({
                         className={`rounded-sm border px-1.5 py-0.5 text-[9.5px] font-semibold cursor-pointer transition-colors ${
                           isParallelActive
                             ? "border-[#2e5a44]/40 bg-[#2e5a44]/12 text-[#26513c] dark:text-[#88cca8]"
-                            : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#9a743b]/50"
+                            : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300 hover:border-[#5948ca]/50"
                         }`}
                       >
                         {isParallelActive
@@ -356,7 +356,7 @@ export function VerseComparePanel({
                       type="button"
                       onClick={() => handleCopyOne(meta.code, text, meta.id)}
                       aria-label={`Copy ${meta.code}`}
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#19223c] dark:hover:text-white cursor-pointer"
                     >
                       {copiedKey === meta.id ? (
                         <Check className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
@@ -379,7 +379,7 @@ export function VerseComparePanel({
                         tok.isDifferent ? (
                           <mark
                             key={idx}
-                            className="rounded-xs bg-[#e9c46a]/35 dark:bg-[#d4b47b]/25 px-0.5 text-[#1b1815] dark:text-[#fff5dc]"
+                            className="rounded-xs bg-[#e9c46a]/35 dark:bg-[#b7b0ff]/25 px-0.5 text-[#19223c] dark:text-[#fff5dc]"
                           >
                             {tok.text}
                           </mark>

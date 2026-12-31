@@ -144,7 +144,7 @@ export function ReaderBooksDrawer({
             onClick={(e) => {
               if (e.target === e.currentTarget) onClose();
             }}
-            className="no-print fixed inset-0 z-50 flex flex-col md:items-center md:justify-center md:bg-[#12100e]/40 md:backdrop-blur-xs md:p-6"
+            className="no-print fixed inset-0 z-50 flex flex-col md:items-center md:justify-center md:bg-[#090e1d]/40 md:backdrop-blur-xs md:p-6"
           >
           <motion.div
             role="dialog"
@@ -155,10 +155,10 @@ export function ReaderBooksDrawer({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-1 md:flex-none w-full md:max-w-2xl md:max-h-[82vh] flex-col overflow-hidden md:rounded-2xl md:border md:border-[#1b1815]/12 md:dark:border-white/14 md:shadow-2xl bg-[#faf7f2] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6]"
+            className="flex flex-1 md:flex-none w-full md:max-w-2xl md:max-h-[82vh] flex-col overflow-hidden md:rounded-2xl md:border md:border-[#19223c]/12 md:dark:border-white/14 md:shadow-2xl bg-[#f6f7fc] dark:bg-[#090e1d] text-[#19223c] dark:text-[#eef2ff]"
           >
           {/* Top Header */}
-          <div className="shrink-0 border-b border-[#1b1815]/10 dark:border-white/10 bg-[#f6f2ea]/95 dark:bg-[#161310]/95 backdrop-blur-xl px-3 sm:px-6">
+          <div className="shrink-0 border-b border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/95 dark:bg-[#090e1d]/95 backdrop-blur-xl px-3 sm:px-6">
             <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
@@ -171,7 +171,7 @@ export function ReaderBooksDrawer({
                     }
                   }}
                   aria-label={isVerseStep ? "Back to books" : "Close books picker"}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[#1b1815]/8 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[#19223c]/8 dark:hover:bg-white/10 cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -190,7 +190,7 @@ export function ReaderBooksDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#1b1815]/12 dark:border-white/12 text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#19223c]/12 dark:border-white/12 text-[#56647e] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -200,7 +200,7 @@ export function ReaderBooksDrawer({
               <div className="mx-auto max-w-3xl pb-3 space-y-2.5">
                 <form onSubmit={handleQuerySubmit} className="relative flex items-center">
                   <Search
-                    className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]"
+                    className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#56647e] dark:text-[#b0bed8]"
                     aria-hidden="true"
                   />
                   <input
@@ -212,12 +212,12 @@ export function ReaderBooksDrawer({
                         ? "പുസ്തകം തിരയുക (ഉദാ: യോഹന്നാൻ 3:16)"
                         : "Search book or jump (e.g. John 3:16)"
                     }
-                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-white dark:bg-[#1c1916] pl-10 pr-24 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#7c7266] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-white dark:bg-[#19223c] pl-10 pr-24 py-2 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#56647e] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                   />
                   {quickJumpTarget && (
                     <button
                       type="submit"
-                      className="absolute right-1.5 rounded-full bg-[#9a743b] dark:bg-[#d4b47b] px-3 py-1 text-xs font-semibold text-white dark:text-[#141210] cursor-pointer"
+                      className="absolute right-1.5 rounded-full bg-[#5948ca] dark:bg-[#b7b0ff] px-3 py-1 text-xs font-semibold text-white dark:text-[#090e1d] cursor-pointer"
                     >
                       {locale === "ml" ? "തുറക്കുക" : "Go"}
                     </button>
@@ -240,8 +240,8 @@ export function ReaderBooksDrawer({
                         onClick={() => setFilter(item.id)}
                         className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                           active
-                            ? "bg-[#1b1815] text-[#faf7f2] dark:bg-[#f4efe6] dark:text-[#141210]"
-                            : "bg-[#ebe4d8] dark:bg-[#24201b] text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#e1d7c6] dark:hover:bg-[#2f2923]"
+                            ? "bg-[#19223c] text-[#f6f7fc] dark:bg-[#eef2ff] dark:text-[#090e1d]"
+                            : "bg-[#ebe4d8] dark:bg-[#1c2740] text-[#56647e] dark:text-[#b0bed8] hover:bg-[#e1d7c6] dark:hover:bg-[#2f2923]"
                         }`}
                       >
                         {item.label}
@@ -262,7 +262,7 @@ export function ReaderBooksDrawer({
                     <h3 className="font-display text-xl sm:text-3xl font-bold tracking-tight leading-snug">
                       {pickerBookTitle} {pickerChapter}
                     </h3>
-                    <p className="text-xs text-[#6b6257] dark:text-[#a99f92] mt-0.5">
+                    <p className="text-xs text-[#56647e] dark:text-[#b0bed8] mt-0.5">
                       {pickerVersesLoading
                         ? locale === "ml"
                           ? "വാക്യങ്ങൾ ലോഡ് ചെയ്യുന്നു..."
@@ -280,7 +280,7 @@ export function ReaderBooksDrawer({
                   <button
                     type="button"
                     onClick={() => onSelectVerse(pickerBook, pickerChapter, 1)}
-                    className="self-start sm:self-auto rounded-full border border-[#9a743b]/40 dark:border-[#d4b47b]/40 bg-[#f5ecdc] dark:bg-[#261f16] px-4 py-2 text-xs font-semibold text-[#6e4c1d] dark:text-[#ecd2a4] hover:bg-[#9a743b] hover:text-white dark:hover:bg-[#d4b47b] dark:hover:text-[#141210] cursor-pointer transition-colors whitespace-nowrap"
+                    className="self-start sm:self-auto rounded-full border border-[#5948ca]/40 dark:border-[#b7b0ff]/40 bg-[#eeecff] dark:bg-[#2a2851] px-4 py-2 text-xs font-semibold text-[#6e4c1d] dark:text-[#ecd2a4] hover:bg-[#5948ca] hover:text-white dark:hover:bg-[#b7b0ff] dark:hover:text-[#090e1d] cursor-pointer transition-colors whitespace-nowrap"
                   >
                     {locale === "ml" ? "അധ്യായം വായിക്കുക" : "Read Chapter"}
                   </button>
@@ -302,8 +302,8 @@ export function ReaderBooksDrawer({
                         onClick={() => onSelectVerse(pickerBook, pickerChapter, vNum)}
                         className={`flex h-12 items-center justify-center rounded-xl border text-base font-semibold font-mono-tabular tabular-nums cursor-pointer transition-all ${
                           isActive
-                            ? "border-[#9a743b] bg-[#9a743b] text-white dark:border-[#d4b47b] dark:bg-[#d4b47b] dark:text-[#141210] shadow-xs"
-                            : "border-[#1b1815]/10 dark:border-white/10 bg-white dark:bg-[#1c1916] hover:border-[#9a743b] dark:hover:border-[#d4b47b] hover:bg-[#f5ecdc] dark:hover:bg-[#28221b]"
+                            ? "border-[#5948ca] bg-[#5948ca] text-white dark:border-[#b7b0ff] dark:bg-[#b7b0ff] dark:text-[#090e1d] shadow-xs"
+                            : "border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#19223c] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] hover:bg-[#eeecff] dark:hover:bg-[#28221b]"
                         }`}
                       >
                         {vNum}
@@ -313,9 +313,9 @@ export function ReaderBooksDrawer({
                 </div>
               </div>
             ) : (
-              <div className="mx-auto max-w-3xl divide-y divide-[#1b1815]/8 dark:divide-white/8 px-2 sm:px-4 pb-6">
+              <div className="mx-auto max-w-3xl divide-y divide-[#19223c]/8 dark:divide-white/8 px-2 sm:px-4 pb-6">
                 {filteredBooks.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-[#6b6257] dark:text-[#a99f92]">
+                  <p className="py-12 text-center text-sm text-[#56647e] dark:text-[#b0bed8]">
                     {locale === "ml" ? "പുസ്തകങ്ങളൊന്നും കണ്ടെത്തിയില്ല." : "No matching books found."}
                   </p>
                 ) : (
@@ -340,31 +340,31 @@ export function ReaderBooksDrawer({
                           className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3.5 text-left cursor-pointer transition-colors ${
                             isExpanded || isCurrentBook
                               ? "bg-[#f3eadc]/90 dark:bg-[#221d17]"
-                              : "hover:bg-[#1b1815]/[0.04] dark:hover:bg-white/[0.04]"
+                              : "hover:bg-[#19223c]/[0.04] dark:hover:bg-white/[0.04]"
                           }`}
                         >
                           <div className="min-w-0 flex items-baseline gap-2.5">
                             <span
                               className={`text-[17px] leading-snug ${
                                 isExpanded || isCurrentBook
-                                  ? "font-bold text-[#1b1815] dark:text-[#f4efe6]"
+                                  ? "font-bold text-[#19223c] dark:text-[#eef2ff]"
                                   : "font-medium text-[#2c2722] dark:text-[#e7dfd3]"
                               }`}
                             >
                               {primaryName}
                             </span>
-                            <span className="text-xs text-[#7a7064] dark:text-[#9c9286] truncate">
+                            <span className="text-xs text-[#56647e] dark:text-[#9c9286] truncate">
                               {secondaryName}
                             </span>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs font-mono-tabular text-[#8a7f72] dark:text-[#998e80]">
+                            <span className="text-xs font-mono-tabular text-[#56647e] dark:text-[#b0bed8]">
                               {book.chapterCount}
                             </span>
                             <ChevronDown
-                              className={`h-4 w-4 text-[#6b6257] dark:text-[#a99f92] transition-transform ${
-                                isExpanded ? "rotate-180 text-[#9a743b] dark:text-[#d4b47b]" : ""
+                              className={`h-4 w-4 text-[#56647e] dark:text-[#b0bed8] transition-transform ${
+                                isExpanded ? "rotate-180 text-[#5948ca] dark:text-[#b7b0ff]" : ""
                               }`}
                               aria-hidden="true"
                             />
@@ -393,8 +393,8 @@ export function ReaderBooksDrawer({
                                       onClick={() => onSelectChapter(book, ch)}
                                       className={`flex h-12 items-center justify-center rounded-xl text-base font-semibold font-mono-tabular tabular-nums cursor-pointer transition-colors ${
                                         isActive
-                                          ? "bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210] shadow-xs"
-                                          : "bg-[#ece5d9] dark:bg-[#231f1a] text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#9a743b]/18 dark:hover:bg-[#d4b47b]/22"
+                                          ? "bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d] shadow-xs"
+                                          : "bg-[#ece5d9] dark:bg-[#19223c] text-[#19223c] dark:text-[#eef2ff] hover:bg-[#5948ca]/18 dark:hover:bg-[#b7b0ff]/22"
                                       }`}
                                     >
                                       {ch}
@@ -415,10 +415,10 @@ export function ReaderBooksDrawer({
 
           {/* Pinned Recents Horizontal Strip */}
           {!isVerseStep && recents.length > 0 && (
-            <div className="shrink-0 border-t border-[#1b1815]/10 dark:border-white/10 bg-[#f6f2ea]/98 dark:bg-[#171411]/98 px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)]">
+            <div className="shrink-0 border-t border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/98 dark:bg-[#141c31]/98 px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)]">
               <div className="mx-auto max-w-3xl space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                  <Clock className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
+                  <Clock className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
                   <span>{locale === "ml" ? "സമീപകാലത്ത് വായിച്ചവ" : "Recents"}</span>
                 </div>
                 <div
@@ -432,12 +432,12 @@ export function ReaderBooksDrawer({
                         key={`${item.bookId}:${item.chapter}:${item.translationId}`}
                         type="button"
                         onClick={() => onSelectRecent(item)}
-                        className="flex shrink-0 flex-col items-start rounded-xl border border-[#1b1815]/10 dark:border-white/10 bg-white dark:bg-[#221e19] px-3.5 py-2.5 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors min-w-[146px]"
+                        className="flex shrink-0 flex-col items-start rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#1c2740] px-3.5 py-2.5 text-left hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors min-w-[146px]"
                       >
-                        <span className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] whitespace-nowrap">
+                        <span className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff] whitespace-nowrap">
                           {label} {item.chapter}:{item.verse}
                         </span>
-                        <span className="text-[11px] font-medium uppercase tracking-wide text-[#7c7266] dark:text-[#a99f92]">
+                        <span className="text-[11px] font-medium uppercase tracking-wide text-[#56647e] dark:text-[#b0bed8]">
                           {item.translationCode}
                         </span>
                       </button>

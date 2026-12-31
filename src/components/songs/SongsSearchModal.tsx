@@ -117,7 +117,7 @@ export function SongsSearchModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.99 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex h-full w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)] sm:h-auto sm:max-h-[calc(100vh-112px)] sm:max-w-3xl sm:rounded-[22px] sm:border sm:border-[#1E3A5F]/15 dark:sm:border-[#93C5FD]/18"
+            className="song-finder relative z-10 flex h-full w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-[0_28px_70px_-20px_rgba(7,17,32,0.45)] sm:h-auto sm:max-h-[calc(100vh-112px)] sm:max-w-3xl sm:rounded-[22px] sm:border sm:border-[#1E3A5F]/15 dark:sm:border-[#93C5FD]/18"
           >
             {/* Search Input Header */}
             <div className="flex items-center gap-2.5 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 px-4 py-3.5">

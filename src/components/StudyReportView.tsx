@@ -51,8 +51,8 @@ function SectionHeading({
   titleMl,
   locale,
   accentClass = "text-[#8d672e] dark:text-[#dfb878]",
-  badgeClass = "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#1b1815]",
-  dividerClass = "border-[#9a743b]/20 dark:border-[#d4b47b]/22",
+  badgeClass = "bg-[#5948ca] text-[#f6f7fc] dark:bg-[#b7b0ff] dark:text-[#19223c]",
+  dividerClass = "border-[#5948ca]/20 dark:border-[#b7b0ff]/22",
 }: {
   num: number;
   titleEn: string;
@@ -82,7 +82,7 @@ function SectionSkeleton({ rows = 2 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <div
           key={i}
-          className="h-5 rounded-lg bg-[#9a743b]/10 dark:bg-[#d4b47b]/12"
+          className="h-5 rounded-lg bg-[#5948ca]/10 dark:bg-[#b7b0ff]/12"
           style={{ width: i === rows - 1 ? "72%" : "100%" }}
         />
       ))}
@@ -93,8 +93,8 @@ function SectionSkeleton({ rows = 2 }: { rows?: number }) {
 function InfoBlock({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
   return (
-    <div className="rounded-xl border border-[#1b1815]/8 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#191613]/70 p-3 space-y-1">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#d4b47b]">
+    <div className="rounded-xl border border-[#19223c]/8 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#141c31]/70 p-3 space-y-1">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#b7b0ff]">
         {label}
       </p>
       <p className="text-sm text-[#3d362f] dark:text-[#d9d1c5] leading-relaxed">{value}</p>
@@ -282,14 +282,14 @@ export function StudyReportView({
       }`}
     >
       {/* Report Header */}
-      <header className="rounded-[22px] border border-[#9a743b]/18 dark:border-[#d4b47b]/20 bg-gradient-to-r from-[#f6efe2] via-[#faf7f2] to-[#eef4f0] dark:from-[#241e17] dark:via-[#1c1916] dark:to-[#17211b] p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4">
+      <header className="rounded-[22px] border border-[#5948ca]/18 dark:border-[#b7b0ff]/20 bg-gradient-to-r from-[#f6efe2] via-[#f6f7fc] to-[#eef4f0] dark:from-[#241e17] dark:via-[#141c31] dark:to-[#17211b] p-5 sm:p-6 flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
+            <p className="font-mono-tabular text-xs font-semibold uppercase tracking-[0.18em] text-[#5948ca] dark:text-[#b7b0ff]">
               {study.passageOrTopic} · {study.translationUsed} · {study.studyLanguage.toUpperCase()} + ML
             </p>
             {isStreaming && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#9a743b]/12 dark:bg-[#d4b47b]/16 px-2.5 py-0.5 text-[11px] font-medium text-[#7c5d2f] dark:text-[#e5c78f]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5948ca]/12 dark:bg-[#b7b0ff]/16 px-2.5 py-0.5 text-[11px] font-medium text-[#7c5d2f] dark:text-[#d8d5ff]">
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                 <span>
                   {locale === "ml"
@@ -299,7 +299,7 @@ export function StudyReportView({
               </span>
             )}
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
             {study.title}
           </h2>
         </div>
@@ -308,7 +308,8 @@ export function StudyReportView({
           <button
             type="button"
             onClick={onSaveToLibrary}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/15 dark:border-white/15 bg-[#faf7f2] dark:bg-[#26221d] px-4 py-2 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+            disabled={saved || isStreaming}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#19223c]/15 dark:border-white/15 bg-[#f6f7fc] dark:bg-[#26221d] px-4 py-2 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors whitespace-nowrap"
           >
             {saved ? (
               <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -321,7 +322,7 @@ export function StudyReportView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#1b1815] to-[#2e3a48] dark:from-[#e5c78f] dark:to-[#c7a46b] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] hover:opacity-92 cursor-pointer transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#19223c] to-[#2e3a48] dark:from-[#d8d5ff] dark:to-[#b7b0ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] hover:opacity-92 cursor-pointer transition-opacity whitespace-nowrap"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>{copy.exportPdf}</span>
@@ -330,16 +331,21 @@ export function StudyReportView({
       </header>
 
       {/* Jump-to-Section Quick Index (20 Sections) */}
+      <select className="mentor-index no-print" aria-label={locale === "ml" ? "വിഭാഗം തിരഞ്ഞെടുക്കുക" : "Jump to section"}
+        value="" onChange={event => jumpToSection(Number(event.target.value))}>
+        <option disabled value="">{locale === "ml" ? "വിഭാഗം തിരഞ്ഞെടുക്കുക" : "Jump to section"}</option>
+        {SECTION_NAV_ITEMS.map(item => <option key={item.id} value={item.id}>{locale === "ml" ? item.ml : item.en}</option>)}
+      </select>
       <nav
         aria-label="Study sections index"
-        className="no-print flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[#1b1815]/10 dark:border-white/10"
+        className="no-print flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 border-b border-[#19223c]/10 dark:border-white/10"
       >
         {SECTION_NAV_ITEMS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => jumpToSection(item.id)}
-            className="shrink-0 rounded-full border border-[#9a743b]/20 dark:border-[#d4b47b]/20 bg-[#faf4e8]/70 dark:bg-[#241f18] px-2.5 py-1 text-[11px] font-medium text-[#6f5226] dark:text-[#dfd2bc] hover:border-[#9a743b] hover:bg-[#f2e7d2] dark:hover:bg-[#31291e] cursor-pointer transition-colors whitespace-nowrap"
+            className="shrink-0 rounded-full border border-[#5948ca]/20 dark:border-[#b7b0ff]/20 bg-[#faf4e8]/70 dark:bg-[#241f18] px-2.5 py-1 text-[11px] font-medium text-[#6f5226] dark:text-[#dfd2bc] hover:border-[#5948ca] hover:bg-[#f2e7d2] dark:hover:bg-[#31291e] cursor-pointer transition-colors whitespace-nowrap"
           >
             {locale === "ml" ? item.ml : item.en}
           </button>
@@ -364,11 +370,11 @@ export function StudyReportView({
               <InfoBlock label={locale === "ml" ? "ഉദ്ദേശ്യം" : "Purpose of Passage"} value={intro.passagePurpose} />
             </div>
             {intro.keyVerse && (
-              <div className="rounded-xl border border-[#9a743b]/25 dark:border-[#d4b47b]/25 bg-[#faf4e8] dark:bg-[#262017] p-3.5 text-sm">
+              <div className="rounded-xl border border-[#5948ca]/25 dark:border-[#b7b0ff]/25 bg-[#faf4e8] dark:bg-[#262017] p-3.5 text-sm">
                 <span className="font-semibold text-[#8a632b] dark:text-[#e2c287]">
                   {locale === "ml" ? "പ്രധാന വാക്യം: " : "Key Verse: "}
                 </span>
-                <span className="text-[#1b1815] dark:text-[#f4efe6]">{intro.keyVerse}</span>
+                <span className="text-[#19223c] dark:text-[#eef2ff]">{intro.keyVerse}</span>
               </div>
             )}
             <div className="grid gap-3 md:grid-cols-2">
@@ -380,22 +386,22 @@ export function StudyReportView({
             </div>
             {intro.majorDivisions.length > 0 && (
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#d4b47b]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#b7b0ff]">
                   {locale === "ml" ? "പ്രധാന വിഭാഗങ്ങൾ" : "Major Divisions"}
                 </p>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {intro.majorDivisions.map((d, i) => (
                     <div
                       key={i}
-                      className="rounded-xl border border-[#9a743b]/16 dark:border-[#d4b47b]/18 bg-[#faf4e8]/65 dark:bg-[#221d16] p-3 text-xs space-y-1"
+                      className="rounded-xl border border-[#5948ca]/16 dark:border-[#b7b0ff]/18 bg-[#faf4e8]/65 dark:bg-[#221d16] p-3 text-xs space-y-1"
                     >
-                      <p className="font-mono-tabular font-semibold text-[#8d672e] dark:text-[#d4b47b]">
+                      <p className="font-mono-tabular font-semibold text-[#8d672e] dark:text-[#b7b0ff]">
                         {d.verseRange}
                       </p>
-                      <p className="font-semibold text-sm text-[#1b1815] dark:text-[#f4efe6]">
+                      <p className="font-semibold text-sm text-[#19223c] dark:text-[#eef2ff]">
                         {d.divisionTitle}
                       </p>
-                      <p className="text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">{d.summary}</p>
+                      <p className="text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">{d.summary}</p>
                     </div>
                   ))}
                 </div>
@@ -417,7 +423,7 @@ export function StudyReportView({
           <SectionSkeleton rows={4} />
         ) : (
           <div className="space-y-4">
-            <div className="overflow-x-auto rounded-2xl border border-[#9a743b]/20 dark:border-[#d4b47b]/22">
+            <div className="overflow-x-auto rounded-2xl border border-[#5948ca]/20 dark:border-[#b7b0ff]/22">
               <table className="w-full text-left text-sm">
                 <thead className="bg-[#f4ecdd] dark:bg-[#292218] text-xs uppercase tracking-wider text-[#7d5a27] dark:text-[#dfb878]">
                   <tr>
@@ -425,7 +431,7 @@ export function StudyReportView({
                     <th className="p-3">{locale === "ml" ? "വിശദാംശങ്ങൾ" : "Details"}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#9a743b]/12 dark:divide-white/10">
+                <tbody className="divide-y divide-[#5948ca]/12 dark:divide-white/10">
                   {[
                     { q: "Who?", v: obs.who },
                     { q: "What?", v: obs.what },
@@ -464,8 +470,8 @@ export function StudyReportView({
             )}
 
             {obs.commandsPromisesWarnings.length > 0 && (
-              <div className="rounded-xl border border-[#9a743b]/18 dark:border-[#d4b47b]/18 bg-[#faf4e8]/60 dark:bg-[#231e17] p-3.5 space-y-1.5 text-sm">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#d4b47b]">
+              <div className="rounded-xl border border-[#5948ca]/18 dark:border-[#b7b0ff]/18 bg-[#faf4e8]/60 dark:bg-[#231e17] p-3.5 space-y-1.5 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#b7b0ff]">
                   Commands, Promises, Warnings &amp; Questions
                 </p>
                 <ul className="list-disc pl-5 space-y-1 text-[#3d362f] dark:text-[#d9d1c5]">
@@ -487,7 +493,7 @@ export function StudyReportView({
           titleMl="3. വാക്യാധിഷ്ഠിത വിശദീകരണം (ഇംഗ്ലീഷ് & മലയാളം)"
           locale={locale}
           accentClass="text-[#244c6e] dark:text-[#86b3db]"
-          badgeClass="bg-[#295173] text-[#faf7f2] dark:bg-[#85b2d9] dark:text-[#12161c]"
+          badgeClass="bg-[#295173] text-[#f6f7fc] dark:bg-[#85b2d9] dark:text-[#12161c]"
           dividerClass="border-[#295173]/20 dark:border-[#85b2d9]/22"
         />
         {isStreaming && verseByVerse.length === 0 ? (
@@ -497,7 +503,7 @@ export function StudyReportView({
             {verseByVerse.map((v, i) => (
               <div
                 key={`${v.verseRef}-${i}`}
-                className="rounded-2xl border border-[#295173]/18 dark:border-[#85b2d9]/20 bg-gradient-to-br from-[#f4f8fb] to-[#faf7f2] dark:from-[#161f28] dark:to-[#1a1815] p-4 sm:p-5 space-y-3"
+                className="rounded-2xl border border-[#295173]/18 dark:border-[#85b2d9]/20 bg-gradient-to-br from-[#f4f8fb] to-[#f6f7fc] dark:from-[#161f28] dark:to-[#1a1815] p-4 sm:p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#295173]/12 dark:border-white/10 pb-2">
                   <span className="font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#244c6e] dark:text-[#8ebae0]">
@@ -505,7 +511,7 @@ export function StudyReportView({
                   </span>
                 </div>
                 {v.bibleText && (
-                  <blockquote className="rounded-xl border-l-4 border-[#9a743b] dark:border-[#d4b47b] bg-[#faf4e8]/90 dark:bg-[#252017] px-3.5 py-2.5 font-serif-en text-base italic text-[#1b1815] dark:text-[#f4efe6]">
+                  <blockquote className="rounded-xl border-l-4 border-[#5948ca] dark:border-[#b7b0ff] bg-[#faf4e8]/90 dark:bg-[#252017] px-3.5 py-2.5 font-serif-en text-base italic text-[#19223c] dark:text-[#eef2ff]">
                     “{v.bibleText}”
                   </blockquote>
                 )}
@@ -553,7 +559,7 @@ export function StudyReportView({
         ) : (
           <div className="space-y-4">
             {origStudy.length > 0 && (
-              <div className="overflow-x-auto rounded-2xl border border-[#9a743b]/20 dark:border-[#d4b47b]/22">
+              <div className="overflow-x-auto rounded-2xl border border-[#5948ca]/20 dark:border-[#b7b0ff]/22">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-[#f4ecdd] dark:bg-[#292218] text-[11px] uppercase tracking-wider text-[#7d5a27] dark:text-[#dfb878]">
                     <tr>
@@ -566,13 +572,13 @@ export function StudyReportView({
                       <th className="p-3">Significance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#9a743b]/12 dark:divide-white/10">
+                  <tbody className="divide-y divide-[#5948ca]/12 dark:divide-white/10">
                     {origStudy.map((w, i) => (
                       <tr key={i}>
-                        <td className="p-3 font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                        <td className="p-3 font-semibold text-[#19223c] dark:text-[#eef2ff]">
                           {w.originalWord}
                         </td>
-                        <td className="p-3 italic text-[#574f46] dark:text-[#d0c8bc]">
+                        <td className="p-3 italic text-[#56647e] dark:text-[#d0c8bc]">
                           {w.transliteration}
                         </td>
                         <td className="p-3 font-mono-tabular text-[#8d672e] dark:text-[#e2c287]">
@@ -580,7 +586,7 @@ export function StudyReportView({
                         </td>
                         <td className="p-3 text-[#4a433b] dark:text-[#d0c8bc]">{w.basicMeaning}</td>
                         <td className="p-3 text-[#4a433b] dark:text-[#d0c8bc]">{w.contextualMeaning}</td>
-                        <td className="p-3 text-[#574f46] dark:text-[#c7bfb4]">{w.relatedUsage}</td>
+                        <td className="p-3 text-[#56647e] dark:text-[#ccd4ec]">{w.relatedUsage}</td>
                         <td className="p-3 text-[#2f2923] dark:text-[#e8e1d6]">{w.significance}</td>
                       </tr>
                     ))}
@@ -612,7 +618,7 @@ export function StudyReportView({
           titleMl="5. ചരിത്ര-സാംസ്കാരിക പശ്ചാത്തലവും സ്ഥലങ്ങളും"
           locale={locale}
           accentClass="text-[#94422a] dark:text-[#e3967c]"
-          badgeClass="bg-[#9a4a31] text-[#faf7f2] dark:bg-[#e08d72] dark:text-[#1b1815]"
+          badgeClass="bg-[#9a4a31] text-[#f6f7fc] dark:bg-[#e08d72] dark:text-[#19223c]"
           dividerClass="border-[#9a4a31]/20 dark:border-[#e08d72]/22"
         />
         {isStreaming && !hist.periodAndPolitics ? (
@@ -651,7 +657,7 @@ export function StudyReportView({
                     <tbody className="divide-y divide-[#9a4a31]/12 dark:divide-white/10">
                       {places.map((p, i) => (
                         <tr key={i}>
-                          <td className="p-3 font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                          <td className="p-3 font-semibold text-[#19223c] dark:text-[#eef2ff]">
                             {p.biblicalName}
                           </td>
                           <td className="p-3">{p.ancientName}</td>
@@ -686,7 +692,7 @@ export function StudyReportView({
           titleMl="6. സാഹിത്യ പശ്ചാത്തലവും ഘടനയും"
           locale={locale}
           accentClass="text-[#244c6e] dark:text-[#86b3db]"
-          badgeClass="bg-[#295173] text-[#faf7f2] dark:bg-[#85b2d9] dark:text-[#12161c]"
+          badgeClass="bg-[#295173] text-[#f6f7fc] dark:bg-[#85b2d9] dark:text-[#12161c]"
           dividerClass="border-[#295173]/20 dark:border-[#85b2d9]/22"
         />
         {isStreaming && !lit.chapterAndBookPurpose ? (
@@ -712,7 +718,7 @@ export function StudyReportView({
           titleMl="7. ആഴമേറിയ ബൈബിൾ വ്യാഖ്യാനം"
           locale={locale}
           accentClass="text-[#3a4569] dark:text-[#9eb0e0]"
-          badgeClass="bg-[#3f4b6e] text-[#faf7f2] dark:bg-[#9eb0e0] dark:text-[#12151f]"
+          badgeClass="bg-[#3f4b6e] text-[#f6f7fc] dark:bg-[#9eb0e0] dark:text-[#12151f]"
           dividerClass="border-[#3f4b6e]/20 dark:border-[#9eb0e0]/22"
         />
         {isStreaming && !lens.originalLanguageSays && !interp.authorIntendedMeaning ? (
@@ -723,7 +729,7 @@ export function StudyReportView({
               <p className="text-xs font-semibold uppercase tracking-wider text-[#224869] dark:text-[#90bce2]">
                 {copy.lensTitle}
               </p>
-              <ol className="space-y-2.5 text-[#574f46] dark:text-[#d0c8bc]">
+              <ol className="space-y-2.5 text-[#56647e] dark:text-[#d0c8bc]">
                 {[
                   { label: "1. What does the original language say?", text: lens.originalLanguageSays },
                   { label: "2. What did the original audience understand?", text: lens.originalAudienceUnderstood },
@@ -741,12 +747,12 @@ export function StudyReportView({
                         initial={badgeMotion.initial}
                         animate={badgeMotion.animate}
                         transition={badgeMotion.transition}
-                        className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#295173] dark:bg-[#85b2d9] font-mono-tabular text-[11px] font-bold text-[#faf7f2] dark:text-[#12161c]"
+                        className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#295173] dark:bg-[#85b2d9] font-mono-tabular text-[11px] font-bold text-[#f6f7fc] dark:text-[#12161c]"
                       >
                         {idx + 1}
                       </motion.span>
                       <div>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">{item.label}</strong>{" "}
+                        <strong className="text-[#19223c] dark:text-[#eef2ff]">{item.label}</strong>{" "}
                         {item.text}
                       </div>
                     </li>
@@ -795,7 +801,7 @@ export function StudyReportView({
                     <p className="text-xs font-semibold text-[#3a4569] dark:text-[#9eb0e0]">
                       {mi.epistemicStatus}
                     </p>
-                    <h4 className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                    <h4 className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
                       {mi.viewpointName}
                     </h4>
                     <p className="text-[#4a433b] dark:text-[#d0c8bc]">{mi.summary}</p>
@@ -815,7 +821,7 @@ export function StudyReportView({
           titleMl="8. പഴയ-പുതിയ നിയമ ബന്ധങ്ങൾ"
           locale={locale}
           accentClass="text-[#2f5237] dark:text-[#91c399]"
-          badgeClass="bg-[#3a5a40] text-[#faf7f2] dark:bg-[#8fbe96] dark:text-[#121914]"
+          badgeClass="bg-[#3a5a40] text-[#f6f7fc] dark:bg-[#8fbe96] dark:text-[#121914]"
           dividerClass="border-[#3a5a40]/20 dark:border-[#8fbe96]/22"
         />
         {isStreaming && !testConn.otBackground && crossRefs.length === 0 ? (
@@ -833,7 +839,7 @@ export function StudyReportView({
             </div>
 
             {crossRefs.length > 0 && (
-              <ul className="grid gap-3 sm:grid-cols-2 text-sm text-[#574f46] dark:text-[#d0c8bc]">
+              <ul className="grid gap-3 sm:grid-cols-2 text-sm text-[#56647e] dark:text-[#d0c8bc]">
                 {crossRefs.map((xr, i) => {
                   const cardMotion = getSubtleEntrancePreset(reducedMotion, {
                     kind: "card",
@@ -860,7 +866,7 @@ export function StudyReportView({
                       >
                         {xr.reference}
                       </motion.span>
-                      <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                      <span className="text-xs text-[#6b6257] dark:text-[#b0bed8]">
                         {" "}· {xr.category} · {xr.connectionStatus}
                       </span>
                       <p className="mt-1">{xr.explanation}</p>
@@ -876,7 +882,7 @@ export function StudyReportView({
       {/* 9. JESUS CHRIST – CHRIST-CENTRED STUDY */}
       <section
         id="study-sec-9"
-        className="scroll-mt-4 rounded-2xl border border-[#9a743b]/22 dark:border-[#d4b47b]/25 bg-gradient-to-br from-[#faf5eb] via-[#f6edd9] to-[#f1e5ca] dark:from-[#261f15] dark:via-[#211b13] dark:to-[#1b1610] p-4 sm:p-6 space-y-3.5"
+        className="scroll-mt-4 rounded-2xl border border-[#5948ca]/22 dark:border-[#b7b0ff]/25 bg-gradient-to-br from-[#faf5eb] via-[#f6edd9] to-[#f1e5ca] dark:from-[#261f15] dark:via-[#211b13] dark:to-[#1b1610] p-4 sm:p-6 space-y-3.5"
       >
         <SectionHeading
           num={9}
@@ -914,7 +920,7 @@ export function StudyReportView({
           titleMl="10. ദൈവശാസ്ത്രവും ഉപദേശപഠനവും"
           locale={locale}
           accentClass="text-[#7a352e] dark:text-[#e0938b]"
-          badgeClass="bg-[#7a352e] text-[#faf7f2] dark:bg-[#dc8f86] dark:text-[#1c1211]"
+          badgeClass="bg-[#7a352e] text-[#f6f7fc] dark:bg-[#dc8f86] dark:text-[#1c1211]"
           dividerClass="border-[#7a352e]/20 dark:border-[#dc8f86]/22"
         />
         {isStreaming && theology.length === 0 ? (
@@ -939,7 +945,7 @@ export function StudyReportView({
                   </p>
                 )}
                 {t.attributedHistoricalVoice && (
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                  <p className="text-xs text-[#6b6257] dark:text-[#b0bed8]">
                     Historical tradition: {t.attributedHistoricalVoice}
                   </p>
                 )}
@@ -964,13 +970,13 @@ export function StudyReportView({
             {patterns.map((ps, i) => (
               <div
                 key={i}
-                className="rounded-xl border border-[#9a743b]/16 dark:border-[#d4b47b]/18 bg-[#faf4e8]/70 dark:bg-[#231e17] p-3.5 space-y-1.5"
+                className="rounded-xl border border-[#5948ca]/16 dark:border-[#b7b0ff]/18 bg-[#faf4e8]/70 dark:bg-[#231e17] p-3.5 space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                  <span className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
                     {ps.patternOrSymbol}
                   </span>
-                  <span className="text-[11px] font-mono-tabular uppercase text-[#8d672e] dark:text-[#d4b47b]">
+                  <span className="text-[11px] font-mono-tabular uppercase text-[#8d672e] dark:text-[#b7b0ff]">
                     {ps.category}
                   </span>
                 </div>
@@ -992,7 +998,7 @@ export function StudyReportView({
           titleMl="12. വ്യക്തികളുടെ പഠനം"
           locale={locale}
           accentClass="text-[#94422a] dark:text-[#e3967c]"
-          badgeClass="bg-[#9a4a31] text-[#faf7f2] dark:bg-[#e08d72] dark:text-[#1b1815]"
+          badgeClass="bg-[#9a4a31] text-[#f6f7fc] dark:bg-[#e08d72] dark:text-[#19223c]"
           dividerClass="border-[#9a4a31]/20 dark:border-[#e08d72]/22"
         />
         {isStreaming && characters.length === 0 ? (
@@ -1005,7 +1011,7 @@ export function StudyReportView({
                 className="rounded-2xl border border-[#9a4a31]/18 dark:border-[#e08d72]/20 bg-[#faf2ef]/75 dark:bg-[#231a17] p-4 sm:p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#9a4a31]/12 dark:border-white/10 pb-2">
-                  <h4 className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                  <h4 className="font-display text-lg font-bold text-[#19223c] dark:text-[#eef2ff]">
                     {cs.nameAndMeaning}
                   </h4>
                   {cs.scriptureRefs && (
@@ -1046,7 +1052,7 @@ export function StudyReportView({
         {isStreaming && consolidated.length === 0 ? (
           <SectionSkeleton rows={3} />
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-[#9a743b]/20 dark:border-[#d4b47b]/22">
+          <div className="overflow-x-auto rounded-2xl border border-[#5948ca]/20 dark:border-[#b7b0ff]/22">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-[#f4ecdd] dark:bg-[#292218] text-[11px] uppercase tracking-wider text-[#7d5a27] dark:text-[#dfb878]">
                 <tr>
@@ -1057,10 +1063,10 @@ export function StudyReportView({
                   <th className="p-3">Significance</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#9a743b]/12 dark:divide-white/10">
+              <tbody className="divide-y divide-[#5948ca]/12 dark:divide-white/10">
                 {consolidated.map((row, i) => (
                   <tr key={i}>
-                    <td className="p-3 font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                    <td className="p-3 font-semibold text-[#19223c] dark:text-[#eef2ff]">
                       {row.wordOrPhrase}
                     </td>
                     <td className="p-3">{row.mainTheme}</td>
@@ -1085,7 +1091,7 @@ export function StudyReportView({
           titleMl="14. ചരിത്ര-ദൃശ്യ പര്യവേക്ഷണം"
           locale={locale}
           accentClass="text-[#244c6e] dark:text-[#86b3db]"
-          badgeClass="bg-[#295173] text-[#faf7f2] dark:bg-[#85b2d9] dark:text-[#12161c]"
+          badgeClass="bg-[#295173] text-[#f6f7fc] dark:bg-[#85b2d9] dark:text-[#12161c]"
           dividerClass="border-[#295173]/20 dark:border-[#85b2d9]/22"
         />
         {isStreaming && !visual.geographicComparison && !visual.timelineSequence ? (
@@ -1100,7 +1106,7 @@ export function StudyReportView({
               <InfoBlock label="Biblical Measurements Comparison" value={visual.measurementsComparison} />
             </div>
             {visual.uncertainDetailsNote && (
-              <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+              <p className="text-xs text-[#6b6257] dark:text-[#b0bed8]">
                 Historical Note: {visual.uncertainDetailsNote}
               </p>
             )}
@@ -1119,7 +1125,7 @@ export function StudyReportView({
           titleMl="15. പ്രായോഗിക ജീവിത പ്രയോഗം"
           locale={locale}
           accentClass="text-[#23543d] dark:text-[#84cca4]"
-          badgeClass="bg-[#2e5a44] text-[#faf7f2] dark:bg-[#7ec49f] dark:text-[#111c16]"
+          badgeClass="bg-[#2e5a44] text-[#f6f7fc] dark:bg-[#7ec49f] dark:text-[#111c16]"
           dividerClass="border-[#2e5a44]/20 dark:border-[#7ec49f]/22"
         />
         {isStreaming && !prac.personal ? (
@@ -1170,9 +1176,9 @@ export function StudyReportView({
             {reflections.map((rq, i) => (
               <div
                 key={i}
-                className="rounded-xl border border-[#9a743b]/16 dark:border-[#d4b47b]/18 bg-[#faf4e8]/70 dark:bg-[#231e17] p-3.5 space-y-1"
+                className="rounded-xl border border-[#5948ca]/16 dark:border-[#b7b0ff]/18 bg-[#faf4e8]/70 dark:bg-[#231e17] p-3.5 space-y-1"
               >
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#d4b47b]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#b7b0ff]">
                   {rq.focusArea}
                 </p>
                 <p className="text-sm text-[#2d261f] dark:text-[#e6dfd4]">{rq.question}</p>
@@ -1185,7 +1191,7 @@ export function StudyReportView({
       {/* 17. MEMORY VERSE AND MEDITATION */}
       <section
         id="study-sec-17"
-        className="scroll-mt-4 rounded-2xl border border-[#9a743b]/25 dark:border-[#d4b47b]/25 bg-gradient-to-br from-[#f8f1e1] via-[#f5ebd6] to-[#eaeede] dark:from-[#231e16] dark:via-[#1c2128] dark:to-[#17201a] p-4 sm:p-6 space-y-3.5 text-sm"
+        className="scroll-mt-4 rounded-2xl border border-[#5948ca]/25 dark:border-[#b7b0ff]/25 bg-gradient-to-br from-[#f8f1e1] via-[#f5ebd6] to-[#eaeede] dark:from-[#231e16] dark:via-[#1c2128] dark:to-[#17201a] p-4 sm:p-6 space-y-3.5 text-sm"
       >
         <SectionHeading
           num={17}
@@ -1197,7 +1203,7 @@ export function StudyReportView({
           <SectionSkeleton rows={3} />
         ) : (
           <div className="space-y-3">
-            <blockquote className="rounded-xl border-l-4 border-[#9a743b] dark:border-[#d4b47b] bg-white/80 dark:bg-[#1a1712] p-3.5 font-serif-en text-base italic text-[#1b1815] dark:text-[#f4efe6]">
+            <blockquote className="rounded-xl border-l-4 border-[#5948ca] dark:border-[#b7b0ff] bg-white/80 dark:bg-[#1a1712] p-3.5 font-serif-en text-base italic text-[#19223c] dark:text-[#eef2ff]">
               “{med.keyVerseText}” — <span className="not-italic font-semibold">{med.keyVerseRef}</span>
             </blockquote>
             {med.malayalamExplanation && (
@@ -1232,11 +1238,11 @@ export function StudyReportView({
         ) : (
           <div className="space-y-3.5">
             {summary.oneCentralTruth && (
-              <div className="rounded-2xl border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-gradient-to-r from-[#f4e9d3] to-[#f8f3e8] dark:from-[#2b2217] dark:to-[#1f1b15] p-4 text-center space-y-1">
+              <div className="rounded-2xl border border-[#5948ca]/30 dark:border-[#b7b0ff]/30 bg-gradient-to-r from-[#f4e9d3] to-[#f8f3e8] dark:from-[#2b2217] dark:to-[#1f1b15] p-4 text-center space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#8a632b] dark:text-[#e2c287]">
                   One Central Truth to Carry Forward
                 </p>
-                <p className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f7f2e9]">
+                <p className="font-display text-lg font-bold text-[#19223c] dark:text-[#f7f2e9]">
                   {summary.oneCentralTruth}
                 </p>
               </div>
@@ -1244,8 +1250,8 @@ export function StudyReportView({
             <InfoBlock label="Main Message" value={summary.mainMessage} />
             <div className="grid gap-3 md:grid-cols-2">
               {summary.importantLessons.length > 0 && (
-                <div className="rounded-xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#191613]/70 p-3.5 text-sm space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#d4b47b]">
+                <div className="rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#141c31]/70 p-3.5 text-sm space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#8d672e] dark:text-[#b7b0ff]">
                     Important Lessons
                   </p>
                   <ul className="list-disc pl-5 space-y-1 text-[#3d362f] dark:text-[#d9d1c5]">
@@ -1256,7 +1262,7 @@ export function StudyReportView({
                 </div>
               )}
               {summary.practicalActions.length > 0 && (
-                <div className="rounded-xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#191613]/70 p-3.5 text-sm space-y-1.5">
+                <div className="rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#141c31]/70 p-3.5 text-sm space-y-1.5">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#23543d] dark:text-[#84cca4]">
                     Practical Actions
                   </p>
@@ -1286,7 +1292,7 @@ export function StudyReportView({
       {/* 19. CLOSING PRAYER */}
       <section
         id="study-sec-19"
-        className="scroll-mt-4 rounded-2xl border border-[#295173]/20 dark:border-[#85b2d9]/22 bg-gradient-to-br from-[#eef4f9] to-[#faf7f2] dark:from-[#161f29] dark:to-[#1a1815] p-4 sm:p-6 space-y-3"
+        className="scroll-mt-4 rounded-2xl border border-[#295173]/20 dark:border-[#85b2d9]/22 bg-gradient-to-br from-[#eef4f9] to-[#f6f7fc] dark:from-[#161f29] dark:to-[#1a1815] p-4 sm:p-6 space-y-3"
       >
         <SectionHeading
           num={19}
@@ -1294,13 +1300,13 @@ export function StudyReportView({
           titleMl="19. സമാപന പ്രാർത്ഥന"
           locale={locale}
           accentClass="text-[#244c6e] dark:text-[#86b3db]"
-          badgeClass="bg-[#295173] text-[#faf7f2] dark:bg-[#85b2d9] dark:text-[#12161c]"
+          badgeClass="bg-[#295173] text-[#f6f7fc] dark:bg-[#85b2d9] dark:text-[#12161c]"
           dividerClass="border-[#295173]/20 dark:border-[#85b2d9]/22"
         />
         {isStreaming && !study.closingPrayer ? (
           <SectionSkeleton rows={2} />
         ) : (
-          <p className="font-serif-en text-base italic leading-relaxed text-[#24201b] dark:text-[#ebe4d8]">
+          <p className="font-serif-en text-base italic leading-relaxed text-[#263354] dark:text-[#ebe4d8]">
             {study.closingPrayer || prac.suggestedPrayer}
           </p>
         )}
@@ -1316,7 +1322,7 @@ export function StudyReportView({
               titleMl="20. പഠന ചോദ്യങ്ങളും അറിവ് പരിശോധനയും"
               locale={locale}
               accentClass="text-[#3a4569] dark:text-[#9eb0e0]"
-              badgeClass="bg-[#3f4b6e] text-[#faf7f2] dark:bg-[#9eb0e0] dark:text-[#12151f]"
+              badgeClass="bg-[#3f4b6e] text-[#f6f7fc] dark:bg-[#9eb0e0] dark:text-[#12151f]"
               dividerClass="border-[#3f4b6e]/20 dark:border-[#9eb0e0]/22"
             />
           </div>
@@ -1342,7 +1348,7 @@ export function StudyReportView({
                     setSelectedAnswers({});
                     setRevealAllQuiz(false);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/15 dark:border-white/15 px-2.5 py-1 font-medium text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#19223c]/15 dark:border-white/15 px-2.5 py-1 font-medium text-[#56647e] dark:text-[#ccd4ec] hover:text-[#19223c] dark:hover:text-white cursor-pointer transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   <span>Reset</span>
@@ -1369,13 +1375,13 @@ export function StudyReportView({
                       Q{qIdx + 1} · {q.category}
                     </span>
                   </div>
-                  <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">{q.question}</p>
+                  <p className="font-semibold text-[#19223c] dark:text-[#eef2ff]">{q.question}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {q.options.map((opt, oIdx) => {
                       const isCorrect = oIdx === q.correctIndex;
                       const isPicked = picked === oIdx;
                       let btnStyle =
-                        "border-[#1b1815]/12 dark:border-white/12 bg-white/85 dark:bg-[#121620] text-[#2d261f] dark:text-[#e6dfd4] hover:border-[#3f4b6e]";
+                        "border-[#19223c]/12 dark:border-white/12 bg-white/85 dark:bg-[#121620] text-[#2d261f] dark:text-[#e6dfd4] hover:border-[#3f4b6e]";
                       if (showFeedback) {
                         if (isCorrect) {
                           btnStyle =
@@ -1408,7 +1414,7 @@ export function StudyReportView({
                     })}
                   </div>
                   {showFeedback && q.explanation && (
-                    <p className="text-xs text-[#4a433b] dark:text-[#c7bfb4] border-t border-[#3f4b6e]/12 dark:border-white/10 pt-2">
+                    <p className="text-xs text-[#4a433b] dark:text-[#ccd4ec] border-t border-[#3f4b6e]/12 dark:border-white/10 pt-2">
                       <strong>Explanation:</strong> {q.explanation}
                     </p>
                   )}
@@ -1421,7 +1427,7 @@ export function StudyReportView({
 
       {/* Sources */}
       {references.length > 0 && (
-        <footer className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4 text-xs text-[#6b6257] dark:text-[#a99f92] space-y-1">
+        <footer className="border-t border-[#19223c]/10 dark:border-white/10 pt-4 text-xs text-[#6b6257] dark:text-[#b0bed8] space-y-1">
           <h4 className="font-semibold uppercase tracking-[0.16em]">{copy.sourcesTitle}</h4>
           <ul className="space-y-0.5">
             {references.map((r, i) => (

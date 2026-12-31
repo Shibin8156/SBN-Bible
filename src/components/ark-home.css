@@ -1,0 +1,470 @@
+/* Home palette and navigation */
+:where(.ark-top, .ark-home, .ark-panel) {
+  --base: #f6f7fc;
+  --panel: #fff;
+  --ink: #141c38;
+  --soft: #555f78;
+  --line: #dfe3f0;
+  --accent: #5448c7;
+  --tint: #eeecff;
+  color: var(--ink);
+  background: var(--base);
+  font-family: var(--font-display);
+}
+.dark :is(.ark-top, .ark-home, .ark-panel) {
+  --base: #090e1d;
+  --panel: #141c31;
+  --ink: #f2f4ff;
+  --soft: #b9c4dc;
+  --line: #29334d;
+  --accent: #beb8ff;
+  --tint: #292949;
+}
+.ark-top + main {padding-bottom:0}
+.ark-landing-shell{width:100vw;min-height:calc(100dvh - 65px);margin-left:calc(50% - 50vw);padding:0;background:#0c1634}
+.ark-landing-archive{width:100%;min-height:calc(100dvh - 65px)}
+.ark-landing-archive .bible-archive-stage{min-height:calc(100dvh - 65px)!important;border-radius:0!important;padding-top:clamp(28px,6vh,72px)!important;padding-bottom:clamp(28px,6vh,72px)!important}
+.ark-archive-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;justify-content:center;margin:22px auto 0;padding:0;background:transparent;perspective:1100px}
+.ark-archive-actions .ark-launch{min-height:94px;border:1px solid #ffffff2b;background:linear-gradient(145deg,#1c2b50ed,#101b36e8);box-shadow:inset 0 1px #ffffff16,0 8px 20px #050a1f4d;color:#f5f6ff}
+.ark-archive-actions .ark-launch:hover{border-color:#bdb7ff99;background:linear-gradient(145deg,#293b6a,#171f48);box-shadow:0 14px 28px #050a1f70,0 0 0 1px #a69cff3d}
+.ark-archive-actions .ark-launch strong{color:#f8f8ff}
+.ark-archive-actions .ark-launch small{color:#c4c9e6}
+.ark-archive-actions .ark-launch>svg{color:#b8b0ff}
+.ark-archive-actions .ark-object{filter:drop-shadow(0 8px 7px #0008) saturate(1.08)}
+@media(max-width:700px){.ark-archive-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}.ark-archive-actions .ark-launch{font-size:12px;min-height:78px;padding:9px 7px}.ark-archive-actions .ark-object{width:45px}}
+.ark-landing-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px;margin-bottom:12px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+.ark-landing-tabs button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 7px;padding:11px 12px;text-align:left;border-radius:13px;color:var(--soft);cursor:pointer}
+.ark-landing-tabs button svg{grid-row:span 2;color:var(--accent)}
+.ark-landing-tabs button span{font-size:13px;font-weight:750;color:var(--ink)}
+.ark-landing-tabs button small{font-size:10px;color:var(--soft)}
+.ark-landing-tabs button:hover,.ark-landing-tabs button:focus-visible{background:var(--tint);outline:0}
+.ark-landing-card{min-height:116px;text-align:left}
+.ark-landing-card>span{display:grid;gap:4px}
+.ark-landing-card strong{font-size:18px;letter-spacing:-.025em}
+.ark-landing-card em{font-size:12px;font-style:normal;color:var(--soft)}
+.ark-card-eyebrow{text-transform:uppercase;letter-spacing:.14em;color:var(--accent)!important;font-weight:800}
+@media(max-width:700px){.ark-landing-tabs{grid-template-columns:repeat(2,1fr)}.ark-landing-card{min-height:104px}.ark-landing-card strong{font-size:15px}}
+.ark-wrap {width:min(92%,1280px); margin-inline:auto}
+:is(.ark-top,.ark-home) button {cursor:pointer}
+:is(.ark-top,.ark-home) button:focus-visible,.ark-worship summary:focus-visible {
+  outline:3px solid #769dff;
+  outline-offset:3px;
+}
+.ark-top {
+  position:sticky;
+  top:0;
+  z-index:35;
+  border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--panel) 92%,transparent);
+  backdrop-filter:blur(20px);
+}
+.ark-bar,.ark-wordmark,.ark-controls,.ark-bar nav,.ark-bar nav button,.ark-heading,
+.ark-heading button,.ark-end,.ark-end button,.ark-filters,.ark-jumps,.ark-tools button {
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+}
+.ark-bar {min-height:74px;justify-content:space-between}
+.ark-wordmark {font-size:1.55rem;font-weight:700;letter-spacing:-.045em;white-space:nowrap}
+.ark-wordmark span {
+  display:grid;
+  place-items:center;
+  color:white;
+  width:40px;
+  height:40px;
+  border-radius:14px 14px 14px 5px;
+  background:linear-gradient(140deg,#9583ff,#4738bb);
+  box-shadow:inset 0 1px 3px #ffffff80,0 5px 14px #6643d42b;
+}
+.ark-bar nav {gap:4px}
+.ark-bar nav button,.ark-controls button,.ark-heading button,.ark-filters button,
+.ark-jumps button,.ark-tools button,.ark-panel form button {
+  padding:10px 14px;
+  border-radius:12px;
+  font-size:.94rem;
+  font-weight:500;
+  color:var(--soft);
+  transition:background .2s,color .2s;
+}
+.ark-controls button,.ark-heading button {background:var(--panel);border:1px solid var(--line)}
+.ark-controls {gap:7px}
+.ark-controls button {display:grid;place-items:center;width:40px;height:40px;padding:0}
+.ark-controls svg,.ark-heading button svg {width:19px;height:19px}
+.ark-bar button[aria-current],.ark-bar button:hover,.ark-heading button:hover,.ark-filters button:hover,
+.ark-jumps button:hover,.ark-tools button:hover {background:var(--tint);color:var(--accent)}
+.ark-panel {margin:auto;width:min(92%,520px);border:0;border-radius:24px;box-shadow:0 30px 90px #080b2440}
+.ark-panel::backdrop {background:#060c24a8;backdrop-filter:blur(7px)}
+.ark-panel>div {padding:24px}
+.ark-panel form {display:flex;gap:8px}
+.ark-panel form input {flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ark-panel form button,.ark-filters button[aria-pressed=true] {color:white;background:#594ccd}
+.ark-jumps {flex-wrap:wrap;margin-top:16px}
+.ark-tools {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ark-jumps button,.ark-tools button {background:var(--panel);border:1px solid var(--line)}
+.ark-tools button {text-align:left;overflow-wrap:anywhere}
+.ark-tools svg {color:var(--accent);flex:none}
+
+/* Daily reading */
+.ark-verse {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:#090f26;
+  color:white;
+}
+.ark-sky,.ark-sky img,.ark-verse:before,.ark-lights {position:absolute;inset:0;width:100%;height:100%}
+.ark-sky {z-index:-2;transition:transform .45s ease-out;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px)}
+.ark-sky img {object-fit:cover;object-position:73% 53%}
+.ark-verse:before {
+  content:"";
+  z-index:-1;
+  background:linear-gradient(90deg,#070e26e6,#0a10297a 44%,transparent 70%),linear-gradient(0deg,#080e2866,transparent 30%);
+}
+.ark-lights i {position:absolute;width:3px;height:3px;background:#ffedbc;box-shadow:0 0 8px 2px #ffb77588;border-radius:50%}
+.ark-verse-content {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:clamp(38px,4.2vw,72px) 0 clamp(66px,6vw,94px);
+  min-height:clamp(375px,32vw,520px);
+}
+.ark-eyebrow,.ark-reference,.ark-verse-buttons,.ark-customize,.ark-verse button,.ark-scenes {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.ark-eyebrow {font-size:.79rem;letter-spacing:.14em;font-weight:600;text-transform:uppercase;color:#ffd498}
+.ark-eyebrow time,.ark-eyebrow button {font-size:.87rem;text-transform:none;letter-spacing:0;font-weight:400;color:#e0dff6;border-left:1px solid #fff5;padding-left:14px;margin-left:4px}
+.ark-eyebrow button {text-decoration:underline}
+.ark-verse blockquote {
+  width:min(57%,720px);
+  margin:20px 0 16px;
+  font:500 clamp(2rem,3.25vw,3.65rem)/1.16 var(--font-serif-en);
+  letter-spacing:-.028em;
+  text-wrap:balance;
+  text-shadow:0 2px 16px #0004;
+}
+.ark-verse blockquote.long-verse {font-size:clamp(1.45rem,2.25vw,2.45rem)}
+.ark-verse blockquote:lang(ml) {font:500 clamp(1.35rem,2.15vw,2.35rem)/1.58 var(--font-serif-ml);letter-spacing:0}
+.ark-reference {font-weight:500;font-size:1.08rem;color:#f7e2c4}
+.ark-reference span {font-size:.76rem;letter-spacing:.05em;color:#d5d6ea}
+.ark-verse-buttons {margin-top:28px;flex-wrap:wrap}
+.ark-verse-buttons button,.ark-customize>button,.ark-stepper button {
+  min-height:44px;
+  justify-content:center;
+  border-radius:14px;
+  font-weight:500;
+  font-size:.94rem;
+  color:white;
+  background:#ffffff19;
+  border:1px solid #ffffff42;
+  padding:0 17px;
+  backdrop-filter:blur(14px);
+  transition:background .2s,translate .2s;
+}
+.ark-verse-buttons button:first-child {color:#141b36;background:white;border-color:white}
+.ark-verse-buttons svg,.ark-customize svg,.ark-stepper svg {width:18px;height:18px}
+.ark-verse-buttons button:last-child,.ark-customize>button,.ark-stepper button {width:44px;padding:0;border-radius:50%}
+.ark-customize {position:absolute;bottom:67px;right:0;gap:6px}
+.ark-customize>button {background:#0a102f75}
+.ark-scenes {
+  position:absolute;
+  bottom:calc(100% + 10px);
+  right:0;
+  flex-wrap:wrap;
+  width:min(355px,90vw);
+  padding:12px;
+  background:#10182df5;
+  border-radius:15px;
+  gap:8px;
+}
+.ark-scenes button {width:40px;height:40px;overflow:hidden;border-radius:10px}
+.ark-scenes img {width:100%;height:100%;object-fit:cover}
+.ark-scenes button[aria-pressed=true] {outline:2px solid #fff;outline-offset:1px}
+.ark-verse-buttons button:hover,.ark-customize>button:hover,.ark-stepper button:hover {translate:0 -2px;background:#665bd9;color:white}
+
+/* Shortcut illustrations */
+.ark-launchers,.ark-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.4vw,22px)}
+.ark-launchers {margin-top:-34px;position:relative;perspective:1100px}
+.ark-launch {
+  --glow:#7199ff;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  text-align:left;
+  min-width:0;
+  padding:16px 14px;
+  background:radial-gradient(ellipse at 0% 90%,color-mix(in srgb,var(--glow) 23%,transparent),transparent 80%),var(--panel);
+  border-radius:22px;
+  box-shadow:0 10px 24px #0e193310,inset 0 0 0 1px #8996c42e;
+  transform-style:preserve-3d;
+}
+.ark-launch:nth-child(2) {--glow:#bc86ff}
+.ark-launch:nth-child(3) {--glow:#ff848f}
+.ark-launch:nth-child(4) {--glow:#3bd0c8}
+.ark-object {
+  flex:none;
+  width:clamp(58px,5.4vw,86px);
+  aspect-ratio:3/4;
+  margin-block:-5px;
+  background:url("../assets/images/ark-tools.png") 0 center/400% auto no-repeat;
+  filter:drop-shadow(0 6px 5px #10123926);
+}
+.ark-launch:nth-child(2) .ark-object {background-position:33.333% center}
+.ark-launch:nth-child(3) .ark-object {background-position:66.667% center}
+.ark-launch:nth-child(4) .ark-object {background-position:100% center}
+.ark-launch strong,.ark-grid strong,.ark-pair strong {display:block;font-size:clamp(1rem,1.3vw,1.22rem);font-weight:600;line-height:1.25}
+.ark-launch small {display:block;color:var(--soft);font-size:.875rem;margin-top:5px}
+.ark-launch>svg {color:var(--soft);margin-left:auto;flex:none}
+/* Interactive shelf */
+.ark-band {margin-top:clamp(34px,3.5vw,58px)}
+.ark-heading {justify-content:space-between;margin-bottom:18px}
+.ark-heading h2 {font-size:clamp(1.5rem,2.1vw,2rem);font-weight:600;line-height:1.3;letter-spacing:-.035em}
+.ark-heading button {padding:8px 13px;color:var(--accent);flex:none}
+.ark-home section.bible-archive-stage {
+  --ink:#f6f8ff;
+  --muted:#c4cee7;
+  --line:#ffffff30;
+  gap:0;
+  isolation:isolate;
+  padding:12px 0 24px;
+  border-radius:26px;
+  background:radial-gradient(ellipse at 50% 30%,#514a98 0%,transparent 58%),linear-gradient(132deg,#0c1634,#131731 70%,#23395e);
+  color:white;
+}
+.ark-home .bible-archive-stage > .absolute.pointer-events-none {display:none}
+.ark-orbit {
+  pointer-events:none;
+  position:absolute;
+  inset:0;
+  background:radial-gradient(ellipse at center,#f3e3ff88 0.75px,transparent 1px) 0 0/49px 53px,
+    radial-gradient(ellipse at center,#ccdcff99 0.7px,transparent 1.4px) 15px 22px/81px 69px;
+  mask-image:linear-gradient(black,transparent 72%);
+}
+.ark-orbit:before,.ark-orbit:after {
+  content:"";
+  position:absolute;
+  inset:12% 4% 48%;
+  border:1px solid #aba8ff42;
+  border-radius:50%;
+  transform:rotate(-6deg);
+  box-shadow:0 0 28px #9c91ff18;
+}
+.ark-orbit:after {transform:rotate(7deg);inset:9% 12% 45%}
+.ark-home .bible-spine-card {border-radius:5px;box-shadow:0 4px 16px #0006}
+.ark-home .bible-archive-stage .book-accent-text {color:white}
+.ark-summary {position:relative;z-index:20;padding:12px 18px 0;align-self:center;width:100%}
+.ark-summary p,.ark-summary .text-xs {font-size:.9rem}
+.ark-summary [role=group] {font-size:.8rem}
+.ark-summary [role=group]>div {background:#0c132c;border-color:#757f9b}
+.ark-summary [role=group] button {font-size:.8rem;padding:5px 12px}
+.ark-summary [aria-pressed=true] {background:#554bbf;color:white}
+.ark-stepper {display:flex;gap:10px;z-index:21;align-self:center}
+.ark-stepper button {display:grid;place-items:center;width:38px;min-height:38px}
+.ark-book-actions {padding:9px 0}
+.ark-book-actions button {background:#ffffff12;border:1px solid #ffffff38;padding:10px 16px;font-size:.9rem;border-radius:14px}
+.ark-book-actions button:first-child {background:#6759ed!important;color:white}
+.ark-book-actions svg {color:#d6d5ff!important;width:17px;height:17px}
+.ark-book-actions button:hover {background:#ffffff30}
+@media(min-width:1050px){
+  .ark-home section.bible-archive-stage {
+    display:grid;
+    grid-template-columns:56% 44%;
+    grid-template-rows:auto auto;
+    align-items:center;
+    background:radial-gradient(ellipse at 28% 52%,#504793,transparent 49%),linear-gradient(125deg,#101c42,#111731 72%,#202d51);
+  }
+  .ark-orbit {right:44%;mask-image:none}
+  .ark-orbit:before,.ark-orbit:after {inset:19% 3% 27%}
+  .ark-summary {grid-area:1/2/3/3;padding:28px 38px 28px 20px}
+  .ark-summary>div {text-align:left;align-items:flex-start}
+  .ark-summary>div>div>div,.ark-summary .ark-book-actions {justify-content:flex-start}
+  .ark-summary p {line-height:1.65;-webkit-line-clamp:4}
+  .ark-stepper {grid-area:2/1;justify-content:center}
+  .ark-home .bible-archive-stage>[style*="perspective"] {overflow:clip}
+}
+
+/* Book overview */
+.ark-overview {
+  width:min(94%,970px);
+  max-height:91dvh;
+  overscroll-behavior:contain;
+  color:var(--ink);
+  background:var(--base);
+}
+.ark-overview .ark-heading {gap:6px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.ark-overview .ark-heading strong {margin-right:auto;line-height:1.3}
+.ark-overview .ark-heading button {padding:10px}
+.ark-overview-grid {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:36px;align-items:center}
+.ark-overview-grid>svg {
+  width:min(100%,320px);
+  justify-self:center;
+  border-radius:6px 16px 16px 6px;
+  box-shadow:0 18px 42px #0c123b30,5px 3px #dbcaa7;
+}
+.ark-overview-grid h2 {font-size:clamp(2rem,4vw,3.25rem);font-weight:650;letter-spacing:-.04em;line-height:1.2;margin:8px 0}
+.ark-overview-grid p {margin:0 0 16px;line-height:1.6}
+.ark-overview-grid h2+p {color:var(--soft);font-size:.91rem}
+.ark-overview-grid blockquote {margin-bottom:18px;background:var(--tint);border-radius:15px;padding:16px;font:500 1.15rem/1.5 var(--font-serif-en)}
+.ark-overview-grid blockquote:lang(ml) {font-family:var(--font-serif-ml)}
+.ark-overview-grid small,.ark-overview-grid footer {font:600 .86rem var(--font-display);color:var(--accent)}
+.ark-overview-grid footer {margin-top:7px}
+.ark-chapters {display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:142px;overflow:auto;gap:6px;margin:12px 0 20px}
+.ark-open-chapter {display:flex;flex-wrap:wrap;gap:10px}
+.ark-overview button {cursor:pointer;border:1px solid var(--line);color:var(--ink);border-radius:12px;min-height:41px;font-weight:500;background:var(--panel)}
+.ark-open-chapter button {display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px}
+.ark-overview button:hover {border-color:var(--accent);color:var(--accent)}
+.ark-chapters button[aria-pressed=true],.ark-open-chapter button:first-child {background:#594ccd;color:white}
+@media(prefers-reduced-motion:no-preference) {
+  .ark-overview-grid>svg {animation:ark-turn .55s ease-out}
+}
+@keyframes ark-turn {from {transform:perspective(900px) rotateY(-22deg);opacity:.35}}
+@media(max-width:820px){
+  .ark-overview-grid {grid-template-columns:minmax(0,1fr)}
+  .ark-overview .ark-heading strong {font-size:.88rem}
+  .ark-open-chapter button {flex:auto}
+}
+
+/* Study and worship */
+.ark-grid button {min-width:0;text-align:left}
+.ark-tile,.ark-pair button {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:space-between;
+  min-height:clamp(155px,15vw,220px);
+  color:white;
+  padding:20px;
+  border-radius:21px;
+  background:#141c34;
+}
+.ark-tile img,.ark-tile:before,.ark-pair button:before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.ark-tile:before,.ark-pair button:before {content:"";z-index:-1;background:linear-gradient(165deg,#0a0f343d,transparent 30%,#070d23e6 95%)}
+.ark-tile svg,.ark-pair svg {background:#0c102f70;backdrop-filter:blur(12px);padding:9px;width:40px;height:40px;border-radius:13px;border:1px solid #ffffff52}
+.ark-tile strong {font-size:1.22rem}
+.ark-link {display:flex;gap:12px;align-items:center;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.ark-link svg {color:var(--accent);flex:none}
+.ark-link strong {font-size:1rem}
+.ark-filters {gap:4px;margin-bottom:18px;flex-wrap:wrap}
+.ark-filters button {border-radius:30px;padding:8px 16px}
+.ark-exhibits button {align-self:start}
+.ark-exhibits div {overflow:hidden;aspect-ratio:1.45;border-radius:18px;background:var(--tint);margin-bottom:12px}
+.ark-exhibits img {width:100%;height:100%;object-fit:cover}
+.ark-pair {display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ark-pair button {text-align:left;justify-content:flex-end;gap:4px;background:center/cover url("../assets/images/songs_sanctuary_backdrop_1798267968074.jpg")}
+.ark-pair button+button {background-image:url("../assets/images/sbn_live_stage_beams_1798364058772.jpg")}
+.ark-pair button:before {background:linear-gradient(45deg,#090c28f2,#12173555)}
+.ark-pair svg {margin-bottom:auto}
+.ark-pair strong {font-size:1.5rem;margin-top:20px}
+.ark-pair span {font-size:.94rem;color:#eeeefd}
+.ark-worship summary {display:flex;gap:12px;align-items:center;justify-content:center;padding:18px;color:var(--accent);cursor:pointer;font-weight:500}
+.ark-worship details[open] summary svg:last-child {transform:rotate(180deg)}
+.ark-worship details section {padding:0}
+.ark-end {justify-content:space-between;margin:20px 0 0;padding:28px 0 44px;border-top:1px solid var(--line)}
+.ark-end>button {background:#1a2143;color:white;border-radius:14px;padding:10px 15px;height:auto;font-size:.9rem}
+.ark-end svg {width:17px;height:17px}
+@media(prefers-reduced-motion:no-preference){
+  .ark-launch,.ark-link,.ark-object,.ark-grid img,.ark-pair button {transition:transform .4s cubic-bezier(.18,.8,.25,1),box-shadow .4s}
+  .ark-launch {transform-style:preserve-3d}
+  .ark-launch:hover {transform:translateY(-4px) rotateX(var(--pitch,5deg)) rotateY(var(--yaw,0deg));box-shadow:0 15px 35px #17245524}
+  .ark-launch:hover .ark-object {transform:translateZ(26px) rotateZ(-9deg) rotateY(14deg)}
+  .ark-link:hover,.ark-pair button:hover {transform:translateY(-4px)}
+  .ark-grid button:hover img {transform:scale(1.065)}
+  .ark-exhibits,.ark-panel[open],.ark-scenes,.ark-verse-content {animation:ark-rise .48s both}
+  .ark-sky img {animation:ark-appear .55s both}
+  .ark-lights i {animation:ark-float 8s ease-in-out infinite}
+  .ark-orbit:before {animation:ark-drift 15s ease-in-out infinite alternate}
+  .ark-orbit[data-paused=true]:before {animation-play-state:paused}
+}
+@keyframes ark-drift {to{transform:rotate(5deg)}}
+@keyframes ark-rise {from{opacity:0;transform:translateY(10px)}}
+@keyframes ark-appear {from{opacity:.45}}
+@keyframes ark-float {
+  0%,100% {opacity:0;transform:translate(0,18px)}
+  45% {opacity:.86}
+  100% {transform:translate(18px,-58px)}
+}
+@media(max-width:1120px){
+  .ark-launch>svg {display:none}
+  .ark-launch {gap:8px;padding:12px}
+  .ark-bar nav button {padding:10px}
+}
+@media(max-width:960px){
+  .ark-bar {min-height:64px}
+  .ark-bar nav {
+    position:fixed;
+    left:0;
+    bottom:0;
+    width:100%;
+    justify-content:space-evenly;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    background:var(--panel);
+    border-top:1px solid var(--line);
+    box-shadow:0 -8px 34px #0912400a;
+  }
+  .ark-top {backdrop-filter:none;background:var(--panel)}
+  .ark-bar nav button {flex-direction:column;font-size:.79rem;gap:4px;flex:1;padding:7px 2px;min-width:0}
+  .ark-end {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .ark-launch {flex-direction:column;justify-content:center;text-align:center;gap:5px}
+  .ark-launch small {font-size:.8rem}
+  .ark-launch strong {font-size:.98rem}
+  .ark-launchers {margin-top:-22px}
+  .ark-verse blockquote {width:61%}
+  .ark-verse-content {padding-block:36px 54px}
+  .ark-customize {bottom:54px}
+  .ark-verse-buttons button,.ark-customize>button {font-size:.88rem;min-height:41px}
+  .ark-verse-buttons button {padding-inline:12px}
+  .ark-grid {grid-template-columns:1fr 1fr}
+  .ark-tile {min-height:180px}
+  .ark-home .bible-archive-stage>[style*="perspective"] {height:290px!important}
+}
+@media(max-width:680px){
+  .ark-wordmark {font-size:1.25rem;gap:6px}
+  .ark-wordmark span {width:34px;height:34px;border-radius:11px 11px 11px 4px}
+  .ark-controls {gap:4px}
+  .ark-controls button {width:35px;height:36px;border-color:transparent}
+  .ark-verse {--scene-height:clamp(212px,48vw,300px)}
+  .ark-verse:before {background:linear-gradient(90deg,#070c2373,transparent 78%)}
+  .ark-sky img {height:var(--scene-height);object-position:76% center;mask-image:linear-gradient(black 48%,#0004 80%,transparent)}
+  .ark-verse-content {padding-block:calc(var(--scene-height) * .74) 48px}
+  .ark-verse blockquote {width:100%;font-size:1.78rem;margin-block:13px}
+  .ark-verse blockquote:lang(ml) {font-size:1.24rem}
+  .ark-verse-buttons {gap:7px;margin-top:22px}
+  .ark-verse-buttons button {font-size:.85rem;gap:6px;padding-inline:10px}
+  .ark-verse-buttons button:last-child {width:40px}
+  .ark-verse-buttons:lang(ml) button {font-size:.82rem}
+  .ark-eyebrow:lang(ml) {letter-spacing:0}
+  .ark-customize {top:14px;bottom:auto;left:0;right:auto}
+  .ark-customize>button {width:37px;min-height:37px}
+  .ark-scenes {left:0;right:auto;bottom:auto;top:100%;z-index:2}
+  .ark-launchers {grid-template-columns:1fr 1fr}
+  .ark-launch {flex-direction:row;text-align:left;justify-content:flex-start;border-radius:17px;padding:13px 9px;gap:8px}
+  .ark-launch strong {font-size:.94rem}
+  .ark-object {width:clamp(38px,11vw,58px)}
+  .ark-launch:lang(ml) {flex-direction:column;text-align:center}
+  .ark-heading h2 {font-size:1.36rem}
+  .ark-heading button {font-size:.83rem;padding:7px 10px}
+  .ark-summary {padding-inline:10px}
+  .ark-book-actions button {padding:9px 12px;font-size:.86rem}
+  .ark-summary p {font-size:.85rem;-webkit-line-clamp:3}
+  .ark-pair {grid-template-columns:1fr;gap:12px}
+  .ark-filters button {font-size:.86rem;padding:8px 11px}
+  .ark-tile {padding:13px;min-height:145px}
+  .ark-tile strong {font-size:1rem}
+  .ark-link {gap:7px;padding:12px}
+  .ark-link strong {font-size:.86rem;overflow-wrap:anywhere}
+  .ark-panel>div {padding:16px}
+  .ark-tools button {padding:10px;font-size:.84rem}
+}
+@media(max-width:420px){
+  .ark-eyebrow {letter-spacing:.07em;gap:7px}
+  .ark-eyebrow time {font-size:.8rem;padding-left:8px}
+  .ark-verse-buttons button:nth-child(2) svg {display:none}
+  .ark-bar nav button:lang(ml) {font-size:.65rem}
+  .ark-launch small {font-size:.74rem}
+  .ark-end>button {font-size:.8rem;padding:9px}
+}

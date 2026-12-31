@@ -34,19 +34,14 @@ export function ChapterVisualBanner({
     <section
       data-testid="passage-visual-banner"
       aria-label={locale === "ml" ? "അധ്യായത്തിന്റെ ദൃശ്യാവിഷ്കാരങ്ങൾ" : "Illustrated Passage Scenes"}
-      className="no-print mb-3.5 sm:mb-4 rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#f9f5ed]/95 dark:bg-[#191613]/92 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_10px_24px_-18px_rgba(27,24,21,0.18)]"
+      className="no-print mb-3.5 sm:mb-4 rounded-[18px] border border-[#19223c]/10 dark:border-white/10 bg-[#eeecff]/95 dark:bg-[#141c31]/92 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_10px_24px_-18px_rgba(27,24,21,0.18)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
           <p className={`text-[10px] font-semibold uppercase tracking-[0.18em] ${bookTheme.eyebrowTextClass}`}>
             {locale === "ml"
               ? `ദൃശ്യ പഠന പതിപ്പ് · ${scenes.length} രംഗങ്ങൾ`
-              : `Illustrated Passage Guide · ${scenes.length} Dramatic Scenes`}
-          </p>
-          <p className="mt-0.5 text-xs sm:text-sm text-[#4a4136] dark:text-[#cfc7bc]">
-            {locale === "ml"
-              ? `${bookName} ${chapter}-ലെ ഓരോ ഭാഗത്തിന്റെയും സാഹചര്യവും അർത്ഥവും ചിത്രങ്ങളിലൂടെ എളുപ്പത്തിൽ മനസ്സിലാക്കാം.`
-              : `Scene-by-scene imagery illustrating the drama and meaning of ${bookName} ${chapter}.`}
+              : `${scenes.length} illustrated scenes`}
           </p>
         </div>
 
@@ -57,8 +52,8 @@ export function ChapterVisualBanner({
           onClick={onToggleShowScenes}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
             showScenes
-              ? "border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#f2e8d5] dark:bg-[#2a2218] text-[#6d4c1d] dark:text-[#edd3a3] hover:bg-[#ebdec4]"
-              : "border-[#1b1815]/15 dark:border-white/15 bg-white/70 dark:bg-white/[0.04] text-[#574f46] dark:text-[#c7bfb4] hover:border-[#9a743b]"
+              ? "border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#eeecff] dark:bg-[#2a2851] text-[#43399d] dark:text-[#d8d5ff] hover:bg-[#ebdec4]"
+              : "border-[#19223c]/15 dark:border-white/15 bg-white/70 dark:bg-white/[0.04] text-[#56647e] dark:text-[#b0bed8] hover:border-[#5948ca]"
           }`}
         >
           {showScenes ? (
@@ -76,26 +71,26 @@ export function ChapterVisualBanner({
       </div>
 
       {/* Compact editorial scene index grid — all 5 scenes visible without clipping */}
-      <div className="mt-2.5 pt-2.5 border-t border-[#1b1815]/8 dark:border-white/8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
+      <div className="mt-2.5 pt-2.5 border-t border-[#19223c]/8 dark:border-white/8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
         {scenes.map((scene) => (
           <button
             key={scene.id}
             type="button"
             onClick={() => (showScenes ? onJumpToScene(scene) : onInspectScene(scene))}
             title={locale === "ml" ? scene.titleMl : scene.titleEn}
-            className="group flex flex-col justify-between rounded-lg border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2] dark:bg-white/[0.03] hover:border-[#9a743b]/55 dark:hover:border-[#d4b47b]/55 px-2.5 py-1.5 text-left cursor-pointer transition-colors min-w-0"
+            className="group flex flex-col justify-between rounded-lg border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-white/[0.03] hover:border-[#5948ca]/55 dark:hover:border-[#b7b0ff]/55 px-2.5 py-1.5 text-left cursor-pointer transition-colors min-w-0"
           >
             <div className="flex items-center justify-between gap-1.5 w-full">
               <span className={`font-mono-tabular text-[11px] font-bold ${bookTheme.verseNumClass}`}>
                 {String(scene.sceneNumber).padStart(2, "0")}
               </span>
-              <span className="font-mono-tabular text-[11px] font-medium text-[#574f46] dark:text-[#b5aba0] whitespace-nowrap">
+              <span className="font-mono-tabular text-[11px] font-medium text-[#56647e] dark:text-[#b0bed8] whitespace-nowrap">
                 {locale === "ml"
                   ? `വാ. ${scene.startVerse}–${scene.endVerse}`
                   : `v.${scene.startVerse}–${scene.endVerse}`}
               </span>
             </div>
-            <span className="mt-0.5 text-[11px] font-medium text-[#1b1815] dark:text-[#f4efe6] truncate w-full group-hover:text-[#8a632b] dark:group-hover:text-[#e2c287]">
+            <span className="mt-0.5 text-[11px] font-medium text-[#19223c] dark:text-[#eef2ff] truncate w-full group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff]">
               {locale === "ml" ? scene.titleMl : scene.titleEn}
             </span>
           </button>
@@ -126,13 +121,13 @@ function ResilientSceneImage({
       <div
         role="img"
         aria-label={locale === "ml" ? scene.altMl : scene.altEn}
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#2a221b] via-[#1c1814] to-[#12100e] text-[#e5c78f] p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#2a221b] via-[#1c1814] to-[#090e1d] text-[#b7b0ff] p-6 text-center ${className}`}
       >
         <ImageIcon className="h-8 w-8 opacity-75 mb-2" aria-hidden="true" />
-        <p className="font-display text-base font-semibold text-[#f4efe6]">
+        <p className="font-display text-base font-semibold text-[#eef2ff]">
           {locale === "ml" ? scene.titleMl : scene.titleEn}
         </p>
-        <p className="mt-1 text-xs text-[#c7bfb4]">
+        <p className="mt-1 text-xs text-[#b0bed8]">
           {locale === "ml" ? scene.verseRangeLabelMl : scene.verseRangeLabelEn}
         </p>
       </div>
@@ -173,7 +168,7 @@ export function PassageSceneInlinePlate({
     <figure
       id={`scene-${scene.id}`}
       data-testid={`passage-scene-plate-${scene.sceneNumber}`}
-      className="my-3.5 first:mt-1 rounded-[18px] border border-[#1b1815]/12 dark:border-white/12 bg-[#f7f2e8]/85 dark:bg-[#15120f]/90 overflow-hidden transition-colors"
+      className="my-3.5 first:mt-1 rounded-[18px] border border-[#19223c]/12 dark:border-white/12 bg-[#f7f2e8]/85 dark:bg-[#15120f]/90 overflow-hidden transition-colors"
     >
       <button
         type="button"
@@ -183,7 +178,7 @@ export function PassageSceneInlinePlate({
             ? `${title} — പൂർണ്ണ ദൃശ്യവും വിശദീകരണവും കാണുക`
             : `${title} — inspect scene artwork and passage meaning`
         }
-        className="group relative block w-full aspect-[16/9] max-h-[340px] overflow-hidden bg-[#181512] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9a743b]"
+        className="group relative block w-full aspect-[16/9] max-h-[340px] overflow-hidden bg-[#181512] cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5948ca]"
       >
         <ResilientSceneImage
           scene={scene}
@@ -194,13 +189,13 @@ export function PassageSceneInlinePlate({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent"
         />
-        <span className="no-print absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-[#141210]/80 backdrop-blur-md border border-white/18 px-2.5 py-1 text-[11px] font-medium text-[#f4efe6] opacity-90 group-hover:opacity-100 transition-opacity">
-          <Maximize2 className="h-3 w-3 text-[#e2c287]" aria-hidden="true" />
+        <span className="no-print absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-[#090e1d]/80 backdrop-blur-md border border-white/18 px-2.5 py-1 text-[11px] font-medium text-[#eef2ff] opacity-90 group-hover:opacity-100 transition-opacity">
+          <Maximize2 className="h-3 w-3 text-[#b7b0ff]" aria-hidden="true" />
           <span>{locale === "ml" ? "വിശദമായി കാണുക" : "Inspect Scene"}</span>
         </span>
       </button>
 
-      <figcaption className="px-3.5 py-3 sm:px-4 sm:py-3.5 border-t border-[#1b1815]/10 dark:border-white/10 space-y-1.5">
+      <figcaption className="px-3.5 py-3 sm:px-4 sm:py-3.5 border-t border-[#19223c]/10 dark:border-white/10 space-y-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${bookTheme.eyebrowTextClass}`}>
             {locale === "ml"
@@ -210,14 +205,14 @@ export function PassageSceneInlinePlate({
           <button
             type="button"
             onClick={() => onInspectScene(scene)}
-            className="no-print text-[11px] font-semibold text-[#8a632b] dark:text-[#e2c287] hover:underline cursor-pointer shrink-0"
+            className="no-print text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer shrink-0"
           >
             {locale === "ml" ? "അർത്ഥവും പ്രതീകങ്ങളും →" : "Meaning & Symbols →"}
           </button>
         </div>
 
         <h3
-          className={`font-display text-lg sm:text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] ${
+          className={`font-display text-lg sm:text-xl font-bold text-[#19223c] dark:text-[#eef2ff] ${
             locale === "ml" ? "leading-normal" : "leading-snug"
           }`}
         >
@@ -278,11 +273,11 @@ export function PassageSceneLightbox({
       onClick={onClose}
     >
       <div
-        className="relative flex flex-col w-full max-w-4xl max-h-[92vh] rounded-[22px] border border-[#1b1815]/20 dark:border-white/15 bg-[#faf7f2] dark:bg-[#161411] text-[#1b1815] dark:text-[#f4efe6] shadow-2xl overflow-hidden"
+        className="relative flex flex-col w-full max-w-4xl max-h-[92vh] rounded-[22px] border border-[#19223c]/20 dark:border-white/15 bg-[#f6f7fc] dark:bg-[#161411] text-[#19223c] dark:text-[#eef2ff] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Top Utility Header */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 border-b border-[#1b1815]/10 dark:border-white/10">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 border-b border-[#19223c]/10 dark:border-white/10">
           <div className="min-w-0">
             <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] truncate ${bookTheme.eyebrowTextClass}`}>
               {locale === "ml"
@@ -297,7 +292,7 @@ export function PassageSceneLightbox({
               disabled={!onPrev}
               onClick={onPrev ?? undefined}
               aria-label={locale === "ml" ? "മുമ്പത്തെ ദൃശ്യം" : "Previous scene"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#1b1815]/12 dark:border-white/12 text-[#1b1815] dark:text-[#f4efe6] disabled:opacity-35 hover:border-[#9a743b] cursor-pointer transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#19223c]/12 dark:border-white/12 text-[#19223c] dark:text-[#eef2ff] disabled:opacity-35 hover:border-[#5948ca] cursor-pointer transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -306,7 +301,7 @@ export function PassageSceneLightbox({
               disabled={!onNext}
               onClick={onNext ?? undefined}
               aria-label={locale === "ml" ? "അടുത്ത ദൃശ്യം" : "Next scene"}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#1b1815]/12 dark:border-white/12 text-[#1b1815] dark:text-[#f4efe6] disabled:opacity-35 hover:border-[#9a743b] cursor-pointer transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#19223c]/12 dark:border-white/12 text-[#19223c] dark:text-[#eef2ff] disabled:opacity-35 hover:border-[#5948ca] cursor-pointer transition-colors"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -315,7 +310,7 @@ export function PassageSceneLightbox({
               data-testid="passage-scene-lightbox-close"
               onClick={onClose}
               aria-label={locale === "ml" ? "അടയ്ക്കുക" : "Close scene view"}
-              className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#574f46] dark:text-[#c7bfb4] hover:bg-[#1b1815]/8 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#56647e] dark:text-[#b0bed8] hover:bg-[#19223c]/8 dark:hover:bg-white/10 cursor-pointer transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -323,14 +318,14 @@ export function PassageSceneLightbox({
         </div>
 
         {/* High-res Artwork Plate */}
-        <div className="shrink-0 relative aspect-[16/9] max-h-[42vh] w-full overflow-hidden bg-[#12100e]">
+        <div className="shrink-0 relative aspect-[16/9] max-h-[42vh] w-full overflow-hidden bg-[#090e1d]">
           <ResilientSceneImage scene={scene} locale={locale} />
         </div>
 
         {/* Scrollable Curatorial Meaning & Symbol Breakdown */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:px-6 sm:py-4 space-y-3.5">
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8a632b] dark:text-[#d4b47b]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
               {locale === "ml" ? scene.kickerMl : scene.kickerEn}
             </p>
             <h2
@@ -346,24 +341,24 @@ export function PassageSceneLightbox({
             </p>
           </div>
 
-          <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 grid gap-4 md:grid-cols-2">
+          <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-3 grid gap-4 md:grid-cols-2">
             <div className="space-y-1">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#56647e] dark:text-[#b0bed8]">
                 {locale === "ml" ? "വേദഭാഗത്തിന്റെ അർത്ഥം" : "What This Passage Means"}
               </h3>
-              <p className="text-xs sm:text-[13px] text-[#3d352d] dark:text-[#cfc7bc] leading-relaxed">
+              <p className="text-xs sm:text-[13px] text-[#3d352d] dark:text-[#b0bed8] leading-relaxed">
                 {locale === "ml" ? scene.meaningDetailMl : scene.meaningDetailEn}
               </p>
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#56647e] dark:text-[#b0bed8]">
                 {locale === "ml" ? "ചിത്രത്തിലെ പ്രധാന സൂചനകൾ" : "Imagery & Visual Symbols"}
               </h3>
-              <ul className="space-y-1 text-xs sm:text-[13px] text-[#3d352d] dark:text-[#cfc7bc]">
+              <ul className="space-y-1 text-xs sm:text-[13px] text-[#3d352d] dark:text-[#b0bed8]">
                 {symbols.map((sym, idx) => (
                   <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#9a743b] dark:bg-[#d4b47b] shrink-0" />
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5948ca] dark:bg-[#b7b0ff] shrink-0" />
                     <span>{sym}</span>
                   </li>
                 ))}
@@ -373,8 +368,8 @@ export function PassageSceneLightbox({
         </div>
 
         {/* Pinned Bottom Action Bar */}
-        <div className="shrink-0 px-4 py-3 sm:px-6 border-t border-[#1b1815]/10 dark:border-white/10 bg-[#f4efe5]/80 dark:bg-[#1b1814]/90 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+        <div className="shrink-0 px-4 py-3 sm:px-6 border-t border-[#19223c]/10 dark:border-white/10 bg-[#f4efe5]/80 dark:bg-[#1b1814]/90 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-[#56647e] dark:text-[#b0bed8]">
             {locale === "ml"
               ? `വാക്യങ്ങൾ ${scene.startVerse} മുതൽ ${scene.endVerse} വരെ`
               : `Covers verses ${scene.startVerse} through ${scene.endVerse}`}

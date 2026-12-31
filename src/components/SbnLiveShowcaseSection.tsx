@@ -287,7 +287,7 @@ export function SbnLiveShowcaseSection({
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.05 }}
         transition={{ duration: 0.5, ease: ARCHIVE_EASE }}
-        className="relative overflow-hidden rounded-[28px] border border-[#d4b47b]/30 bg-[#0b0907] text-[#f4efe6] shadow-[0_36px_80px_-28px_rgba(10,8,6,0.82)]"
+        className="relative overflow-hidden rounded-[28px] border border-[#81e3ff]/30 bg-[#070d20] text-[#f5f8ff] shadow-[0_36px_80px_-28px_rgba(10,8,6,0.82)]"
       >
         {/* Layered Sanctuary Atmosphere: Architectural Photo + Grid + Volumetric Beams */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -300,66 +300,31 @@ export function SbnLiveShowcaseSection({
             className="h-full w-full object-cover object-center opacity-24 explore-ken-burns"
           />
           <div className="sbn-stage-grid absolute inset-0 opacity-60" />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0b0907]/92 via-[#0e0b08]/88 to-[#090705]/96" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#070d20]/92 via-[#091129]/88 to-[#080e20]/96" />
           <div
             className="sbn-beam-drift absolute -top-28 left-[14%] h-[135%] w-[44%]"
             style={{
               background:
-                "radial-gradient(ellipse 58% 68% at 50% 8%, rgba(212,180,123,0.22) 0%, rgba(212,180,123,0.07) 45%, transparent 78%)",
+                "radial-gradient(ellipse 58% 68% at 50% 8%, rgba(129,227,255,0.22) 0%, rgba(129,227,255,0.07) 45%, transparent 78%)",
             }}
           />
           <div
             className="sbn-spotlight-sweep absolute -top-24 right-[8%] h-[120%] w-[36%]"
             style={{
               background:
-                "radial-gradient(ellipse 55% 65% at 50% 10%, rgba(235,198,130,0.14) 0%, rgba(212,180,123,0.04) 48%, transparent 76%)",
+                "radial-gradient(ellipse 55% 65% at 50% 10%, rgba(235,198,130,0.14) 0%, rgba(129,227,255,0.04) 48%, transparent 76%)",
             }}
           />
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#d4b47b]/65 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#d4b47b]/30 to-transparent" />
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#81e3ff]/65 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#81e3ff]/30 to-transparent" />
         </div>
 
         <div className="relative z-10 p-5 sm:p-7 lg:p-9 space-y-6 lg:space-y-8">
           {/* BAND A — Centered Command Hero Header + Action Launch Dock */}
           <div className="flex flex-col items-center text-center space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#d4b47b]">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#81e3ff]">
               <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{isMl ? "സഭാ പ്രൊജക്ഷൻ സ്റ്റുഡിയോ" : "SBN Live Projection Studio"}</span>
-            </div>
-
-            <h2
-              className={`font-display font-bold tracking-[-0.025em] text-[#faf6ef] leading-[1.06] text-balance ${
-                isMl ? "scripture-serif-ml text-3xl sm:text-4xl lg:text-5xl" : "text-3xl sm:text-4xl lg:text-[2.95rem]"
-              }`}
-            >
-              {isMl
-                ? "എല്ലാ സ്ക്രീനിലും തിരുവെഴുത്തും ആരാധനയും."
-                : "Project Scripture & Worship on Every Screen."}
-            </h2>
-
-            <p className="text-sm sm:text-[15px] text-[#d4cbc0] leading-relaxed max-w-2xl">
-              {isMl
-                ? "പ്രേക്ഷകർ, സ്റ്റേജ് മോണിറ്റർ, OBS ലൈവ് സ്ട്രീം, ഫോൺ റിമോട്ട് എന്നിവ ഒരേ സമയം നിയന്ത്രിക്കാനുള്ള ആധുനിക മലയാളം-ഇംഗ്ലീഷ് പ്രൊജക്ഷൻ കൺസോൾ."
-                : "Switch seamlessly between Audience Hall, Stage Monitor, OBS broadcast overlays, and Phone Remote with live bilingual lyrics, Core verse pinning, and instant safety controls."}
-            </p>
-
-            {/* Unboxed Tabular Spec Strip */}
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono-tabular text-[11px] text-[#c2b6a6]">
-              <span className="whitespace-nowrap">
-                {isMl ? "66 ബൈബിൾ പുസ്തകങ്ങൾ" : "66 Bible Books"}
-              </span>
-              <span aria-hidden="true" className="text-[#6d6255]">·</span>
-              <span className="whitespace-nowrap">
-                {isMl ? "4,936 ഗാനങ്ങൾ" : "4,936 Worship Songs"}
-              </span>
-              <span aria-hidden="true" className="text-[#6d6255]">·</span>
-              <span className="whitespace-nowrap">
-                {isMl ? "3 ഔട്ട്പുട്ട് സ്ക്രീനുകൾ" : "3 Synced Outputs"}
-              </span>
-              <span aria-hidden="true" className="text-[#6d6255]">·</span>
-              <span className="whitespace-nowrap">
-                {isMl ? "ഫോൺ റിമോട്ട്" : "Phone Remote"}
-              </span>
             </div>
 
             {/* Action Launch Dock */}
@@ -368,10 +333,10 @@ export function SbnLiveShowcaseSection({
                 type="button"
                 data-testid="sbn-live-home-open-btn"
                 onClick={() => onOpenSbnLive("cues")}
-                className="sbn-btn-sheen inline-flex items-center gap-2.5 rounded-full bg-[#d4b47b] pl-5 pr-2 py-2 text-xs sm:text-sm font-bold text-[#14100b] shadow-[0_12px_32px_-10px_rgba(212,180,123,0.72)] hover:bg-[#e5c997] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4b47b]"
+                className="sbn-btn-sheen inline-flex items-center gap-2.5 rounded-full bg-[#81e3ff] pl-5 pr-2 py-2 text-xs sm:text-sm font-bold text-[#0e1734] shadow-[0_12px_32px_-10px_rgba(129,227,255,0.72)] hover:bg-[#bfbcff] whitespace-nowrap shrink-0 cursor-pointer transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#81e3ff]"
               >
                 <span>{isMl ? "SBN ലൈവ് തുറക്കുക" : "Open SBN Live"}</span>
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#14100b] text-[#d4b47b]">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0e1734] text-[#81e3ff]">
                   <MonitorPlay className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </button>
@@ -380,9 +345,9 @@ export function SbnLiveShowcaseSection({
                 type="button"
                 data-testid="sbn-live-home-bible-btn"
                 onClick={() => onOpenSbnLive("bible")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f4efe6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/14 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f5f8ff] hover:border-[#81e3ff]/75 hover:bg-[#81e3ff]/14 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <BookOpen className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <BookOpen className="h-3.5 w-3.5 text-[#81e3ff]" aria-hidden="true" />
                 <span>{isMl ? "ബൈബിൾ" : "Project Bible"}</span>
               </button>
 
@@ -390,9 +355,9 @@ export function SbnLiveShowcaseSection({
                 type="button"
                 data-testid="sbn-live-home-songs-btn"
                 onClick={() => onOpenSbnLive("songs")}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f4efe6] hover:border-[#d4b47b]/75 hover:bg-[#d4b47b]/14 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-[#f5f8ff] hover:border-[#81e3ff]/75 hover:bg-[#81e3ff]/14 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <Music className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <Music className="h-3.5 w-3.5 text-[#81e3ff]" aria-hidden="true" />
                 <span>{isMl ? "ഗാനങ്ങൾ" : "Project Songs"}</span>
               </button>
 
@@ -401,11 +366,11 @@ export function SbnLiveShowcaseSection({
                 onClick={() => handleSelectMode("broadcast")}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   outputMode === "broadcast"
-                    ? "border-[#d4b47b] bg-[#d4b47b]/18 text-[#f2d7a4]"
-                    : "border-white/15 bg-white/[0.04] text-[#e6dfd3] hover:border-[#d4b47b]/60"
+                    ? "border-[#81e3ff] bg-[#81e3ff]/18 text-[#a9efff]"
+                    : "border-white/15 bg-white/[0.04] text-[#e3e7ff] hover:border-[#81e3ff]/60"
                 }`}
               >
-                <Cast className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <Cast className="h-3.5 w-3.5 text-[#81e3ff]" aria-hidden="true" />
                 <span>{isMl ? "OBS പ്രിവ്യൂ" : "OBS Preview"}</span>
               </button>
 
@@ -414,11 +379,11 @@ export function SbnLiveShowcaseSection({
                 onClick={() => handleSelectMode("remote")}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   outputMode === "remote"
-                    ? "border-[#d4b47b] bg-[#d4b47b]/18 text-[#f2d7a4]"
-                    : "border-white/15 bg-white/[0.04] text-[#e6dfd3] hover:border-[#d4b47b]/60"
+                    ? "border-[#81e3ff] bg-[#81e3ff]/18 text-[#a9efff]"
+                    : "border-white/15 bg-white/[0.04] text-[#e3e7ff] hover:border-[#81e3ff]/60"
                 }`}
               >
-                <Smartphone className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                <Smartphone className="h-3.5 w-3.5 text-[#81e3ff]" aria-hidden="true" />
                 <span>{isMl ? "റിമോട്ട്" : "Remote Demo"}</span>
               </button>
             </div>
@@ -427,7 +392,7 @@ export function SbnLiveShowcaseSection({
           {/* BAND B — Main Interactive Stage Console (8-Col Cinema Monitor + 4-Col Booth Rack) */}
           <div className="grid gap-4 lg:gap-5 lg:grid-cols-12 items-stretch min-w-0">
             {/* Left 8-Col Live Screen Viewport */}
-            <div className="lg:col-span-8 min-w-0 w-full flex flex-col justify-between gap-3 rounded-2xl border border-[#d4b47b]/25 bg-[#090806]/96 p-3 sm:p-4 shadow-[0_28px_60px_-22px_rgba(0,0,0,0.88)]">
+            <div className="lg:col-span-8 min-w-0 w-full flex flex-col justify-between gap-3 rounded-2xl border border-[#81e3ff]/25 bg-[#090e20]/96 p-3 sm:p-4 shadow-[0_28px_60px_-22px_rgba(0,0,0,0.88)]">
               {/* Top Console Bar: Mode Switch Tabs + Counter */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 min-w-0">
                 <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 w-full sm:w-auto min-w-0 max-w-full">
@@ -439,14 +404,14 @@ export function SbnLiveShowcaseSection({
                         type="button"
                         onClick={() => handleSelectMode(id)}
                         className={`relative inline-flex items-center justify-center sm:justify-start gap-1.5 rounded-lg px-2.5 py-2 sm:py-1.5 text-[11px] font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
-                          active ? "text-[#14100b]" : "text-zinc-400 hover:text-zinc-100 bg-white/[0.03] sm:bg-transparent"
+                          active ? "text-[#0e1734]" : "text-zinc-400 hover:text-zinc-100 bg-white/[0.03] sm:bg-transparent"
                         }`}
                       >
                         {active && (
                           <motion.span
                             layoutId="sbn-showcase-mode-pill"
                             transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                            className="absolute inset-0 rounded-lg bg-[#d4b47b]"
+                            className="absolute inset-0 rounded-lg bg-[#81e3ff]"
                           />
                         )}
                         <Icon className="relative z-10 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -457,7 +422,7 @@ export function SbnLiveShowcaseSection({
                 </div>
 
                 <div className="flex items-center gap-2 text-[11px] font-mono-tabular text-zinc-400">
-                  <span className="text-[#d4b47b] font-semibold tabular-nums">
+                  <span className="text-[#81e3ff] font-semibold tabular-nums">
                     {formatShowcaseCounter(slideIndex)}
                   </span>
                   <span aria-hidden="true" className="text-zinc-700">·</span>
@@ -519,10 +484,10 @@ export function SbnLiveShowcaseSection({
 
                 {/* Framing Reticle Corners */}
                 <div className="pointer-events-none absolute inset-3" aria-hidden="true">
-                  <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-[#d4b47b]/45" />
-                  <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-[#d4b47b]/45" />
-                  <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-[#d4b47b]/45" />
-                  <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-[#d4b47b]/45" />
+                  <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-[#81e3ff]/45" />
+                  <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-[#81e3ff]/45" />
+                  <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-[#81e3ff]/45" />
+                  <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-[#81e3ff]/45" />
                 </div>
 
                 {/* Auto-Play Progress Sweep Bar */}
@@ -530,7 +495,7 @@ export function SbnLiveShowcaseSection({
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-white/10 overflow-hidden z-20">
                     <div
                       key={`prog-${slideIndex}`}
-                      className="sbn-progress-fill h-full w-full bg-[#d4b47b]"
+                      className="sbn-progress-fill h-full w-full bg-[#81e3ff]"
                     />
                   </div>
                 )}
@@ -556,7 +521,7 @@ export function SbnLiveShowcaseSection({
                       transition={{ duration: 0.3, ease: ARCHIVE_EASE }}
                       className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center"
                     >
-                      <div className="h-16 w-16 sm:h-20 sm:w-20 overflow-hidden rounded-2xl border border-[#d4b47b]/55 bg-[#120f0c] shadow-2xl">
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 overflow-hidden rounded-2xl border border-[#81e3ff]/55 bg-[#120f0c] shadow-2xl">
                         <img
                           src={sbnBibleLogoImg}
                           alt="SBN Live Church Logo"
@@ -565,10 +530,10 @@ export function SbnLiveShowcaseSection({
                         />
                       </div>
                       <div className="space-y-0.5">
-                        <p className="font-display text-sm sm:text-base font-bold text-[#faf6ef] tracking-wide">
+                        <p className="font-display text-sm sm:text-base font-bold text-[#eef5ff] tracking-wide">
                           MCC Athinilam
                         </p>
-                        <p className="text-[11px] text-[#d4b47b]">
+                        <p className="text-[11px] text-[#81e3ff]">
                           {isMl ? "ആരാധനയിലേക്ക് സ്വാഗതം" : "Welcome to Worship"}
                         </p>
                       </div>
@@ -583,7 +548,7 @@ export function SbnLiveShowcaseSection({
                       className="absolute inset-0 flex flex-col justify-between p-4 sm:p-7 lg:p-9"
                     >
                       <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
-                        <span className="font-mono-tabular text-[#d4b47b]/90 font-semibold tracking-wider uppercase">
+                        <span className="font-mono-tabular text-[#81e3ff]/90 font-semibold tracking-wider uppercase">
                           {activeSlide.kind === "scripture"
                             ? isMl
                               ? "വചനം"
@@ -593,8 +558,8 @@ export function SbnLiveShowcaseSection({
                               : "Worship"}
                         </span>
                         {isCurrentPinned && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#f2d7a4]">
-                            <Pin className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#a9efff]">
+                            <Pin className="h-3 w-3 text-[#81e3ff]" aria-hidden="true" />
                             <span>{isMl ? "കോർ" : "Core Subject"}</span>
                           </span>
                         )}
@@ -606,11 +571,11 @@ export function SbnLiveShowcaseSection({
                         </div>
                       ) : (
                         <div className="space-y-1.5 sm:space-y-2.5 text-center max-w-2xl mx-auto">
-                          <p className="font-serif-en text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#e6c98e]">
+                          <p className="font-serif-en text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#99ddff]">
                             {displayRef}
                           </p>
                           <p
-                            className={`scripture-ml whitespace-pre-line font-semibold text-[#faf6ef] leading-snug sm:leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] ${scaleClass.primary}`}
+                            className={`scripture-ml whitespace-pre-line font-semibold text-[#eef5ff] leading-snug sm:leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.88)] ${scaleClass.primary}`}
                           >
                             {activeSlide.verseNum ? `${activeSlide.verseNum} ` : ""}
                             {resolvedLines.primary}
@@ -627,7 +592,7 @@ export function SbnLiveShowcaseSection({
 
                       <div className="flex items-center justify-between text-[9px] sm:text-[11px] text-[#e0d7c9]/80">
                         <span className="font-mono-tabular">{activeSlide.versionLabel}</span>
-                        <span className="font-medium text-[#d4b47b]">MCC Athinilam</span>
+                        <span className="font-medium text-[#81e3ff]">MCC Athinilam</span>
                       </div>
                     </motion.div>
                   ) : outputMode === "stage" ? (
@@ -640,7 +605,7 @@ export function SbnLiveShowcaseSection({
                       className="absolute inset-0 flex flex-col justify-between bg-[#070709]/92 p-5 sm:p-7"
                     >
                       <div className="flex items-center justify-between border-b border-white/[0.1] pb-2 text-[11px] font-mono-tabular">
-                        <span className="text-[#d4b47b] font-semibold">
+                        <span className="text-[#81e3ff] font-semibold">
                           STAGE MONITOR · {displayRef}
                         </span>
                         <span className="text-emerald-300 font-semibold tabular-nums">
@@ -683,8 +648,8 @@ export function SbnLiveShowcaseSection({
                       transition={{ duration: 0.28 }}
                       className="absolute inset-0 flex flex-col justify-end p-4 sm:p-6"
                     >
-                      <div className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-black/78 border border-white/15 px-2.5 py-1 text-[10px] font-mono-tabular uppercase tracking-[0.14em] text-[#f4efe6]">
-                        <Cast className="h-3 w-3 text-[#d4b47b]" aria-hidden="true" />
+                      <div className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-black/78 border border-white/15 px-2.5 py-1 text-[10px] font-mono-tabular uppercase tracking-[0.14em] text-[#f5f8ff]">
+                        <Cast className="h-3 w-3 text-[#81e3ff]" aria-hidden="true" />
                         <span>
                           {broadcastTheme === "chroma"
                             ? "Chroma Key Feed"
@@ -700,17 +665,17 @@ export function SbnLiveShowcaseSection({
                             broadcastTheme === "chroma"
                               ? "border border-white/20 bg-black/88"
                               : broadcastTheme === "glass"
-                                ? "border border-[#d4b47b]/30 bg-[#0d0b09]/76"
-                                : "border border-[#d4b47b]/45 bg-[#0d0b09]/94"
+                                ? "border border-[#81e3ff]/30 bg-[#081128]/76"
+                                : "border border-[#81e3ff]/45 bg-[#081128]/94"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d4b47b]">
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#81e3ff]">
                             <span>{displayRef}</span>
                             <span className="font-mono-tabular text-zinc-400">
                               {activeSlide.versionLabel}
                             </span>
                           </div>
-                          <p className="mt-1 scripture-ml text-xs sm:text-base font-semibold text-[#faf6ef] line-clamp-2">
+                          <p className="mt-1 scripture-ml text-xs sm:text-base font-semibold text-[#eef5ff] line-clamp-2">
                             {activeSlide.verseNum ? `${activeSlide.verseNum} ` : ""}
                             {resolvedLines.primary}
                           </p>
@@ -726,17 +691,17 @@ export function SbnLiveShowcaseSection({
                       transition={{ duration: 0.28, ease: ARCHIVE_EASE }}
                       className="absolute inset-0 flex items-center justify-center p-4"
                     >
-                      <div className="w-[220px] sm:w-[250px] rounded-[24px] border border-[#d4b47b]/55 bg-[#0e0d0b]/96 p-3.5 shadow-[0_28px_56px_-10px_rgba(0,0,0,0.92)] space-y-2.5">
+                      <div className="w-[220px] sm:w-[250px] rounded-[24px] border border-[#81e3ff]/55 bg-[#0e0d0b]/96 p-3.5 shadow-[0_28px_56px_-10px_rgba(0,0,0,0.92)] space-y-2.5">
                         <div className="flex items-center justify-between text-[10px] font-mono-tabular text-zinc-400">
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#d4b47b]">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#81e3ff]">
                             <Wifi className="h-3 w-3" aria-hidden="true" />
                             SBN Remote
                           </span>
                           <span className="tabular-nums">{formatShowcaseCounter(slideIndex)}</span>
                         </div>
                         <div className="rounded-lg border border-white/[0.08] bg-[#161411] p-2.5 space-y-1">
-                          <p className="text-[10px] font-semibold text-[#e6c98e]">{displayRef}</p>
-                          <p className="scripture-ml text-[11px] text-[#faf6ef] line-clamp-2 leading-snug">
+                          <p className="text-[10px] font-semibold text-[#99ddff]">{displayRef}</p>
+                          <p className="scripture-ml text-[11px] text-[#eef5ff] line-clamp-2 leading-snug">
                             {resolvedLines.primary}
                           </p>
                         </div>
@@ -744,14 +709,14 @@ export function SbnLiveShowcaseSection({
                           <button
                             type="button"
                             onClick={() => handleStepSlide(-1)}
-                            className="rounded-lg border border-white/15 bg-white/[0.06] py-1.5 text-zinc-100 hover:border-[#d4b47b]/60 cursor-pointer"
+                            className="rounded-lg border border-white/15 bg-white/[0.06] py-1.5 text-zinc-100 hover:border-[#81e3ff]/60 cursor-pointer"
                           >
                             ← {isMl ? "മുമ്പത്തെ" : "Prev"}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleStepSlide(1)}
-                            className="rounded-lg bg-[#d4b47b] py-1.5 text-[#14100b] hover:bg-[#e5c997] cursor-pointer"
+                            className="rounded-lg bg-[#81e3ff] py-1.5 text-[#0e1734] hover:bg-[#bfbcff] cursor-pointer"
                           >
                             {isMl ? "അടുത്തത്" : "Next"} →
                           </button>
@@ -767,14 +732,14 @@ export function SbnLiveShowcaseSection({
                           <button
                             type="button"
                             onClick={() => setStageState((s) => toggleShowcaseStageState(s, "clear"))}
-                            className="rounded-md border border-white/10 bg-black/60 py-1 text-zinc-300 hover:border-[#d4b47b]/50 cursor-pointer"
+                            className="rounded-md border border-white/10 bg-black/60 py-1 text-zinc-300 hover:border-[#81e3ff]/50 cursor-pointer"
                           >
                             Clear
                           </button>
                           <button
                             type="button"
                             onClick={() => setStageState((s) => toggleShowcaseStageState(s, "logo"))}
-                            className="rounded-md border border-white/10 bg-black/60 py-1 text-zinc-300 hover:border-[#d4b47b]/50 cursor-pointer"
+                            className="rounded-md border border-white/10 bg-black/60 py-1 text-zinc-300 hover:border-[#81e3ff]/50 cursor-pointer"
                           >
                             Logo
                           </button>
@@ -793,7 +758,7 @@ export function SbnLiveShowcaseSection({
                     data-testid="sbn-showcase-prev-btn"
                     aria-label="Previous preview slide"
                     onClick={() => handleStepSlide(-1)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:border-[#d4b47b]/60 hover:text-white cursor-pointer transition-colors"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:border-[#81e3ff]/60 hover:text-white cursor-pointer transition-colors"
                   >
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -802,7 +767,7 @@ export function SbnLiveShowcaseSection({
                     data-testid="sbn-showcase-next-btn"
                     aria-label="Next preview slide"
                     onClick={() => handleStepSlide(1)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:border-[#d4b47b]/60 hover:text-white cursor-pointer transition-colors"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:border-[#81e3ff]/60 hover:text-white cursor-pointer transition-colors"
                   >
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -813,7 +778,7 @@ export function SbnLiveShowcaseSection({
                     onClick={() => setAutoPlay((v) => !v)}
                     className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       autoPlay
-                        ? "border-[#d4b47b] bg-[#d4b47b]/18 text-[#f2d7a4]"
+                        ? "border-[#81e3ff] bg-[#81e3ff]/18 text-[#a9efff]"
                         : "border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white"
                     }`}
                   >
@@ -837,7 +802,7 @@ export function SbnLiveShowcaseSection({
                           onClick={() => setBroadcastTheme(theme.id)}
                           className={`rounded-md px-2 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                             broadcastTheme === theme.id
-                              ? "bg-[#d4b47b] text-[#14100b]"
+                              ? "bg-[#81e3ff] text-[#0e1734]"
                               : "text-zinc-400 hover:text-zinc-100"
                           }`}
                         >
@@ -851,7 +816,7 @@ export function SbnLiveShowcaseSection({
                         className="inline-flex items-center rounded-lg border border-white/[0.1] bg-white/[0.03] p-0.5 text-[10px]"
                         aria-label="Preview script language"
                       >
-                        <Languages className="h-3 w-3 text-[#d4b47b] mx-1.5 shrink-0" aria-hidden="true" />
+                        <Languages className="h-3 w-3 text-[#81e3ff] mx-1.5 shrink-0" aria-hidden="true" />
                         {SCRIPT_MODES.map((item) => (
                           <button
                             key={item.id}
@@ -860,7 +825,7 @@ export function SbnLiveShowcaseSection({
                             onClick={() => setScriptMode(item.id)}
                             className={`rounded-md px-2 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                               scriptMode === item.id
-                                ? "bg-[#d4b47b] text-[#14100b]"
+                                ? "bg-[#81e3ff] text-[#0e1734]"
                                 : "text-zinc-400 hover:text-zinc-100"
                             }`}
                           >
@@ -901,7 +866,7 @@ export function SbnLiveShowcaseSection({
             <div className="lg:col-span-4 min-w-0 flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.1] bg-[#100d0a]/94 p-4 sm:p-5">
               {/* 1. Safety & Live Cue Switches */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#d4b47b]">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#81e3ff]">
                   <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.14em]">
                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                     {isMl ? "സ്റ്റേജ് നിയന്ത്രണം" : "Booth Safety"}
@@ -931,7 +896,7 @@ export function SbnLiveShowcaseSection({
                     onClick={() => setStageState((s) => toggleShowcaseStageState(s, "clear"))}
                     className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       stageState === "clear"
-                        ? "border-[#d4b47b] bg-[#d4b47b]/20 text-[#f2d7a4]"
+                        ? "border-[#81e3ff] bg-[#81e3ff]/20 text-[#a9efff]"
                         : "border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-white/25"
                     }`}
                   >
@@ -944,7 +909,7 @@ export function SbnLiveShowcaseSection({
                     onClick={() => setStageState((s) => toggleShowcaseStageState(s, "logo"))}
                     className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       stageState === "logo"
-                        ? "border-[#d4b47b] bg-[#d4b47b]/20 text-[#f2d7a4]"
+                        ? "border-[#81e3ff] bg-[#81e3ff]/20 text-[#a9efff]"
                         : "border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-white/25"
                     }`}
                   >
@@ -958,11 +923,11 @@ export function SbnLiveShowcaseSection({
                     onClick={() => setPinnedIds((prev) => toggleShowcasePin(prev, activeSlide.id))}
                     className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       isCurrentPinned
-                        ? "border-[#d4b47b] bg-[#d4b47b]/20 text-[#f2d7a4]"
-                        : "border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-[#d4b47b]/60"
+                        ? "border-[#81e3ff] bg-[#81e3ff]/20 text-[#a9efff]"
+                        : "border-white/[0.1] bg-white/[0.03] text-zinc-200 hover:border-[#81e3ff]/60"
                     }`}
                   >
-                    <Pin className="h-3.5 w-3.5 text-[#d4b47b]" aria-hidden="true" />
+                    <Pin className="h-3.5 w-3.5 text-[#81e3ff]" aria-hidden="true" />
                     <span>{isCurrentPinned ? (isMl ? "പിൻ ചെയ്തു" : "Pinned") : isMl ? "പിൻ" : "Pin Core"}</span>
                   </button>
                 </div>
@@ -973,7 +938,7 @@ export function SbnLiveShowcaseSection({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
                   {isMl ? "ഡെമോ സ്ലൈഡുകൾ" : "Quick Cues"}
                   {pinnedSlides.length > 0 && (
-                    <span className="ml-2 text-[#d4b47b] font-mono-tabular">
+                    <span className="ml-2 text-[#81e3ff] font-mono-tabular">
                       ({pinnedSlides.length} core)
                     </span>
                   )}
@@ -989,15 +954,15 @@ export function SbnLiveShowcaseSection({
                         onClick={() => handleJumpToSlide(idx)}
                         className={`flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 text-left text-[11px] font-medium cursor-pointer transition-colors min-w-0 ${
                           active
-                            ? "border-[#d4b47b]/80 bg-[#d4b47b]/16 text-[#faf6ef]"
-                            : "border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:border-[#d4b47b]/40"
+                            ? "border-[#81e3ff]/80 bg-[#81e3ff]/16 text-[#eef5ff]"
+                            : "border-white/[0.08] bg-white/[0.025] text-zinc-300 hover:border-[#81e3ff]/40"
                         }`}
                       >
                         <span className="truncate">
                           {isMl ? slide.referenceMl : slide.referenceEn}
                         </span>
                         {pinned && (
-                          <Pin className="h-3 w-3 shrink-0 text-[#d4b47b]" aria-hidden="true" />
+                          <Pin className="h-3 w-3 shrink-0 text-[#81e3ff]" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -1023,7 +988,7 @@ export function SbnLiveShowcaseSection({
                         aria-label={isMl ? bp.labelMl : bp.labelEn}
                         className={`relative aspect-video overflow-hidden rounded-md border transition-all duration-200 cursor-pointer ${
                           active
-                            ? "border-[#d4b47b] ring-1 ring-[#d4b47b]/60 scale-[1.03]"
+                            ? "border-[#81e3ff] ring-1 ring-[#81e3ff]/60 scale-[1.03]"
                             : "border-white/15 opacity-72 hover:opacity-100 hover:border-white/40"
                         }`}
                       >
@@ -1043,7 +1008,7 @@ export function SbnLiveShowcaseSection({
               <button
                 type="button"
                 onClick={() => onOpenSbnLive("cues")}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#d4b47b]/45 bg-[#d4b47b]/12 px-4 py-2.5 text-xs font-bold text-[#f2d7a4] hover:bg-[#d4b47b] hover:text-[#14100b] cursor-pointer transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#81e3ff]/45 bg-[#81e3ff]/12 px-4 py-2.5 text-xs font-bold text-[#a9efff] hover:bg-[#81e3ff] hover:text-[#0e1734] cursor-pointer transition-colors"
               >
                 <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isMl ? "പൂർണ്ണ പ്രൊജക്ടർ സ്റ്റുഡിയോ" : "Enter Full Projector Studio"}</span>
@@ -1053,10 +1018,10 @@ export function SbnLiveShowcaseSection({
           </div>
 
           {/* Interactive SVG Signal Flow Diagram Strip (Click any node to switch live preview!) */}
-          <div className="rounded-2xl border border-white/[0.1] bg-[#0e0b08]/90 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="rounded-2xl border border-white/[0.1] bg-[#091129]/90 px-4 py-3.5 sm:px-5 sm:py-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="shrink-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#d4b47b]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#81e3ff]">
                   {isMl ? "തത്സമയ 3-സ്ക്രീൻ സിങ്ക്" : "Live Multi-Screen Flow"}
                 </p>
                 <p className="text-xs text-zinc-400 mt-0.5">
@@ -1071,7 +1036,7 @@ export function SbnLiveShowcaseSection({
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 110 24"
-                  className="hidden lg:block h-6 w-20 shrink-0 text-[#d4b47b]/65"
+                  className="hidden lg:block h-6 w-20 shrink-0 text-[#81e3ff]/65"
                 >
                   <line
                     x1="2"
@@ -1095,15 +1060,15 @@ export function SbnLiveShowcaseSection({
                       onClick={() => handleSelectMode(id)}
                       className={`group/node inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all duration-200 cursor-pointer min-w-0 ${
                         active
-                          ? "border-[#d4b47b]/85 bg-[#d4b47b]/16 text-[#faf6ef]"
-                          : "border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:border-[#d4b47b]/50 hover:bg-white/[0.06]"
+                          ? "border-[#81e3ff]/85 bg-[#81e3ff]/16 text-[#eef5ff]"
+                          : "border-white/[0.1] bg-white/[0.03] text-zinc-300 hover:border-[#81e3ff]/50 hover:bg-white/[0.06]"
                       }`}
                     >
                       <span
                         className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                           active
-                            ? "bg-[#d4b47b] text-[#14100b]"
-                            : "bg-white/[0.07] text-[#d4b47b]"
+                            ? "bg-[#81e3ff] text-[#0e1734]"
+                            : "bg-white/[0.07] text-[#81e3ff]"
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1129,7 +1094,7 @@ export function SbnLiveShowcaseSection({
             <button
               type="button"
               onClick={() => onOpenSbnLive("cues")}
-              className="explore-card-sheen group/card relative md:col-span-6 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#14110e] text-left cursor-pointer transition-colors hover:border-[#d4b47b]/60"
+              className="explore-card-sheen group/card relative md:col-span-6 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111b3a] text-left cursor-pointer transition-colors hover:border-[#81e3ff]/60"
             >
               <img
                 src={projectorHomeControlWallImg}
@@ -1143,21 +1108,21 @@ export function SbnLiveShowcaseSection({
                 className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/48 to-black/18"
               />
               <div className="relative z-10 h-full flex flex-col justify-between p-5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#d4b47b]/30 bg-[#1a150f]/90 text-[#e5c997]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#81e3ff]/30 bg-[#192447]/90 text-[#bfbcff]">
                   <MonitorPlay className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-bold text-[#faf6ef]">
+                    <h3 className="text-base font-bold text-[#eef5ff]">
                       {isMl ? "ലൈവ് ആരാധന ബൂത്ത്" : "Built for Live Sanctuary Booths"}
                     </h3>
-                    <p className="text-xs text-[#d4cbc0] mt-0.5">
+                    <p className="text-xs text-[#cedafb] mt-0.5">
                       {isMl
                         ? "അടിയന്തിര ബ്ലാക്ക്/ക്ലിയർ, ടൈമർ, അലർട്ട് ബാനറുകൾ, അൺഡൂ"
                         : "Instant Black/Clear safety, speaker timers, alerts, and 3-screen sync"}
                     </p>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#d4b47b] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#81e3ff] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
                 </div>
               </div>
             </button>
@@ -1166,7 +1131,7 @@ export function SbnLiveShowcaseSection({
             <button
               type="button"
               onClick={() => handleSelectMode("broadcast")}
-              className="explore-card-sheen group/card relative md:col-span-3 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#14110e] text-left cursor-pointer transition-colors hover:border-[#d4b47b]/60"
+              className="explore-card-sheen group/card relative md:col-span-3 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111b3a] text-left cursor-pointer transition-colors hover:border-[#81e3ff]/60"
             >
               <img
                 src={projectorHomeBroadcastDeskImg}
@@ -1180,19 +1145,19 @@ export function SbnLiveShowcaseSection({
                 className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/48 to-black/18"
               />
               <div className="relative z-10 h-full flex flex-col justify-between p-4 sm:p-5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#d4b47b]/30 bg-[#1a150f]/90 text-[#e5c997]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#81e3ff]/30 bg-[#192447]/90 text-[#bfbcff]">
                   <Layers className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="flex items-end justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-[#faf6ef]">
+                    <h3 className="text-sm font-bold text-[#eef5ff]">
                       {isMl ? "OBS ലൈവ് സ്ട്രീം" : "OBS & Livestream Ready"}
                     </h3>
-                    <p className="text-[11px] text-[#d4cbc0] mt-0.5">
+                    <p className="text-[11px] text-[#cedafb] mt-0.5">
                       {isMl ? "ലോവർ തേർഡ് & ക്രോമ ഗ്രീൻ" : "Lower-third & chroma key feeds"}
                     </p>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#d4b47b] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#81e3ff] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
                 </div>
               </div>
             </button>
@@ -1201,7 +1166,7 @@ export function SbnLiveShowcaseSection({
             <button
               type="button"
               onClick={() => onOpenSbnLive("bible")}
-              className="explore-card-sheen group/card relative md:col-span-3 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#14110e] text-left cursor-pointer transition-colors hover:border-[#d4b47b]/60"
+              className="explore-card-sheen group/card relative md:col-span-3 h-44 sm:h-48 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111b3a] text-left cursor-pointer transition-colors hover:border-[#81e3ff]/60"
             >
               <img
                 src={projectorHomeStageHorizonImg}
@@ -1215,19 +1180,19 @@ export function SbnLiveShowcaseSection({
                 className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/44 to-black/18"
               />
               <div className="relative z-10 h-full flex flex-col justify-between p-4 sm:p-5">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#d4b47b]/30 bg-[#1a150f]/90 text-[#e5c997]">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#81e3ff]/30 bg-[#192447]/90 text-[#bfbcff]">
                   <History className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="flex items-end justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-[#faf6ef]">
+                    <h3 className="text-sm font-bold text-[#eef5ff]">
                       {isMl ? "സമീപ വാക്യങ്ങൾ" : "Core & Recent Verses"}
                     </h3>
-                    <p className="text-[11px] text-[#d4cbc0] mt-0.5">
+                    <p className="text-[11px] text-[#cedafb] mt-0.5">
                       {isMl ? "പ്രധാന വാക്യങ്ങൾ പിൻ ചെയ്യാം" : "Pin anchor verses for 1-tap return"}
                     </p>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#d4b47b] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#81e3ff] transition-transform group-hover/card:translate-x-1" aria-hidden="true" />
                 </div>
               </div>
             </button>

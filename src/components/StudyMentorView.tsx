@@ -1,3 +1,11 @@
+import "./mentor.css";
+import well from "../assets/images/gallery_samaritan_well_jar_1794945020216.jpg";
+import harp from "../assets/images/char_king_david_harp_1794761048316.jpg";
+import city from "../assets/images/place_jerusalem_courtyard_1794744525484.jpg";
+import scroll from "../assets/images/pattern_covenant_scroll_1794939188746.jpg";
+import hills from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
+import lake from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
+import { UserRound, MapPin, Tags, MessageCircleQuestion, NotebookPen, ArrowUpRight, Languages } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { CanonBook, Locale, StudyResult } from "../types/bible";
@@ -44,7 +52,7 @@ interface Props {
   locale: Locale;
   initialRef?: string;
   initialTranslation?: string;
-  onOpenBibleRef: (bookSlug: string, chapter: number) => void;
+  onOpenBibleRef: (bookSlug: string, chapter: number, verse?: number) => void;
 }
 
 type PickerStep = "book" | "chapter" | "verse";
@@ -54,6 +62,7 @@ const studyClientCache = createPersistentAiCache<StudyResult>("study-mentor-v2",
 
 export function StudyMentorView({
   locale,
+  onOpenBibleRef,
   initialRef = "JHN.4.14",
   initialTranslation = "ml-irvmal",
 }: Props) {
@@ -141,7 +150,7 @@ export function StudyMentorView({
       setQueryOrRef(initialRef);
     }
     setPickerOpen(false);
-  }, [initialRef, locale]);
+  }, [initialRef]);
 
   // Close expandable 3-in-1 grid on click outside or Escape
   useEffect(() => {
@@ -301,7 +310,8 @@ export function StudyMentorView({
     queryOrRef?: string;
   }) {
     const activeMode = overrides?.entryType ?? entryType;
-    const rawInput = overrides?.queryOrRef ?? queryOrRef;
+    const rawInput = overrides?.queryOrRef ?? (entryType === "passage"
+      ? formatPassageApiQuery(selectedBook, selectedChapter, verseSelection) : queryOrRef);
     const apiQuery = resolveSubmitQuery(activeMode, rawInput);
     if (!apiQuery) return;
     setError(null);
@@ -466,7 +476,7 @@ export function StudyMentorView({
   }
 
   async function handleSaveToLibrary() {
-    if (!study) return;
+    if (!study || saved || isStreaming) return;
     await offlineDb.savedStudies.add({
       title: study.title,
       passageOrTopic: study.passageOrTopic,
@@ -499,275 +509,82 @@ export function StudyMentorView({
     setPickerOpen(false);
   }
 
-  function launchPathway(pathway: CuratedStudyPathway) {
-    setEntryType(pathway.entryType);
-    if (pathway.entryType === "passage") {
-      const parsed = parsePassageRefOrRange(pathway.queryOrRef, CANON_66);
-      if (parsed) {
-        applyPassageSelection(parsed.book.id, parsed.chapter, parsed.selection);
-        void runStudyGeneration({
-          entryType: "passage",
-          queryOrRef: formatPassageDisplay(parsed.book, parsed.chapter, parsed.selection, locale),
-        });
-        return;
-      }
-    }
-    setQueryOrRef(pathway.queryOrRef);
+  const ml = locale === "ml";
+  const icons = {passage:BookOpen, character:UserRound, place:MapPin, topic:Tags, question:MessageCircleQuestion};
+  const images = [well, harp, city, scroll, hills, lake];
+  const [excerpt, setExcerpt] = useState("");
+  const passage = formatPassageDisplay(selectedBook,selectedChapter,verseSelection,locale);
+  const edition = TRANSLATIONS.find(t => t.id === translationId);
+  const firstVerse = verseSelection.mode === "range" ? verseSelection.start : verseSelection.mode === "single" ? verseSelection.verse : 1;
+  useEffect(() => {
+    if (entryType !== "passage") return;
+    let current = true;
+    setExcerpt("");
+    fetchBibleChapterOfflineAware(selectedBook.slug,selectedChapter,[translationId]).then(data => {
+      if (!current) return;
+      const verses = data.translations?.[translationId]?.verses || [];
+      setExcerpt(verses.filter(v => isVerseInSelection(v.verse,verseSelection)).slice(0,3).map(v => v.text).join(" ") || "—");
+    }).catch(() => { if(current) setExcerpt("—"); });
+    return () => {current = false;};
+  },[selectedBook,selectedChapter,verseSelection,translationId,entryType]);
+
+  function chooseGuide(path: CuratedStudyPathway) {
+    setEntryType(path.entryType);
+    setError(null);
     setPickerOpen(false);
-    void runStudyGeneration({
-      entryType: pathway.entryType,
-      queryOrRef: pathway.queryOrRef,
-    });
+    if (path.entryType === "passage") applyQuickPreset(path.queryOrRef);
+    else setQueryOrRef(path.queryOrRef);
+    window.scrollTo({top:0,behavior:"smooth"});
   }
 
-  const activeModeTheme = STUDY_MODE_THEMES[entryType];
-
   return (
-    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
-      {/* Study Request Studio — Jewel-Toned Archival Atelier */}
-      <section className="no-print relative overflow-hidden rounded-[22px] sm:rounded-[26px] bg-gradient-to-br from-[#1f1a16] via-[#1c232d] to-[#18211c] text-[#f4efe6] border border-[#d4b47b]/22 p-4 sm:p-6 space-y-3.5 shadow-[0_20px_46px_-20px_rgba(20,24,30,0.5)]">
-        {/* Ambient Mode Illumination Wash */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-          style={{ backgroundImage: activeModeTheme.ambientGlow }}
-        />
-
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-white/12 pb-3">
-          <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#d4b47b]">
-              {locale === "ml"
-                ? "ആഴമേറിയ ബൈബിൾ ഗവേഷണ വേദി"
-                : "Inductive Study Studio · EN & ML"}
-            </p>
-            <h1 className="font-display text-xl sm:text-3xl font-bold text-[#f7f2e9] tracking-tight text-balance">
-              {copy.title}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#cfc7ba] leading-relaxed max-w-2xl">
-              {copy.subtitle}
-            </p>
-          </div>
-
-          <div className="inline-flex items-center gap-0.5 self-start rounded-full border border-white/15 bg-[#111419]/65 p-0.5 text-xs shrink-0">
-            {(
-              [
-                { id: "comprehensive", label: locale === "ml" ? "വിശദമായത്" : "Detailed" },
-                { id: "concise", label: locale === "ml" ? "ലളിതം" : "Quick" },
-              ] as const
-            ).map((opt) => {
-              const active = depth === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setDepth(opt.id)}
-                  className={`relative rounded-full px-3 py-1 font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                    active ? "text-[#1b1815]" : "text-[#d6cec2] hover:text-white"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="studyDepthIndicator"
-                      transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#f3efe8] to-[#e4d9c5] shadow-xs"
-                    />
-                  )}
-                  <span className="relative z-10">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
+    <div className="mentor ark-home" lang={locale}>
+      <div className="ark-wrap">
+        <div className="mentor-banner no-print">
+          <h1><NotebookPen/>{copy.title}</h1>
         </div>
-
-        <form onSubmit={handleGenerate} className="relative z-10 space-y-3">
-          {/* Step 1: Jewel-Toned Study Mode Tabs */}
-          <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-2xl sm:rounded-full border border-white/12 bg-[#111419]/55 p-1 w-full sm:w-auto max-w-full">
-            {STUDY_MODE_LIST.map((tab) => {
-              const active = entryType === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
+        <div className="mentor-layout no-print">
+          <form onSubmit={handleGenerate} className="mentor-form">
+            <div className="mentor-modes">
+              {STUDY_MODE_LIST.map(tab => {
+                const Icon = icons[tab.id];
+                return <button key={tab.id} type="button" aria-pressed={entryType === tab.id}
                   onClick={() => {
+                    setPickerOpen(false);
+                    setError(null);
+                    if (tab.id === entryType) return;
                     setEntryType(tab.id);
-                    if (tab.id === "passage") {
-                      const smart = parsePassageRefOrRange(queryOrRef, CANON_66);
-                      if (smart) {
-                        setSelectedBookId(smart.book.id);
-                        setSelectedChapter(smart.chapter);
-                        setVerseSelection(smart.selection);
-                        setQueryOrRef(
-                          formatPassageDisplay(smart.book, smart.chapter, smart.selection, locale)
-                        );
-                      } else {
-                        applyPassageSelection(selectedBookId, selectedChapter, verseSelection);
-                      }
-                    } else {
-                      setPickerOpen(false);
-                      if (parsePassageRefOrRange(queryOrRef, CANON_66)) {
-                        setQueryOrRef("");
-                      }
-                    }
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                    active
-                      ? tab.activeTabClass
-                      : "text-[#d9d2c5] hover:bg-white/[0.1] hover:text-white"
-                  }`}
-                >
-                  {locale === "ml" ? tab.labelMl : tab.labelEn}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Step 2: Unified 3-in-1 Passage Bar (No Text Search) OR Topic/Question Input */}
-          <div ref={smartBarWrapperRef} className="space-y-2.5">
-            {entryType === "passage" ? (
-              <div className="grid grid-cols-12 items-stretch rounded-2xl border border-[#d4b47b]/25 bg-[#101419]/65 p-1.5 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => openGridAtStep("book")}
-                  aria-expanded={pickerOpen && pickerStep === "book"}
-                  className={`col-span-12 sm:col-span-5 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
-                    pickerOpen && pickerStep === "book"
-                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
-                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <span
-                      className={`block text-[11px] font-medium ${
-                        pickerOpen && pickerStep === "book"
-                          ? "text-[#1b1815]/75"
-                          : "text-[#c7a46b]"
-                      }`}
-                    >
-                      {locale === "ml" ? "പുസ്തകം" : "Book"}
-                    </span>
-                    <span className="block text-sm font-semibold truncate">
-                      {locale === "ml" ? selectedBook.nameMl : selectedBook.nameEn}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-                      pickerOpen && pickerStep === "book" ? "rotate-180" : "opacity-65"
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openGridAtStep("chapter")}
-                  aria-expanded={pickerOpen && pickerStep === "chapter"}
-                  className={`col-span-6 sm:col-span-3 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
-                    pickerOpen && pickerStep === "chapter"
-                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
-                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <span
-                      className={`block text-[11px] font-medium ${
-                        pickerOpen && pickerStep === "chapter"
-                          ? "text-[#1b1815]/75"
-                          : "text-[#85b2d9]"
-                      }`}
-                    >
-                      {locale === "ml" ? "അധ്യായം" : "Chapter"}
-                    </span>
-                    <span className="block font-mono-tabular text-sm font-semibold truncate">
-                      {selectedChapter}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-                      pickerOpen && pickerStep === "chapter" ? "rotate-180" : "opacity-65"
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openGridAtStep("verse")}
-                  aria-expanded={pickerOpen && pickerStep === "verse"}
-                  className={`col-span-6 sm:col-span-4 min-h-[48px] flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left cursor-pointer transition-all ${
-                    pickerOpen && pickerStep === "verse"
-                      ? "bg-gradient-to-r from-[#e2c287] to-[#c7a46b] text-[#1b1815] shadow-sm"
-                      : "bg-[#1a1f27]/85 text-[#f4efe6] hover:bg-[#242b35]"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <span
-                      className={`block text-[11px] font-medium ${
-                        pickerOpen && pickerStep === "verse"
-                          ? "text-[#1b1815]/75"
-                          : "text-[#8fbe96]"
-                      }`}
-                    >
-                      {locale === "ml"
-                        ? verseSelection.mode === "range"
-                          ? "വാക്യങ്ങൾ"
-                          : "വാക്യം"
-                        : verseSelection.mode === "range"
-                          ? "Verses"
-                          : "Verse"}
-                    </span>
-                    <span className="block font-mono-tabular text-sm font-semibold truncate">
-                      {formatVerseSelectionLabel(verseSelection, locale)}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-                      pickerOpen && pickerStep === "verse" ? "rotate-180" : "opacity-65"
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 rounded-2xl border border-white/14 bg-white/[0.06] px-3.5 py-1.5 focus-within:border-[#c7a46b] transition-colors">
-                <input
-                  type="text"
-                  value={queryOrRef}
-                  onChange={(e) => setQueryOrRef(e.target.value)}
-                  placeholder={
-                    entryType === "character"
-                      ? "e.g. David, Samaritan Woman, Paul..."
-                      : entryType === "place"
-                        ? "e.g. Jerusalem, Capernaum, Sinai..."
-                        : entryType === "topic"
-                          ? "e.g. Grace, Covenant, Faith..."
-                          : "Ask any question about the Bible..."
-                  }
-                  aria-label="Study query"
-                  className="w-full min-w-0 bg-transparent py-2 text-sm text-[#f4efe6] placeholder:text-[#a99f92] focus:outline-none"
-                  required
-                />
-                {queryOrRef && (
-                  <button
-                    type="button"
-                    onClick={() => setQueryOrRef("")}
-                    aria-label={locale === "ml" ? "മായ്ക്കുക" : "Clear input"}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#a99f92] hover:bg-white/[0.08] hover:text-white cursor-pointer shrink-0 transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            )}
-
+                    setQueryOrRef(tab.id === "passage" ? passage : "");
+                  }}><Icon/>{ml ? (tab.id === "passage" ? "വാക്യം" : tab.labelMl) : tab.labelEn}</button>;
+              })}
+            </div>
+            <div ref={smartBarWrapperRef}>
+              {entryType === "passage" ? (
+                <div className="mentor-pick">
+                  {(["book","chapter","verse"] as const).map((step,i) =>
+                    <button key={step} type="button" onClick={() => openGridAtStep(step)} aria-expanded={pickerOpen && pickerStep===step}>
+                      <small>{(ml ? ["പുസ്തകം","അധ്യായം","വാക്യം"] : ["Book","Chapter","Verse"])[i]}</small>
+                      <strong>{[ml ? selectedBook.nameMl : selectedBook.nameEn,selectedChapter,formatVerseSelectionLabel(verseSelection,locale)][i]}</strong>
+                      <ChevronDown/>
+                    </button>)}
+                </div>
+              ) : (
+                <div className="mentor-input">
+                  <input aria-label={ml ? "പഠന വിഷയം" : "Study query"} required value={queryOrRef}
+                    onChange={e => setQueryOrRef(e.target.value)}
+                    placeholder={ml ? {character:"ഉദാ. ദാവീദ്",place:"ഉദാ. യെരൂശലേം",topic:"ഉദാ. വിശ്വാസം",question:"ചോദ്യം എഴുതുക"}[entryType] : STUDY_MODE_THEMES[entryType].inputPlaceholder}/>
+                  {queryOrRef && <button type="button" aria-label={ml?"മായ്ക്കുക":"Clear"} onClick={()=>setQueryOrRef("")}><X/></button>}
+                </div>
+              )}
             {/* Expandable Auto-Advancing 3-Step Grid Drawer */}
             <AnimatePresence initial={false}>
               {entryType === "passage" && pickerOpen && (
-                <motion.div
+                <motion.div data-picker="true"
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                  className="rounded-2xl border border-white/12 bg-[#24201b] p-3 sm:p-4 space-y-3"
+                  className="rounded-2xl border border-white/12 bg-[#263354] p-3 sm:p-4 space-y-3"
                 >
                   {/* Drawer Header: Clickable Step Progress + Testament Filter */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
@@ -777,8 +594,8 @@ export function StudyMentorView({
                         onClick={() => setPickerStep("book")}
                         className={`rounded-lg px-2.5 py-1.5 font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                           pickerStep === "book"
-                            ? "bg-[#c7a46b]/20 text-[#d4b47b]"
-                            : "text-[#c7bfb4] hover:text-white"
+                            ? "bg-[#b7b0ff]/20 text-[#b7b0ff]"
+                            : "text-[#ccd4ec] hover:text-white"
                         }`}
                       >
                         1. {locale === "ml" ? selectedBook.nameMl : selectedBook.nameEn}
@@ -789,8 +606,8 @@ export function StudyMentorView({
                         onClick={() => setPickerStep("chapter")}
                         className={`rounded-lg px-2.5 py-1.5 font-semibold font-mono-tabular cursor-pointer transition-colors whitespace-nowrap ${
                           pickerStep === "chapter"
-                            ? "bg-[#c7a46b]/20 text-[#d4b47b]"
-                            : "text-[#c7bfb4] hover:text-white"
+                            ? "bg-[#b7b0ff]/20 text-[#b7b0ff]"
+                            : "text-[#ccd4ec] hover:text-white"
                         }`}
                       >
                         2. {locale === "ml" ? `അധ്യായം ${selectedChapter}` : `Chapter ${selectedChapter}`}
@@ -801,8 +618,8 @@ export function StudyMentorView({
                         onClick={() => setPickerStep("verse")}
                         className={`rounded-lg px-2.5 py-1.5 font-semibold font-mono-tabular cursor-pointer transition-colors whitespace-nowrap ${
                           pickerStep === "verse"
-                            ? "bg-[#c7a46b]/20 text-[#d4b47b]"
-                            : "text-[#c7bfb4] hover:text-white"
+                            ? "bg-[#b7b0ff]/20 text-[#b7b0ff]"
+                            : "text-[#ccd4ec] hover:text-white"
                         }`}
                       >
                         3.{" "}
@@ -818,7 +635,7 @@ export function StudyMentorView({
 
                     <div className="flex items-center gap-1.5 ml-auto">
                       {pickerStep === "book" && (
-                        <div className="flex items-center rounded-lg bg-[#161310] p-0.5 text-[11px] font-semibold">
+                        <div className="flex items-center rounded-lg bg-[#101931] p-0.5 text-[11px] font-semibold">
                           {(
                             [
                               { id: "ALL", en: "All 66", ml: "66" },
@@ -832,8 +649,8 @@ export function StudyMentorView({
                               onClick={() => setTestamentFilter(tf.id)}
                               className={`rounded-md px-2.5 py-1 cursor-pointer transition-colors whitespace-nowrap ${
                                 testamentFilter === tf.id
-                                  ? "bg-[#f3efe8] text-[#1b1815]"
-                                  : "text-[#b5aba0] hover:text-white"
+                                  ? "bg-[#eef2ff] text-[#19223c]"
+                                  : "text-[#b0bed8] hover:text-white"
                               }`}
                             >
                               {locale === "ml" ? tf.ml : tf.en}
@@ -845,7 +662,7 @@ export function StudyMentorView({
                         type="button"
                         onClick={() => setPickerOpen(false)}
                         aria-label={locale === "ml" ? "അടയ്ക്കുക" : "Close passage grid"}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#a99f92] hover:bg-white/[0.08] hover:text-white cursor-pointer transition-colors"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#b0bed8] hover:bg-white/[0.08] hover:text-white cursor-pointer transition-colors"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -856,7 +673,7 @@ export function StudyMentorView({
                   {pickerStep === "book" && (
                     <div className="space-y-2">
                       {filteredBooks.length === 0 ? (
-                        <p className="py-5 text-center text-xs text-[#a99f92]">
+                        <p className="py-5 text-center text-xs text-[#b0bed8]">
                           {locale === "ml"
                             ? "ഈ പേരിൽ പുസ്തകം കണ്ടെത്തിയില്ല. മുഴുവൻ റഫറൻസും ടൈപ്പ് ചെയ്ത് തുടരാം."
                             : "No matching book found. You can still submit your typed query directly."}
@@ -880,8 +697,8 @@ export function StudyMentorView({
                                 }}
                                 className={`min-h-[42px] flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "border-[#c7a46b] bg-[#c7a46b]/18 text-[#f4efe6]"
-                                    : "border-white/8 bg-[#181512] text-[#d6cec2] hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
+                                    ? "border-[#b7b0ff] bg-[#b7b0ff]/18 text-[#eef2ff]"
+                                    : "border-white/8 bg-[#222e4a] text-[#d6cec2] hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
                                 }`}
                               >
                                 <span className="truncate">
@@ -901,7 +718,7 @@ export function StudyMentorView({
                   {/* Step 2: Chapters Grid */}
                   {pickerStep === "chapter" && (
                     <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs text-[#b5aba0]">
+                      <div className="flex items-center justify-between text-xs text-[#b0bed8]">
                         <span>
                           {locale === "ml"
                             ? `${selectedBook.nameMl} · അധ്യായം തിരഞ്ഞെടുക്കുക`
@@ -910,7 +727,7 @@ export function StudyMentorView({
                         <button
                           type="button"
                           onClick={() => setPickerStep("book")}
-                          className="text-[#c7a46b] hover:underline cursor-pointer font-medium"
+                          className="text-[#b7b0ff] hover:underline cursor-pointer font-medium"
                         >
                           ← {locale === "ml" ? "പുസ്തകങ്ങൾ" : "Change book"}
                         </button>
@@ -939,8 +756,8 @@ export function StudyMentorView({
                                 }}
                                 className={`min-h-[42px] rounded-xl border font-mono-tabular text-xs font-semibold cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "border-[#c7a46b] bg-[#c7a46b] text-[#1b1815]"
-                                    : "border-white/10 bg-[#181512] text-[#e7dfd3] hover:border-[#c7a46b]/60 hover:bg-white/[0.07]"
+                                    ? "border-[#b7b0ff] bg-[#b7b0ff] text-[#19223c]"
+                                    : "border-white/10 bg-[#222e4a] text-[#e9ecff] hover:border-[#b7b0ff]/60 hover:bg-white/[0.07]"
                                 }`}
                               >
                                 {ch}
@@ -955,7 +772,7 @@ export function StudyMentorView({
                   {/* Step 3: Verses Grid (Single Verse, Verse Range 10–20, or Whole Chapter) */}
                   {pickerStep === "verse" && (
                     <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#b5aba0]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#b0bed8]">
                         <span>
                           {locale === "ml"
                             ? `${selectedBook.nameMl} ${selectedChapter} · വാക്യമോ ശ്രേണിയോ തിരഞ്ഞെടുക്കുക`
@@ -964,7 +781,7 @@ export function StudyMentorView({
                         <button
                           type="button"
                           onClick={() => setPickerStep("chapter")}
-                          className="text-[#c7a46b] hover:underline cursor-pointer font-medium shrink-0"
+                          className="text-[#b7b0ff] hover:underline cursor-pointer font-medium shrink-0"
                         >
                           ← {locale === "ml" ? "അധ്യായം" : "Change chapter"}
                         </button>
@@ -972,7 +789,7 @@ export function StudyMentorView({
 
                       {/* Mode Selector: Single Verse | Verse Range | Whole Chapter */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="inline-flex items-center rounded-xl bg-[#161310] p-1 text-xs font-semibold">
+                        <div className="inline-flex items-center rounded-xl bg-[#101931] p-1 text-xs font-semibold">
                           <button
                             type="button"
                             onClick={() => {
@@ -981,8 +798,8 @@ export function StudyMentorView({
                             }}
                             className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                               versePickerMode === "single"
-                                ? "bg-[#f3efe8] text-[#1b1815]"
-                                : "text-[#c7bfb4] hover:text-white"
+                                ? "bg-[#eef2ff] text-[#19223c]"
+                                : "text-[#ccd4ec] hover:text-white"
                             }`}
                           >
                             {locale === "ml" ? "ഒരു വാക്യം" : "Single Verse"}
@@ -1001,8 +818,8 @@ export function StudyMentorView({
                             }}
                             className={`rounded-lg px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                               versePickerMode === "range"
-                                ? "bg-[#c7a46b] text-[#1b1815]"
-                                : "text-[#c7bfb4] hover:text-white"
+                                ? "bg-[#b7b0ff] text-[#19223c]"
+                                : "text-[#ccd4ec] hover:text-white"
                             }`}
                           >
                             {locale === "ml" ? "വാക്യ ശ്രേണി (10–20)" : "Verse Range (10–20)"}
@@ -1018,8 +835,8 @@ export function StudyMentorView({
                           }}
                           className={`rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                             verseSelection.mode === "all"
-                              ? "border-[#c7a46b] bg-[#c7a46b] text-[#1b1815]"
-                              : "border-white/14 bg-white/[0.06] text-[#f4efe6] hover:border-[#c7a46b]/60"
+                              ? "border-[#b7b0ff] bg-[#b7b0ff] text-[#19223c]"
+                              : "border-white/14 bg-white/[0.06] text-[#eef2ff] hover:border-[#b7b0ff]/60"
                           }`}
                         >
                           {locale === "ml" ? "മുഴുവൻ അധ്യായവും" : "Whole Chapter"}
@@ -1028,7 +845,7 @@ export function StudyMentorView({
 
                       {/* Range Helper Bar: Two-tap status + Direct From / To inputs */}
                       {versePickerMode === "range" && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c7a46b]/30 bg-[#181512] px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#b7b0ff]/30 bg-[#222e4a] px-3 py-2">
                           <span className="text-xs font-medium text-[#e6c98e]">
                             {rangeStartDraft !== null
                               ? locale === "ml"
@@ -1040,7 +857,7 @@ export function StudyMentorView({
                           </span>
 
                           <div className="flex items-center gap-1.5">
-                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b5aba0]">
+                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b0bed8]">
                               <span>{locale === "ml" ? "മുതൽ" : "From"}</span>
                               <input
                                 type="number"
@@ -1056,11 +873,11 @@ export function StudyMentorView({
                                   }
                                 }}
                                 aria-label="From verse"
-                                className="w-14 rounded-lg border border-white/15 bg-[#24201b] px-2 py-1 font-mono-tabular text-xs text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none"
+                                className="w-14 rounded-lg border border-white/15 bg-[#263354] px-2 py-1 font-mono-tabular text-xs text-[#eef2ff] focus:border-[#b7b0ff] focus:outline-none"
                               />
                             </label>
                             <span className="text-[#8e8477]">–</span>
-                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b5aba0]">
+                            <label className="inline-flex items-center gap-1 text-[11px] text-[#b0bed8]">
                               <span>{locale === "ml" ? "വരെ" : "To"}</span>
                               <input
                                 type="number"
@@ -1076,13 +893,13 @@ export function StudyMentorView({
                                   }
                                 }}
                                 aria-label="To verse"
-                                className="w-14 rounded-lg border border-white/15 bg-[#24201b] px-2 py-1 font-mono-tabular text-xs text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none"
+                                className="w-14 rounded-lg border border-white/15 bg-[#263354] px-2 py-1 font-mono-tabular text-xs text-[#eef2ff] focus:border-[#b7b0ff] focus:outline-none"
                               />
                             </label>
                             <button
                               type="button"
                               onClick={handleApplyManualRange}
-                              className="rounded-lg bg-[#c7a46b] px-2.5 py-1 text-xs font-semibold text-[#1b1815] hover:brightness-105 cursor-pointer transition-all whitespace-nowrap"
+                              className="rounded-lg bg-[#b7b0ff] px-2.5 py-1 text-xs font-semibold text-[#19223c] hover:brightness-105 cursor-pointer transition-all whitespace-nowrap"
                             >
                               {locale === "ml" ? "സജ്ജമാക്കുക" : "Apply Range"}
                             </button>
@@ -1091,8 +908,8 @@ export function StudyMentorView({
                       )}
 
                       {chapterVersesLoading ? (
-                        <div className="flex items-center gap-2 py-5 text-xs text-[#b5aba0]">
-                          <Loader2 className="h-4 w-4 animate-spin text-[#c7a46b]" />
+                        <div className="flex items-center gap-2 py-5 text-xs text-[#b0bed8]">
+                          <Loader2 className="h-4 w-4 animate-spin text-[#b7b0ff]" />
                           <span>
                             {locale === "ml"
                               ? `${selectedBook.nameMl} ${selectedChapter}-ലെ വാക്യങ്ങൾ തയ്യാറാക്കുന്നു...`
@@ -1150,10 +967,10 @@ export function StudyMentorView({
                                 }}
                                 className={`min-h-[42px] rounded-xl border font-mono-tabular text-xs font-semibold cursor-pointer transition-colors ${
                                   isEndpoint
-                                    ? "border-[#c7a46b] bg-[#c7a46b] text-[#1b1815]"
+                                    ? "border-[#b7b0ff] bg-[#b7b0ff] text-[#19223c]"
                                     : isInBetween
-                                      ? "border-[#c7a46b]/55 bg-[#c7a46b]/25 text-[#f7e7c4]"
-                                      : "border-white/10 bg-[#181512] text-[#e7dfd3] hover:border-[#c7a46b]/60 hover:bg-white/[0.07]"
+                                      ? "border-[#b7b0ff]/55 bg-[#b7b0ff]/25 text-[#f7e7c4]"
+                                      : "border-white/10 bg-[#222e4a] text-[#e9ecff] hover:border-[#b7b0ff]/60 hover:bg-white/[0.07]"
                                 }`}
                               >
                                 {v}
@@ -1169,15 +986,13 @@ export function StudyMentorView({
               )}
             </AnimatePresence>
           </div>
-
-          {/* Step 3: Compact Translation, Language, Voice Mic & Generate */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5 min-w-0">
-            <div className="flex w-full sm:w-auto min-w-0 flex-wrap sm:flex-nowrap items-center gap-1.5 rounded-2xl sm:rounded-full border border-white/12 bg-white/[0.04] p-1.5 sm:p-1 max-w-full">
+            <div className="mentor-options">
+              <label>{ml?"പതിപ്പ്":"Bible version"}
               <select
                 aria-label="Scripture translation"
                 value={translationId}
                 onChange={(e) => setTranslationId(e.target.value)}
-                className="h-9 sm:h-8 w-full sm:w-auto sm:max-w-[260px] min-w-0 truncate rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] [&>optgroup]:bg-[#1c1916] [&>optgroup]:text-[#a99f92] cursor-pointer"
+                className="h-9 sm:h-8 w-full sm:w-auto sm:max-w-[260px] min-w-0 truncate rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e9ecff] focus:outline-none [&>option]:bg-[#141c31] [&>option]:text-[#eef2ff] [&>optgroup]:bg-[#141c31] [&>optgroup]:text-[#b0bed8] cursor-pointer"
               >
                 <optgroup label="English Editions">
                   {TRANSLATIONS.filter((t) => t.languageCode === "en" && !t.requiresLicenseOrImport).map((t) => (
@@ -1194,18 +1009,28 @@ export function StudyMentorView({
                   ))}
                 </optgroup>
               </select>
-
-              <div className="flex w-full sm:w-auto min-w-0 flex-1 items-center gap-1.5">
+              </label>
+              <label>{ml?"പഠന ഭാഷ":"Study language"}
                 <select
                   aria-label="Study output language"
                   value={studyLanguage}
                   onChange={(e) => setStudyLanguage(e.target.value as Locale)}
-                  className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e7dfd3] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6] cursor-pointer"
+                  className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-full bg-white/[0.06] hover:bg-white/[0.1] px-3 text-xs font-medium text-[#e9ecff] focus:outline-none [&>option]:bg-[#141c31] [&>option]:text-[#eef2ff] cursor-pointer"
                 >
                   <option value="en">English</option>
                   <option value="ml">മലയാളം (Malayalam)</option>
                 </select>
-
+              </label>
+              <div><small>{ml?"വിശദാംശങ്ങൾ":"Study depth"}</small>
+                <div className="mentor-depth">
+                  {(["concise","comprehensive"] as const).map((id,i)=>
+                    <button key={id} type="button" aria-pressed={depth===id} onClick={()=>setDepth(id)}>
+                      {(ml?["ചുരുക്കം","വിശദം"]:["Quick","Detailed"])[i]}
+                    </button>)}
+                </div>
+              </div>
+            </div>
+            <div className="mentor-run">
                 <VoiceMicButton
                   locale={studyLanguage}
                   compact
@@ -1214,17 +1039,13 @@ export function StudyMentorView({
                     handleVoiceTranscript(text);
                   }}
                   onError={(msg) => setError(msg)}
-                  className="h-9 sm:h-8 shrink-0 !py-1 !rounded-full !border-white/10 !bg-white/[0.06] !text-[#f4efe6] hover:!border-[#c7a46b]"
-                />
-              </div>
-            </div>
-
+              />
             <button
               type="submit"
-              disabled={loading}
-              className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#e5c78f] via-[#c7a46b] to-[#b58c4c] pl-4 pr-2 py-1.5 text-xs sm:text-sm font-semibold text-[#1b1815] shadow-[0_10px_24px_-10px_rgba(212,180,123,0.5)] hover:brightness-105 disabled:opacity-60 cursor-pointer whitespace-nowrap transition-all"
+              disabled={loading || isStreaming || !queryOrRef.trim()}
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#d8d5ff] via-[#b7b0ff] to-[#877afb] pl-4 pr-2 py-1.5 text-xs sm:text-sm font-semibold text-[#19223c] shadow-[0_10px_24px_-10px_rgba(212,180,123,0.5)] hover:brightness-105 disabled:opacity-60 cursor-pointer whitespace-nowrap transition-all"
             >
-              {loading ? (
+              {loading || isStreaming ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>
@@ -1236,54 +1057,13 @@ export function StudyMentorView({
               ) : (
                 <>
                   <span>{copy.generateBtn}</span>
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#1b1815] text-[#f3efe8]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#19223c] text-[#eef2ff]">
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </>
               )}
             </button>
           </div>
-        </form>
-
-        {/* Simple Human-Readable Quick Examples */}
-        <div className="relative z-10 flex flex-wrap items-center gap-1.5 text-xs text-[#b8afa2] pt-2 border-t border-white/10">
-          <span className="mr-0.5">{locale === "ml" ? "ഉദാഹരണങ്ങൾ:" : "Quick Passages:"}</span>
-          {[
-            {
-              key: "JHN.4.14",
-              label: locale === "ml" ? "യോഹന്നാൻ 4:14" : "John 4:14",
-              chipClass:
-                "border-[#d4b47b]/30 bg-[#d4b47b]/12 text-[#e6c98e] hover:bg-[#d4b47b]/22 hover:border-[#d4b47b]",
-            },
-            {
-              key: "PSA.23.1",
-              label: locale === "ml" ? "സങ്കീ. 23:1" : "Psalm 23:1",
-              chipClass:
-                "border-[#8fbe96]/30 bg-[#8fbe96]/12 text-[#a7d4ae] hover:bg-[#8fbe96]/22 hover:border-[#8fbe96]",
-            },
-            {
-              key: "GEN.1.1",
-              label: locale === "ml" ? "ഉല്പത്തി 1:1" : "Genesis 1:1",
-              chipClass:
-                "border-[#85b2d9]/30 bg-[#85b2d9]/12 text-[#a6ccf0] hover:bg-[#85b2d9]/22 hover:border-[#85b2d9]",
-            },
-            {
-              key: "1CO.13.4",
-              label: locale === "ml" ? "1 കൊരി. 13:4" : "1 Cor 13:4",
-              chipClass:
-                "border-[#e08d72]/30 bg-[#e08d72]/12 text-[#f0aa93] hover:bg-[#e08d72]/22 hover:border-[#e08d72]",
-            },
-          ].map((preset) => (
-            <button
-              key={preset.key}
-              type="button"
-              onClick={() => applyQuickPreset(preset.key)}
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${preset.chipClass}`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
 
         {error && (
           <div className="relative z-10 rounded-2xl border border-rose-400/35 bg-rose-500/15 p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-rose-200">
@@ -1301,116 +1081,29 @@ export function StudyMentorView({
             )}
           </div>
         )}
-      </section>
-
-      {/* Curated Study Pathways Showcase (shown before a study is generated) */}
-      {!study && !loading && (
-        <section className="space-y-4">
-          {/* Colorful 4-Stage Method Spectrum */}
-          <div className="surface-panel rounded-[20px] p-3 sm:p-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                step: "01",
-                titleEn: "Observe & Lexicon",
-                titleMl: "നിരീക്ഷണവും മൂലഭാഷയും",
-                descEn: "Hebrew/Greek roots & grammar",
-                descMl: "ഹീബ്രു-ഗ്രീക്ക് മൂലപദങ്ങൾ",
-                badgeBg: "bg-[#9a743b] dark:bg-[#d4b47b] text-[#faf7f2] dark:text-[#1b1815]",
-                cardBg: "bg-[#faf4e8]/75 dark:bg-[#262018]/65 border-[#9a743b]/15 dark:border-[#d4b47b]/20",
-              },
-              {
-                step: "02",
-                titleEn: "Historical Context",
-                titleMl: "ചരിത്ര പശ്ചാത്തലം",
-                descEn: "First-century customs & culture",
-                descMl: "ഒന്നാം നൂറ്റാണ്ടിലെ ജീവിതരീതി",
-                badgeBg: "bg-[#9a4a31] dark:bg-[#e08d72] text-[#faf7f2] dark:text-[#1b1815]",
-                cardBg: "bg-[#faf2ef]/75 dark:bg-[#271b18]/65 border-[#9a4a31]/15 dark:border-[#e08d72]/20",
-              },
-              {
-                step: "03",
-                titleEn: "Theology & Echoes",
-                titleMl: "ദൈവശാസ്ത്രവും ബന്ധങ്ങളും",
-                descEn: "Cross-testament scriptural links",
-                descMl: "പഴയ-പുതിയ നിയമ ബന്ധങ്ങൾ",
-                badgeBg: "bg-[#295173] dark:bg-[#85b2d9] text-[#faf7f2] dark:text-[#12161c]",
-                cardBg: "bg-[#f1f6fa]/75 dark:bg-[#16202a]/65 border-[#295173]/15 dark:border-[#85b2d9]/20",
-              },
-              {
-                step: "04",
-                titleEn: "Life Application",
-                titleMl: "ജീവിത പ്രയോഗം",
-                descEn: "Prayer, habits & memory verse",
-                descMl: "പ്രാർത്ഥനയും ധ്യാനവും",
-                badgeBg: "bg-[#2e5a44] dark:bg-[#7ec49f] text-[#faf7f2] dark:text-[#111c16]",
-                cardBg: "bg-[#eff7f3]/75 dark:bg-[#15231c]/65 border-[#2e5a44]/15 dark:border-[#7ec49f]/20",
-              },
-            ].map((stage) => (
-              <div
-                key={stage.step}
-                className={`rounded-xl border p-2.5 flex items-start gap-2.5 ${stage.cardBg}`}
-              >
-                <span
-                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono-tabular text-[11px] font-bold ${stage.badgeBg}`}
-                >
-                  {stage.step}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
-                    {locale === "ml" ? stage.titleMl : stage.titleEn}
-                  </p>
-                  <p className="text-[11px] text-[#574f46] dark:text-[#c7bfb4] leading-snug mt-0.5">
-                    {locale === "ml" ? stage.descMl : stage.descEn}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
-                  {locale === "ml" ? "പഠനം ആരംഭിക്കാനുള്ള മാർഗ്ഗങ്ങൾ" : "Curated Study Pathways"}
-                </p>
-                <h2 className="font-display text-lg sm:text-xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
-                  {locale === "ml"
-                    ? "ഒരു പാഠ്യപദ്ധതി തിരഞ്ഞെടുത്ത് പഠനം തുടങ്ങുക"
-                    : "Choose a Guided Study to Begin"}
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {CURATED_STUDY_PATHWAYS.map((pathway) => (
-                <button
-                  key={pathway.id}
-                  type="button"
-                  onClick={() => launchPathway(pathway)}
-                  className={`group rounded-[18px] border p-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer flex flex-col justify-between gap-2.5 ${pathway.cardClass}`}
-                >
-                  <div className="space-y-1">
-                    <p className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${pathway.accentTextClass}`}>
-                      {locale === "ml" ? pathway.categoryMl : pathway.categoryEn}
-                    </p>
-                    <h3 className="font-display text-base font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
-                      {locale === "ml" ? pathway.titleMl : pathway.titleEn}
-                    </h3>
-                    <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-snug">
-                      {locale === "ml" ? pathway.subtitleMl : pathway.subtitleEn}
-                    </p>
-                  </div>
-                  <div className={`inline-flex items-center gap-1.5 text-xs font-semibold ${pathway.accentTextClass}`}>
-                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{locale === "ml" ? "പഠനം ആരംഭിക്കുക →" : "Launch Study →"}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
+          </form>
+          <aside>
+            {entryType==="passage" ? <>
+              <small><BookOpen/>{ml?"തിരുവചനം":"Passage preview"} · {edition?.code}</small>
+              <h2>{passage}</h2>
+              <blockquote lang={edition?.languageCode}>{excerpt || "…"}</blockquote>
+              <button onClick={()=>onOpenBibleRef(selectedBook.slug,selectedChapter,firstVerse)}>{ml?"ബൈബിൾ വായിക്കുക":"Open in Bible"}<ArrowUpRight/></button>
+            </> : <>
+              <small><Languages/>{ml?"ഉദാഹരണങ്ങൾ":"Try a suggestion"}</small>
+              {CURATED_STUDY_PATHWAYS.filter(p=>p.entryType===entryType).map(p=>
+                <button key={p.id} onClick={()=>chooseGuide(p)}>{ml?p.titleMl:p.titleEn}<ArrowUpRight/></button>)}
+            </>}
+          </aside>
+        </div>
+        {!study && <section className="mentor-guides no-print">
+          <h2>{ml?"പഠന മാർഗങ്ങൾ":"Guided studies"}</h2>
+          <div>{CURATED_STUDY_PATHWAYS.map((path,i)=>
+            <button key={path.id} onClick={()=>chooseGuide(path)} disabled={loading || isStreaming}>
+              <img src={images[i]} alt=""/>
+              <small>{ml?path.categoryMl:path.categoryEn}</small>
+              <strong>{ml?path.titleMl:path.titleEn}</strong><ArrowUpRight/>
+            </button>)}</div>
+        </section>}
       {/* Complete Rendered 20-Section Study Output */}
       {study && (
         <StudyReportView
@@ -1421,6 +1114,7 @@ export function StudyMentorView({
           onSaveToLibrary={handleSaveToLibrary}
         />
       )}
+      </div>
     </div>
   );
 }

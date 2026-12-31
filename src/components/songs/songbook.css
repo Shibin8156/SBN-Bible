@@ -1,0 +1,22 @@
+.songbook-layout{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start;gap:24px;width:min(1180px,95%);margin:auto;padding:24px 0 90px}
+.song-tools,.song-settings section{background:#fff;border:1px solid #dce0ef;border-radius:18px;box-shadow:0 6px 22px #27204609}
+.dark :is(.song-tools,.song-settings section){background:#182038;border-color:#343b58}
+.song-tools{position:sticky;top:94px;padding:8px;display:grid;gap:4px}
+.song-cover{position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:end;gap:4px;padding:16px;height:128px;border-radius:12px;background:linear-gradient(25deg,#191533 8%,#42346caa 58%,transparent),url('../../assets/images/songs_sanctuary_backdrop_1798267968074.jpg') center/cover;color:white;font-size:24px}
+.song-cover:after{content:"";position:absolute;inset:-50%;z-index:-1;background:repeating-radial-gradient(ellipse at 85% 55%,transparent 0 17px,#d4d1ff45 18px,transparent 20px 26px)}
+.song-tools button{display:flex;align-items:center;gap:11px;text-align:start;border-radius:10px;padding:12px;font-weight:600;font-size:14px;cursor:pointer}
+.song-tools button svg{width:18px;color:#7660d5}
+.song-tools button:is(:hover,[aria-pressed=true]){background:#7561d925}
+.song-tools button:disabled{opacity:.5}
+.songbook article{min-width:0}
+.song-settings section{padding:14px}
+.song-settings [role=tab]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.song-settings [role=tab] svg{width:15px;height:15px}
+.song-settings [role=tab][aria-selected=true]{background:#5540a4;color:white}
+.song-settings input[type=range]{accent-color:#7155ca}
+.song-settings,.song-finder{border-top:4px solid #8d76ef}
+:is(.song-tools,.song-settings,.song-finder) :is(button,input,select):focus-visible{outline:3px solid #9985e9;outline-offset:2px}
+@media(min-width:761px){.songbook [data-testid=songs-hero-header]:has(img)>div:last-child{min-height:146px}}
+@media(max-width:760px){.songbook-layout{display:block;padding-top:10px}.song-tools{position:static;grid-template-columns:repeat(4,1fr);margin-bottom:12px}.song-cover{display:none}.song-tools button{flex-direction:column;gap:3px;text-align:center;padding:7px 2px;font-size:12px}}
+@media(prefers-reduced-motion:no-preference){.song-cover:after{animation:song-rings 15s ease-in-out infinite alternate}.song-tools button{transition:background .2s,transform .2s}.song-tools button:hover{transform:translateY(-1px)}}
+@keyframes song-rings{to{transform:rotate(12deg) scale(1.08)}}

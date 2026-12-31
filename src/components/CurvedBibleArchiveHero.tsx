@@ -5,7 +5,8 @@ import { CANON_ARCHIVE, type ArchiveBookEntry } from "../data/canon-archive";
 import { BibleSpineFace, BigBibleCenterFace, IlluminatedBookPlateSvg } from "./BigBibleBookCover";
 import {
   BookOpen,
-  Compass,
+  ChevronLeft, ChevronRight, Play, Pause,
+  BookOpenText,
   FileText,
   GraduationCap,
   X,
@@ -16,6 +17,8 @@ interface Props {
   initialBookSlug?: string;
   onOpenBible: (bookSlug: string, chapter: number, verse?: number) => void;
   onOpenStudy: (refOrTopic: string) => void;
+  onNavigateTab?: (tab: "songs") => void;
+  onOpenSbnLive?: () => void;
 }
 
 const TOTAL_BOOKS = CANON_ARCHIVE.length; // 66
@@ -53,6 +56,8 @@ export function CurvedBibleArchiveHero({
   initialBookSlug,
   onOpenBible,
   onOpenStudy,
+  onNavigateTab,
+  onOpenSbnLive,
 }: Props) {
   const initialIndex = useMemo(() => {
     if (!initialBookSlug) return 0;
@@ -60,30 +65,13 @@ export function CurvedBibleArchiveHero({
     return found >= 0 ? found : 0;
   }, [initialBookSlug]);
 
+  const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number>(initialIndex);
   const [sheetBook, setSheetBook] = useState<ArchiveBookEntry | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isHoveringCenter, setIsHoveringCenter] = useState<boolean>(false);
   const [interactionNonce, setInteractionNonce] = useState<number>(0);
-  const [coverTapMode, setCoverTapMode] = useState<"read" | "overview">(() => {
-    if (typeof window === "undefined") return "read";
-    try {
-      const saved = window.localStorage.getItem("sbn_cover_tap_mode");
-      return saved === "overview" ? "overview" : "read";
-    } catch {
-      return "read";
-    }
-  });
-
-  const handleChangeCoverTapMode = useCallback((mode: "read" | "overview") => {
-    setCoverTapMode(mode);
-    try {
-      window.localStorage.setItem("sbn_cover_tap_mode", mode);
-    } catch {
-      // Ignore storage errors in restricted iframes
-    }
-  }, []);
 
   // Refs for compositor-only rAF animation
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -95,8 +83,8 @@ export function CurvedBibleArchiveHero({
   const centerRimGlowRef = useRef<HTMLDivElement | null>(null);
   const centerShadowRef = useRef<HTMLDivElement | null>(null);
   const captionMaskRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const sheetRef = useRef<HTMLDivElement | null>(null);
-  const sheetLineRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const sheetRef = useRef<HTMLDialogElement | null>(null);
+
 
   // Cached layout geometry (updated ONLY on resize, never during 60fps animation)
   const layoutRef = useRef<CachedShelfLayout | null>(null);
@@ -252,7 +240,7 @@ export function CurvedBibleArchiveHero({
 
   // Calm 66-Book Showcase Cycle — gives time to inspect each book and its emblem
   useEffect(() => {
-    if (sheetBook || isDragging || isHoveringCenter || reducedMotion) return;
+    if (paused || sheetBook || isDragging || isHoveringCenter || reducedMotion) return;
     const delay = userScrolledRef.current ? 5500 : 6500;
     const tAdvance = window.setTimeout(() => {
       const p = physRef.current;
@@ -264,7 +252,7 @@ export function CurvedBibleArchiveHero({
     return () => {
       window.clearTimeout(tAdvance);
     };
-  }, [activeIndex, sheetBook, isDragging, isHoveringCenter, interactionNonce, reducedMotion]);
+  }, [paused, activeIndex, sheetBook, isDragging, isHoveringCenter, interactionNonce, reducedMotion]);
 
   // Smooth compositor-only Detail Sheet open/close via pure CSS animation
   const openDetailSheet = useCallback((book: ArchiveBookEntry) => {
@@ -276,19 +264,35 @@ export function CurvedBibleArchiveHero({
     setSheetBook(null);
   }, []);
 
+  const showingOverview = Boolean(sheetBook);
+  useEffect(() => {
+    const dialog = sheetRef.current;
+    if (!dialog || !showingOverview) return;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = oldOverflow;
+    };
+  }, [showingOverview]);
+
+  function changeOverview(direction: number) {
+    if (!sheetBook) return;
+    const index = wrapMod(sheetBook.bookNumber - 1 + direction, TOTAL_BOOKS);
+    jumpToIndex(index);
+    openDetailSheet(CANON_ARCHIVE[index]);
+    sheetRef.current?.scrollTo(0, 0);
+  }
+
+  const ml = locale === "ml";
+  const overviewTitle = ml ? sheetBook?.nameMl : sheetBook?.nameEn;
+
   // Keyboard navigation
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-      if (sheetOpenRef.current) {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          closeDetailSheet();
-        }
-        return;
-      }
+      if (document.querySelector("dialog[open]") || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -300,7 +304,7 @@ export function CurvedBibleArchiveHero({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeDetailSheet, stepBook]);
+  }, [stepBook]);
 
   // Horizontal trackpad / Shift+wheel scrubbing across the hero stage (triggers auto-scroll in scrolled direction)
   useEffect(() => {
@@ -413,10 +417,10 @@ export function CurvedBibleArchiveHero({
 
           const k = 1 / (1 + Math.pow(F / U, 1.55));
           const spineScale = k * (0.78 + 0.06 * shoulderEase);
-          const yDip = 0.1 * H * (1 - k * k);
+          const yDip = 0.16 * H * (1 - k * k);
           const z = zArcBase - P * (1 - k) * 0.52;
 
-          const targetLift = p.hoverSlot === i && rAbs >= 0.65 ? -6 : 0;
+          const targetLift = p.hoverSlot === i && rAbs >= 0.65 ? -14 : 0;
           p.lifts[i] += (targetLift - p.lifts[i]) * liftLerp;
 
           const ry = sgn * Math.min(64, 10 + Math.pow(rAbs, 0.9) * 5.8);
@@ -609,12 +613,11 @@ export function CurvedBibleArchiveHero({
         isDragging ? "cursor-grabbing" : ""
       }`}
       style={{
-        minHeight: "clamp(500px, 60svh, 620px)",
         touchAction: "pan-y",
         ["--book-accent" as string]: activeBook.plateAccent,
       }}
     >
-      {/* 1. Subtle Active-Book Ambient Light Wash + Paper Grain */}
+      <div className="ark-orbit" data-paused={paused} aria-hidden="true" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-28 left-[12%] h-72 w-72 rounded-full opacity-[0.12] dark:opacity-[0.14] blur-3xl transition-colors duration-700"
@@ -744,22 +747,15 @@ export function CurvedBibleArchiveHero({
               <BigBibleCenterFace
                 book={activeBook}
                 locale={locale}
-                tapMode={coverTapMode}
-                onPrimaryAction={() => {
-                  if (coverTapMode === "read") {
-                    onOpenBible(activeBook.slug, 1);
-                  } else {
-                    openDetailSheet(activeBook);
-                  }
-                }}
+                tapMode="read"
+                onPrimaryAction={() => onOpenBible(activeBook.slug, 1)}
               />
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4. Clean Centered Book Summary & Actions */}
-      <div className="relative z-20 mx-auto w-full max-w-3xl px-3 sm:px-6 pt-2 sm:pt-3">
+      <div className="ark-summary">
         <div className="mx-auto flex flex-col items-center text-center space-y-2">
           {/* Book Title */}
           <div className="w-full">
@@ -821,328 +817,67 @@ export function CurvedBibleArchiveHero({
             </p>
           </div>
 
-          {/* Reader & Study Actions — Unified Compact Dock */}
-          <div className="pt-1 inline-flex flex-wrap items-center justify-center gap-0.5 sm:gap-1 rounded-2xl sm:rounded-full border border-[#1b1815]/12 dark:border-white/14 bg-[#faf7f2]/85 dark:bg-[#1c1916]/85 backdrop-blur-xl p-1 text-[11px] sm:text-xs font-semibold shadow-sm max-w-full">
-            <button
-              type="button"
-              onClick={() => onOpenBible(activeBook.slug, 1)}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 text-white shadow-xs hover:brightness-110 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
-              style={{ backgroundColor: activeBook.plateAccent }}
-            >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {locale === "ml"
-                  ? `${activeBook.nameMl} വായിക്കുക`
-                  : `Read ${activeBook.nameEn}`}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openDetailSheet(activeBook)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
-            >
-              <FileText
-                className="h-3.5 w-3.5"
-                style={{ color: activeBook.plateAccent }}
-                aria-hidden="true"
-              />
-              <span>{locale === "ml" ? "വിവരങ്ങൾ" : "Book Overview"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenStudy(activeBook.keyVerseRef)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 sm:px-3.5 py-1.5 text-[var(--ink)]/85 hover:text-[var(--ink)] hover:bg-[#eae3d7]/75 dark:hover:bg-white/10 active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
-            >
-              <GraduationCap
-                className="h-3.5 w-3.5"
-                style={{ color: activeBook.plateAccent }}
-                aria-hidden="true"
-              />
-              <span>{locale === "ml" ? "പഠന സഹായി" : "Study Guide"}</span>
-            </button>
+          <div className="ark-archive-actions" aria-label={locale === "ml" ? "പ്രധാന പ്രവർത്തനങ്ങൾ" : "Main actions"}>
+            {[
+              { label: locale === "ml" ? "തുടർന്ന് വായിക്കുക" : "Continue reading", detail: locale === "ml" ? "ബൈബിൾ വായന" : "Bible reading", action: () => onOpenBible(activeBook.slug, 1) },
+              { label: locale === "ml" ? "സ്റ്റഡി മെന്റർ" : "Study Mentor", detail: locale === "ml" ? "വാക്യങ്ങളും വിഷയങ്ങളും" : "Verses and topics", action: () => onOpenStudy(activeBook.keyVerseRef) },
+              { label: locale === "ml" ? "എസ്‌ബിഎൻ ഗാനങ്ങൾ" : "SBN Songs", detail: locale === "ml" ? "ആരാധനാ ഗാനങ്ങൾ" : "Worship songs", action: () => onNavigateTab?.("songs") },
+              { label: "SBN Live", detail: locale === "ml" ? "പ്രൊജക്ടർ സ്റ്റുഡിയോ" : "Projector studio", action: () => onOpenSbnLive?.() },
+            ].map(({label, detail, action}) => <button key={label} type="button" onClick={action} className="ark-launch ark-landing-card">
+              <span className="ark-object" aria-hidden="true"/><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={17}/>
+            </button>)}
           </div>
 
-          {/* Quiet Cover Tap Behavior Preference (persisted in localStorage) */}
-          <div
-            role="group"
-            aria-label={locale === "ml" ? "കവർ ടാപ്പ് പ്രവർത്തനം" : "Cover tap action"}
-            className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] text-[var(--muted)]"
-          >
-            <span className="font-medium">
-              {locale === "ml" ? "കവർ തൊടുമ്പോൾ:" : "Tap cover to:"}
-            </span>
-            <div className="inline-flex items-center rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2]/70 dark:bg-[#1c1916]/70 p-0.5">
-              <button
-                type="button"
-                aria-pressed={coverTapMode === "read"}
-                onClick={() => handleChangeCoverTapMode("read")}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                  coverTapMode === "read"
-                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {locale === "ml" ? "വായിക്കുക" : "Read"}
-              </button>
-              <button
-                type="button"
-                aria-pressed={coverTapMode === "overview"}
-                onClick={() => handleChangeCoverTapMode("overview")}
-                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                  coverTapMode === "overview"
-                    ? "bg-[#1b1815] text-white dark:bg-[#f2e8d5] dark:text-[#1b1815]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {locale === "ml" ? "വിവരങ്ങൾ" : "Overview"}
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* 5. FULL-VIEWPORT BOOK OVERVIEW DETAIL SHEET */}
-      {sheetBook &&
-        createPortal(
-          <div
-            ref={sheetRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={sheetBook.nameEn}
-            className={`bible-archive-sheet fixed inset-0 z-[220] overflow-y-auto bg-[#f7f4ee] dark:bg-[#1d1a16] text-[var(--ink)] ${
-              reducedMotion ? "" : "bible-sheet-enter"
-            }`}
-          >
-          <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-4 py-5 pb-12 sm:px-10 sm:py-10">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] pb-4">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-[2px] shrink-0"
-                  style={{ backgroundColor: sheetBook.spineTint }}
-                  aria-hidden="true"
-                />
-                <span className="font-archive-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--ink)] truncate">
-                  {locale === "ml" ? sheetBook.divisionMl : sheetBook.divisionEn}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prevIdx = wrapMod(sheetBook.bookNumber - 2, TOTAL_BOOKS);
-                    jumpToIndex(prevIdx);
-                    setSheetBook(CANON_ARCHIVE[prevIdx]);
-                    setSelectedChapter(1);
-                  }}
-                  className="border border-[var(--line)] px-2.5 sm:px-3 py-1.5 font-archive-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] hover:border-[var(--ink)] cursor-pointer"
-                >
-                  ← {locale === "ml" ? "മുമ്പത്തെ" : "Prev"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextIdx = wrapMod(sheetBook.bookNumber, TOTAL_BOOKS);
-                    jumpToIndex(nextIdx);
-                    setSheetBook(CANON_ARCHIVE[nextIdx]);
-                    setSelectedChapter(1);
-                  }}
-                  className="border border-[var(--line)] px-2.5 sm:px-3 py-1.5 font-archive-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] hover:border-[var(--ink)] cursor-pointer"
-                >
-                  {locale === "ml" ? "അടുത്തത്" : "Next"} →
-                </button>
-                <button
-                  type="button"
-                  onClick={closeDetailSheet}
-                  className="inline-flex items-center gap-1 bg-[var(--ink)] px-3 sm:px-3.5 py-1.5 font-archive-sans text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] text-[var(--paper)] hover:opacity-85 transition-opacity cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{locale === "ml" ? "അടയ്ക്കുക" : "Close"}</span>
-                </button>
-              </div>
+      {sheetBook && createPortal(
+        <dialog ref={sheetRef} className="ark-panel ark-overview" aria-label={overviewTitle}
+          lang={locale} onCancel={closeDetailSheet}
+          onClick={event => { if (event.target === sheetRef.current) closeDetailSheet(); }}>
+          <div>
+            <div className="ark-heading">
+              <strong>{ml ? sheetBook.divisionMl : sheetBook.divisionEn}</strong>
+              <button aria-label={ml ? "മുൻപത്തെ പുസ്തകം" : "Previous book"} onClick={() => changeOverview(-1)}><ChevronLeft/></button>
+              <button aria-label={ml ? "അടുത്ത പുസ്തകം" : "Next book"} onClick={() => changeOverview(1)}><ChevronRight/></button>
+              <button aria-label={ml ? "അടയ്ക്കുക" : "Close"} onClick={closeDetailSheet}><X/></button>
             </div>
-
-            <div className="my-8 grid gap-10 lg:grid-cols-12 items-center">
-              <div className="lg:col-span-7 space-y-6">
-                <div className="overflow-hidden">
-                  <div
-                    ref={(el) => {
-                      sheetLineRefs.current[0] = el;
-                    }}
-                    className="space-y-1"
-                  >
-                    <p
-                      className="font-archive-sans text-xs font-semibold uppercase tracking-[0.18em]"
-                      style={{ color: sheetBook.plateAccent }}
-                    >
-                      {sheetBook.testament === "OT"
-                        ? locale === "ml"
-                          ? "പഴയനിയമം"
-                          : "OLD TESTAMENT"
-                        : locale === "ml"
-                          ? "പുതിയനിയമം"
-                          : "NEW TESTAMENT"}{" "}
-                      · {sheetBook.eraLabel}
-                    </p>
-                    <h2
-                      className={`font-archive-sans font-bold tracking-[-0.03em] leading-tight ${
-                        locale === "ml"
-                          ? "scripture-serif-ml text-3xl sm:text-5xl"
-                          : "text-4xl sm:text-6xl"
-                      }`}
-                      style={{ color: sheetBook.plateAccent }}
-                    >
-                      {locale === "ml" ? sheetBook.nameMl : sheetBook.nameEn}
-                    </h2>
-                    <p className="font-archive-sans text-sm sm:text-base font-medium text-[var(--muted)]">
-                      {sheetBook.originalTitle} ·{" "}
-                      {locale === "ml" ? sheetBook.nameEn : sheetBook.nameMl} ·{" "}
-                      {locale === "ml" ? sheetBook.authorMl : sheetBook.authorEn}
-                    </p>
-                  </div>
+            <div className="ark-overview-grid" key={sheetBook.slug}>
+              <div>
+                <small>
+                  {sheetBook.testament === "OT" ? ml ? "പഴയനിയമം" : "Old Testament" : ml ? "പുതിയനിയമം" : "New Testament"}
+                  {" · "}{sheetBook.eraLabel}
+                </small>
+                <h2>{overviewTitle}</h2>
+                <p>{sheetBook.originalTitle} · {ml ? sheetBook.nameEn : sheetBook.nameMl} · {ml ? sheetBook.authorMl : sheetBook.authorEn}</p>
+                <p>{ml ? sheetBook.synopsisMl : sheetBook.synopsisEn}</p>
+                <blockquote>
+                  “{ml ? sheetBook.keyVerseMl : sheetBook.keyVerseEn}”
+                  <footer>{sheetBook.keyVerseRef}</footer>
+                </blockquote>
+                <strong>{ml ? "അധ്യായം" : "Chapter"} {selectedChapter} / {sheetBook.chapterCount}</strong>
+                <div className="ark-chapters" role="group" aria-label={ml ? "അധ്യായം തിരഞ്ഞെടുക്കുക" : "Choose chapter"}>
+                  {Array.from({length:sheetBook.chapterCount}, (_, index) => {
+                    const ch = index + 1;
+                    return <button key={ch} aria-pressed={ch === selectedChapter} onClick={() => setSelectedChapter(ch)}
+                      onDoubleClick={() => {closeDetailSheet(); onOpenBible(sheetBook.slug, ch);}}>{ch}</button>;
+                  })}
                 </div>
-
-                <div className="overflow-hidden">
-                  <div
-                    ref={(el) => {
-                      sheetLineRefs.current[1] = el;
-                    }}
-                    className="space-y-4 border-l-2 pl-4"
-                    style={{ borderColor: sheetBook.plateAccent }}
-                  >
-                    <p
-                      className={`text-base sm:text-lg leading-relaxed text-[var(--ink)]/90 ${
-                        locale === "ml" ? "scripture-ml" : "font-archive-serif"
-                      }`}
-                    >
-                      {locale === "ml" ? sheetBook.synopsisMl : sheetBook.synopsisEn}
-                    </p>
-                    <blockquote className="space-y-1 bg-[var(--paper)]/70 p-4 border border-[var(--line)]">
-                      <p
-                        className={`text-base sm:text-lg text-[var(--ink)] ${
-                          locale === "ml" ? "scripture-serif-ml" : "font-archive-serif italic"
-                        }`}
-                      >
-                        “{locale === "ml" ? sheetBook.keyVerseMl : sheetBook.keyVerseEn}”
-                      </p>
-                      <footer
-                        className="font-archive-sans text-xs font-bold uppercase tracking-[0.14em]"
-                        style={{ color: sheetBook.plateAccent }}
-                      >
-                        — {sheetBook.keyVerseRef}
-                      </footer>
-                    </blockquote>
-                  </div>
-                </div>
-
-                <div className="overflow-hidden">
-                  <div
-                    ref={(el) => {
-                      sheetLineRefs.current[2] = el;
-                    }}
-                    className="space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-archive-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--muted)]">
-                        {locale === "ml"
-                          ? `അദ്ധ്യായം തിരഞ്ഞെടുക്കുക (1–${sheetBook.chapterCount})`
-                          : `Select Chapter to Open (1–${sheetBook.chapterCount})`}
-                      </span>
-                      <span
-                        className="font-mono-tabular text-xs font-semibold"
-                        style={{ color: sheetBook.plateAccent }}
-                      >
-                        Ch. {selectedChapter}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                      {Array.from({ length: sheetBook.chapterCount }, (_, cIdx) => {
-                        const ch = cIdx + 1;
-                        const active = ch === selectedChapter;
-                        return (
-                          <button
-                            key={ch}
-                            type="button"
-                            onClick={() => setSelectedChapter(ch)}
-                            onDoubleClick={() => {
-                              setSheetBook(null);
-                              onOpenBible(sheetBook.slug, ch);
-                            }}
-                            className={`h-8 min-w-[2.1rem] px-2 font-mono-tabular text-xs font-semibold border transition-colors cursor-pointer ${
-                              active
-                                ? "text-white"
-                                : "border-[var(--line)] bg-[var(--paper)]/50 text-[var(--ink)] hover:border-[var(--ink)]"
-                            }`}
-                            style={
-                              active
-                                ? {
-                                    backgroundColor: sheetBook.plateAccent,
-                                    borderColor: sheetBook.plateAccent,
-                                  }
-                                : undefined
-                            }
-                          >
-                            {ch}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetSlug = sheetBook.slug;
-                          const ch = selectedChapter;
-                          setSheetBook(null);
-                          onOpenBible(targetSlug, ch);
-                        }}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3 font-archive-sans text-xs font-bold uppercase tracking-[0.14em] text-white hover:brightness-110 cursor-pointer"
-                        style={{ backgroundColor: sheetBook.plateAccent }}
-                      >
-                        <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {locale === "ml"
-                            ? `${sheetBook.nameMl} ${selectedChapter} വായിക്കുക`
-                            : `Open ${sheetBook.nameEn} ${selectedChapter} in Reader`}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const ref = `${sheetBook.nameEn} ${selectedChapter}`;
-                          setSheetBook(null);
-                          onOpenStudy(ref);
-                        }}
-                        className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] px-5 py-3 font-archive-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
-                      >
-                        <Compass
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: sheetBook.plateAccent }}
-                          aria-hidden="true"
-                        />
-                        <span>{locale === "ml" ? "ആഴത്തിൽ പഠിക്കുക" : "Analyze in Study Mentor"}</span>
-                      </button>
-                    </div>
-                  </div>
+                <div className="ark-open-chapter">
+                  <button onClick={() => {closeDetailSheet(); onOpenBible(sheetBook.slug, selectedChapter);}}>
+                    <BookOpenText size={18}/>{ml ? overviewTitle + " " + selectedChapter + " വായിക്കുക" : "Read " + overviewTitle + " " + selectedChapter}
+                  </button>
+                  <button onClick={() => {closeDetailSheet(); onOpenStudy(sheetBook.nameEn + " " + selectedChapter);}}>
+                    <GraduationCap size={19}/>{ml ? "പഠിക്കുക" : "Study Mentor"}
+                  </button>
                 </div>
               </div>
-
-              <div className="lg:col-span-5 flex items-center justify-center">
-                <div className="w-full max-w-[360px] shadow-[0_30px_70px_-20px_rgba(20,20,20,0.35)] border border-[var(--line)] bg-[#F2EDE3]">
-                  <svg viewBox="0 0 360 520" className="w-full h-auto block">
-                    <IlluminatedBookPlateSvg book={sheetBook} locale={locale} />
-                  </svg>
-                </div>
-              </div>
+              <svg viewBox="0 0 360 520" aria-hidden="true">
+                <IlluminatedBookPlateSvg book={sheetBook} locale={locale} />
+              </svg>
             </div>
           </div>
-        </div>,
-        document.body
+        </dialog>, document.body
       )}
     </section>
   );

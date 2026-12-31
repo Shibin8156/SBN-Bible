@@ -633,16 +633,16 @@ export function VerseImageStudioModal({
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-[420px] md:max-w-[740px] max-h-[calc(100dvh-16px)] sm:max-h-[90dvh] flex-col overflow-hidden rounded-[20px] border border-black/10 dark:border-white/14 bg-white dark:bg-[#111111] shadow-2xl"
+            className="flex w-full max-w-[420px] md:max-w-[740px] max-h-[calc(100dvh-16px)] sm:max-h-[90dvh] flex-col overflow-hidden rounded-[20px] border border-black/10 dark:border-white/14 bg-white dark:bg-[#090e1d] shadow-2xl"
           >
             {/* Compact Header */}
-            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-black/8 dark:border-white/10 bg-white/95 dark:bg-[#111111]/95 px-3 sm:px-4 py-2 sm:py-2.5">
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-black/8 dark:border-white/10 bg-white/95 dark:bg-[#090e1d]/95 px-3 sm:px-4 py-2 sm:py-2.5">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg bg-[#9a743b]/12 dark:bg-[#d4b47b]/16 text-[#855e25] dark:text-[#d4b47b]">
+                <div className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg bg-[#5948ca]/12 dark:bg-[#b7b0ff]/16 text-[#5948ca] dark:text-[#b7b0ff]">
                   <ImageIcon className="h-3.5 w-3.5" />
                 </div>
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                  <h2 className="text-xs sm:text-[13px] font-bold text-[#1b1815] dark:text-[#f4efe6] whitespace-nowrap">
+                  <h2 className="text-xs sm:text-[13px] font-bold text-[#19223c] dark:text-[#eef2ff] whitespace-nowrap">
                     {locale === "ml" ? "വാക്യ ചിത്രം" : "Share Verse Image"}
                   </h2>
                   <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 truncate tabular-nums">
@@ -655,7 +655,7 @@ export function VerseImageStudioModal({
                 type="button"
                 onClick={onClose}
                 aria-label={locale === "ml" ? "അടയ്ക്കുക" : "Close image studio"}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#19223c] dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -668,7 +668,7 @@ export function VerseImageStudioModal({
                 <canvas
                   ref={canvasRef}
                   data-testid="verse-image-preview-canvas"
-                  className={`rounded-lg shadow-md bg-[#1b1815] object-contain shrink-0 ${
+                  className={`rounded-lg shadow-md bg-[#19223c] object-contain shrink-0 ${
                     aspect === "story"
                       ? "h-[240px] md:h-[368px] w-auto max-w-full aspect-[9/16]"
                       : aspect === "wide"
@@ -700,8 +700,8 @@ export function VerseImageStudioModal({
                           onClick={() => setAspect(opt.id)}
                           className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                             aspect === opt.id
-                              ? "border-[#1b1815] bg-[#1b1815] text-[#faf7f2] dark:border-[#f3efe8] dark:bg-[#f3efe8] dark:text-[#1b1815]"
-                              : "border-black/10 dark:border-white/12 bg-black/[0.02] dark:bg-white/[0.04] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b]/50"
+                              ? "border-[#19223c] bg-[#19223c] text-[#f6f7fc] dark:border-[#eef2ff] dark:bg-[#eef2ff] dark:text-[#19223c]"
+                              : "border-black/10 dark:border-white/12 bg-black/[0.02] dark:bg-white/[0.04] text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca]/50"
                           }`}
                         >
                           <span className="text-[11px] font-bold tabular-nums">{opt.label}</span>
@@ -733,7 +733,7 @@ export function VerseImageStudioModal({
                           onClick={() => setLangMode(mode.id)}
                           className={`h-7 rounded-lg border text-[10.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                             langMode === mode.id
-                              ? "border-[#9a743b]/50 dark:border-[#d4b47b]/50 bg-[#9a743b]/12 dark:bg-[#d4b47b]/16 text-[#7d5721] dark:text-[#e5c78f]"
+                              ? "border-[#5948ca]/50 dark:border-[#b7b0ff]/50 bg-[#5948ca]/12 dark:bg-[#b7b0ff]/16 text-[#43399d] dark:text-[#b7b0ff]"
                               : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300"
                           }`}
                         >
@@ -763,7 +763,7 @@ export function VerseImageStudioModal({
                             aria-label={locale === "ml" ? preset.labelMl : preset.labelEn}
                             className={`relative h-9 w-9 shrink-0 md:h-9 md:w-auto overflow-hidden rounded-lg border cursor-pointer transition-transform active:scale-95 ${
                               active
-                                ? "border-[#9a743b] dark:border-[#d4b47b] ring-2 ring-[#9a743b]/35"
+                                ? "border-[#5948ca] dark:border-[#b7b0ff] ring-2 ring-[#5948ca]/35"
                                 : "border-black/12 dark:border-white/15"
                             }`}
                             style={
@@ -806,7 +806,7 @@ export function VerseImageStudioModal({
                           aria-label="Align center"
                           className={`inline-flex h-7 items-center justify-center rounded-lg border cursor-pointer ${
                             textAlign === "center"
-                              ? "border-[#1b1815] bg-[#1b1815] text-white dark:border-white dark:bg-white dark:text-[#1b1815]"
+                              ? "border-[#19223c] bg-[#19223c] text-white dark:border-white dark:bg-white dark:text-[#19223c]"
                               : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300"
                           }`}
                         >
@@ -818,7 +818,7 @@ export function VerseImageStudioModal({
                           aria-label="Align left"
                           className={`inline-flex h-7 items-center justify-center rounded-lg border cursor-pointer ${
                             textAlign === "left"
-                              ? "border-[#1b1815] bg-[#1b1815] text-white dark:border-white dark:bg-white dark:text-[#1b1815]"
+                              ? "border-[#19223c] bg-[#19223c] text-white dark:border-white dark:bg-white dark:text-[#19223c]"
                               : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300"
                           }`}
                         >
@@ -839,7 +839,7 @@ export function VerseImageStudioModal({
                             onClick={() => setFontScale(sz)}
                             className={`h-7 rounded-lg border text-[10.5px] font-semibold uppercase cursor-pointer ${
                               fontScale === sz
-                                ? "border-[#1b1815] bg-[#1b1815] text-white dark:border-white dark:bg-white dark:text-[#1b1815]"
+                                ? "border-[#19223c] bg-[#19223c] text-white dark:border-white dark:bg-white dark:text-[#19223c]"
                                 : "border-black/10 dark:border-white/12 text-neutral-600 dark:text-neutral-300"
                             }`}
                           >
@@ -864,7 +864,7 @@ export function VerseImageStudioModal({
                         value={dimOpacity}
                         onChange={(e) => setDimOpacity(Number(e.target.value))}
                         aria-label={locale === "ml" ? "പശ്ചാത്തല ഇരുട്ട്" : "Backdrop Shade"}
-                        className="flex-1 h-1.5 accent-[#9a743b] cursor-pointer"
+                        className="flex-1 h-1.5 accent-[#5948ca] cursor-pointer"
                       />
                       <span className="text-[10px] font-semibold tabular-nums text-neutral-500 dark:text-neutral-400 w-7 text-right">
                         {Math.round(dimOpacity * 100)}%
@@ -880,7 +880,7 @@ export function VerseImageStudioModal({
                       onClick={() => setShowVersionCode((v) => !v)}
                       className={`h-7 rounded-lg border px-2 text-[10.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                         showVersionCode
-                          ? "border-[#9a743b]/40 dark:border-[#d4b47b]/40 bg-[#9a743b]/10 dark:bg-[#d4b47b]/15 text-[#7d5721] dark:text-[#e5c78f]"
+                          ? "border-[#5948ca]/40 dark:border-[#b7b0ff]/40 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/15 text-[#43399d] dark:text-[#b7b0ff]"
                           : "border-black/10 dark:border-white/12 text-neutral-500 dark:text-neutral-400"
                       }`}
                     >
@@ -892,7 +892,7 @@ export function VerseImageStudioModal({
                       onClick={() => setShowBrand((v) => !v)}
                       className={`h-7 rounded-lg border px-2 text-[10.5px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                         showBrand
-                          ? "border-[#9a743b]/40 dark:border-[#d4b47b]/40 bg-[#9a743b]/10 dark:bg-[#d4b47b]/15 text-[#7d5721] dark:text-[#e5c78f]"
+                          ? "border-[#5948ca]/40 dark:border-[#b7b0ff]/40 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/15 text-[#43399d] dark:text-[#b7b0ff]"
                           : "border-black/10 dark:border-white/12 text-neutral-500 dark:text-neutral-400"
                       }`}
                     >
@@ -909,7 +909,7 @@ export function VerseImageStudioModal({
                       data-testid="verse-image-download-btn"
                       disabled={rendering}
                       onClick={handleDownload}
-                      className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1b1815] dark:bg-[#f3efe8] px-3 text-xs font-semibold text-[#faf7f2] dark:text-[#1b1815] hover:opacity-92 cursor-pointer transition-opacity disabled:opacity-60"
+                      className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-3 text-xs font-semibold text-[#f6f7fc] dark:text-[#19223c] hover:opacity-92 cursor-pointer transition-opacity disabled:opacity-60"
                     >
                       {rendering ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -934,7 +934,7 @@ export function VerseImageStudioModal({
                       data-testid="verse-image-copy-btn"
                       disabled={rendering}
                       onClick={handleCopyImage}
-                      className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] cursor-pointer transition-colors"
+                      className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] cursor-pointer transition-colors"
                     >
                       {actionFeedback === "copied" ? (
                         <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -959,7 +959,7 @@ export function VerseImageStudioModal({
                       data-testid="verse-image-share-btn"
                       disabled={rendering}
                       onClick={handleNativeShare}
-                      className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-3 text-[11px] font-semibold text-[#7d5721] dark:text-[#e5c78f] hover:border-[#9a743b] cursor-pointer transition-colors"
+                      className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/14 px-3 text-[11px] font-semibold text-[#43399d] dark:text-[#b7b0ff] hover:border-[#5948ca] cursor-pointer transition-colors"
                     >
                       {actionFeedback === "shared" ? (
                         <Check className="h-3.5 w-3.5" />
@@ -982,12 +982,12 @@ export function VerseImageStudioModal({
             </div>
 
             {/* Mobile Pinned Action Footer (always visible without scrolling) */}
-            <div className="shrink-0 flex md:hidden items-center gap-1.5 border-t border-black/8 dark:border-white/10 bg-white/95 dark:bg-[#111111]/95 px-2.5 py-2">
+            <div className="shrink-0 flex md:hidden items-center gap-1.5 border-t border-black/8 dark:border-white/10 bg-white/95 dark:bg-[#090e1d]/95 px-2.5 py-2">
               <button
                 type="button"
                 disabled={rendering}
                 onClick={handleDownload}
-                className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#1b1815] dark:bg-[#f3efe8] px-3 text-xs font-semibold text-[#faf7f2] dark:text-[#1b1815] cursor-pointer disabled:opacity-60"
+                className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-3 text-xs font-semibold text-[#f6f7fc] dark:text-[#19223c] cursor-pointer disabled:opacity-60"
               >
                 {rendering ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1011,7 +1011,7 @@ export function VerseImageStudioModal({
                 type="button"
                 disabled={rendering}
                 onClick={handleCopyImage}
-                className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
+                className="flex-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-black/12 dark:border-white/14 bg-black/[0.03] dark:bg-white/[0.06] px-3 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] cursor-pointer"
               >
                 {actionFeedback === "copied" ? (
                   <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1035,7 +1035,7 @@ export function VerseImageStudioModal({
                   disabled={rendering}
                   onClick={handleNativeShare}
                   aria-label={locale === "ml" ? "പങ്കിടുക" : "Share image"}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 text-[#7d5721] dark:text-[#e5c78f] cursor-pointer"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/14 text-[#43399d] dark:text-[#b7b0ff] cursor-pointer"
                 >
                   {actionFeedback === "shared" ? (
                     <Check className="h-3.5 w-3.5" />

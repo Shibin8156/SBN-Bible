@@ -39,7 +39,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { PatternsConnectionsView } from "./patterns/PatternsConnectionsView";
-import { ExploreHeroShowcase } from "./explore/ExploreHeroShowcase";
+import { DirectoryTools, ExploreHeroShowcase } from "./explore/ExploreHeroShowcase";
 import { RootWordsSection } from "./explore/RootWordsSection";
 import { PhotoAnimateStudio } from "./PhotoAnimateStudio";
 import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
@@ -342,7 +342,7 @@ export function ExploreView({
   }, [xrefFilterKey]);
 
   return (
-    <div className="mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
+    <div className="ark-home atlas mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-4 pb-28 space-y-5 sm:space-y-6">
       <ExploreHeroShowcase
         locale={locale}
         title={copy.title}
@@ -373,17 +373,18 @@ export function ExploreView({
             <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-start">
               {/* Unified 66-Book Archive Sidebar */}
               <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <DirectoryTools ml={locale==="ml"} label={copy.tabs.books} ids={filteredBooks.map(b=>b.bookId)} current={selectedBookId} reset={()=>{setBookSearch("");setBookTestamentFilter("ALL");setBookCategoryFilter("ALL")}} select={id=>{setSelectedBookId(id);scrollToMobileProfile(bookProfileRef)}} />
                 <div className="flex items-baseline justify-between gap-2 px-0.5">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#596680] dark:text-[#b0bed8]">
                     {locale === "ml" ? "66 പുസ്തകങ്ങളുടെ വിജ്ഞാനകോശം" : "Featured Book Introductions"}
                   </h2>
-                  <span className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                  <span className="font-mono-tabular text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                     {filteredBooks.length}/{BOOK_ENCYCLOPEDIA.length}
                   </span>
                 </div>
 
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
                   <input
                     type="text"
                     value={bookSearch}
@@ -394,21 +395,21 @@ export function ExploreView({
                         ? "പുസ്തകം, കർത്താവ്, സ്ഥലം, ചുരുൾ..."
                         : "Search 66 books, authors, scrolls..."
                     }
-                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-8 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-10 pr-8 py-2 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#b0bed8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                   />
                   {bookSearch && (
                     <button
                       type="button"
                       onClick={() => setBookSearch("")}
                       aria-label={locale === "ml" ? "തിരച്ചിൽ മായ്ക്കുക" : "Clear book search"}
-                      className="absolute right-2.5 top-2 rounded-full p-1 text-[#6b6257] hover:text-[#1b1815] dark:text-[#a99f92] dark:hover:text-white cursor-pointer"
+                      className="absolute right-2.5 top-2 rounded-full p-1 text-[#596680] hover:text-[#19223c] dark:text-[#b0bed8] dark:hover:text-white cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
+                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#19223c]/10 dark:border-white/12 bg-[#e1e6f7]/75 dark:bg-[#101931] p-1 text-xs font-semibold">
                   {(["ALL", "OT", "NT"] as const).map((t) => {
                     const count = bookTestamentCounts[t];
                     const label =
@@ -429,8 +430,8 @@ export function ExploreView({
                         }}
                         className={`rounded-full py-1.5 cursor-pointer transition-colors ${
                           bookTestamentFilter === t
-                            ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1510] shadow-xs"
-                            : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                            ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#1b1510] shadow-xs"
+                            : "text-[#596680] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
                         }`}
                       >
                         {label}
@@ -444,7 +445,7 @@ export function ExploreView({
                     value={bookCategoryFilter}
                     onChange={(e) => setBookCategoryFilter(e.target.value as BookCategoryFilter)}
                     aria-label={locale === "ml" ? "വിഭാഗം തിരഞ്ഞെടുക്കുക" : "Filter by canonical division"}
-                    className="w-full appearance-none rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#161310] pl-3.5 pr-9 py-1.5 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none cursor-pointer"
+                    className="w-full appearance-none rounded-full border border-[#19223c]/12 dark:border-white/12 bg-[#f6f7fc] dark:bg-[#101931] pl-3.5 pr-9 py-1.5 text-xs font-medium text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none cursor-pointer"
                   >
                     <option value="ALL">
                       {locale === "ml" ? "എല്ലാ വിഭാഗങ്ങളും (66 പുസ്തകങ്ങൾ)" : "All Canonical Divisions"}
@@ -459,7 +460,7 @@ export function ExploreView({
                   </select>
                   <ChevronDown
                     aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-2 h-3.5 w-3.5 text-[#6b6257] dark:text-[#a99f92]"
+                    className="pointer-events-none absolute right-3 top-2 h-3.5 w-3.5 text-[#596680] dark:text-[#b0bed8]"
                   />
                 </div>
 
@@ -468,8 +469,8 @@ export function ExploreView({
                   className="space-y-1 max-h-[260px] lg:max-h-[540px] overflow-y-auto pr-1"
                 >
                   {filteredBooks.length === 0 ? (
-                    <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 p-4 text-center space-y-2">
-                      <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 p-4 text-center space-y-2">
+                      <p className="text-xs text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml"
                           ? "ഈ തിരച്ചിലിൽ പുസ്തകങ്ങളൊന്നും കണ്ടെത്തിയില്ല."
                           : "No books match that filter."}
@@ -481,7 +482,7 @@ export function ExploreView({
                           setBookTestamentFilter("ALL");
                           setBookCategoryFilter("ALL");
                         }}
-                        className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                       >
                         {locale === "ml" ? "ഫിൽട്ടറുകൾ മാറ്റുക" : "Reset filters"}
                       </button>
@@ -491,7 +492,7 @@ export function ExploreView({
                       const isActive = selectedBookId === b.bookId;
                       return (
                         <button
-                          key={b.bookId}
+                          key={b.bookId} aria-pressed={isActive}
                           type="button"
                           onClick={() => {
                             setSelectedBookId(b.bookId);
@@ -499,16 +500,16 @@ export function ExploreView({
                           }}
                           className={`w-full rounded-2xl px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                             isActive
-                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                              : "hover:bg-[#eae3d7]/75 dark:hover:bg-white/[0.06] text-[#1b1815] dark:text-[#f4efe6]"
+                              ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#19223c] shadow-xs"
+                              : "hover:bg-[#e1e6f7]/75 dark:hover:bg-white/[0.06] text-[#19223c] dark:text-[#eef2ff]"
                           }`}
                         >
                           <div className="min-w-0 flex items-baseline gap-2">
                             <span
                               className={`font-mono-tabular text-[11px] font-semibold shrink-0 ${
                                 isActive
-                                  ? "text-[#d4b47b] dark:text-[#8c6429]"
-                                  : "text-[#9a743b] dark:text-[#d4b47b]"
+                                  ? "text-[#b7b0ff] dark:text-[#8c6429]"
+                                  : "text-[#5948ca] dark:text-[#b7b0ff]"
                               }`}
                             >
                               {String(b.bookNumber).padStart(2, "0")}
@@ -520,8 +521,8 @@ export function ExploreView({
                           <span
                             className={`font-mono-tabular text-[11px] shrink-0 ${
                               isActive
-                                ? "text-[#d6cec2] dark:text-[#574f46]"
-                                : "text-[#6b6257] dark:text-[#a99f92]"
+                                ? "text-[#d6cec2] dark:text-[#56647e]"
+                                : "text-[#596680] dark:text-[#b0bed8]"
                             }`}
                           >
                             {translateTestamentScope(b.testament, locale)} · {b.chapterCount}
@@ -550,7 +551,7 @@ export function ExploreView({
                     className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-24"
                   >
                     {/* Book Editorial Museum Plate */}
-                    <div className="relative h-52 sm:h-64 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 bg-[#161310]">
+                    <div className="relative h-52 sm:h-64 overflow-hidden border-b border-[#19223c]/10 dark:border-white/10 bg-[#101931]">
                       <motion.div
                         key={activeBookEnc.bookId}
                         initial={reducedMotion ? { opacity: 1 } : { opacity: 0.45, scale: 1.04 }}
@@ -578,7 +579,7 @@ export function ExploreView({
                           onClick={() =>
                             setSelectedBookId(stepExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId, -1))
                           }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#faf7f2] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#eef2ff]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#f6f7fc] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
                         >
                           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -589,7 +590,7 @@ export function ExploreView({
                           onClick={() =>
                             setSelectedBookId(pickRandomExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId))
                           }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#e4c68e] hover:border-[#e4c68e] hover:bg-[#0d0b09]/80 cursor-pointer transition-colors"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#eef2ff]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#e4c68e] hover:border-[#e4c68e] hover:bg-[#0d0b09]/80 cursor-pointer transition-colors"
                         >
                           <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -600,13 +601,13 @@ export function ExploreView({
                           onClick={() =>
                             setSelectedBookId(stepExploreBookId(BOOK_ENCYCLOPEDIA, activeBookEnc.bookId, 1))
                           }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#f3efe8]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#faf7f2] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#eef2ff]/25 bg-[#0d0b09]/55 backdrop-blur-md text-[#f6f7fc] hover:border-[#e4c68e] hover:text-[#e4c68e] cursor-pointer transition-colors"
                         >
                           <ChevronRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
 
-                      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 space-y-1 text-[#f4efe6]">
+                      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 space-y-1 text-[#eef2ff]">
                         <p className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e4c68e] drop-shadow-xs">
                           {locale === "ml"
                             ? `പുസ്തകം ${String(activeBookEnc.bookNumber).padStart(2, "0")}/66`
@@ -633,16 +634,16 @@ export function ExploreView({
                       </div>
                       <div
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#d4b47b]/75 to-transparent"
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#b7b0ff]/75 to-transparent"
                       />
                     </div>
 
                     <div className="p-4 sm:p-6 space-y-4">
                       {/* Compact Plate Subtitle & Date Provenance */}
-                      <p className="text-xs text-[#6b6257] dark:text-[#a99f92] leading-relaxed">
+                      <p className="text-xs text-[#596680] dark:text-[#b0bed8] leading-relaxed">
                         {locale === "ml" ? bookPlate.captionMl : bookPlate.captionEn}
                         <span aria-hidden="true"> · </span>
-                        <span className="font-medium text-[#1b1815] dark:text-[#f4efe6]">
+                        <span className="font-medium text-[#19223c] dark:text-[#eef2ff]">
                           {translateDateDisplay(activeBookEnc.dateRange, locale)}
                         </span>
                         <span aria-hidden="true"> · </span>
@@ -654,7 +655,7 @@ export function ExploreView({
                         <div
                           role="tablist"
                           aria-label={locale === "ml" ? "വിവര വിഭാഗങ്ങൾ" : "Book evidence sections"}
-                          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold"
+                          className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#19223c]/10 dark:border-white/12 bg-[#e1e6f7]/75 dark:bg-[#101931] p-1 text-xs font-semibold"
                         >
                           {(
                             [
@@ -685,8 +686,8 @@ export function ExploreView({
                                 onClick={() => setBookEvidenceTab(tab.id)}
                                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 cursor-pointer transition-colors ${
                                   bookEvidenceTab === tab.id
-                                    ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                                    : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                                    ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#19223c] shadow-xs"
+                                    : "text-[#596680] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
                                 }`}
                               >
                                 <TabIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -704,15 +705,15 @@ export function ExploreView({
                                 `${activeBookEnc.nameEn} historical background, internal message, and archaeological evidence`
                               )
                             }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#19223c]/15 dark:border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
                           >
-                            <Sparkles className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                            <Sparkles className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
                             <span>{locale === "ml" ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക" : "Study in Mentor"}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
-                            className="group inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                            className="group inline-flex items-center gap-1.5 rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-4 py-1.5 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                           >
                             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>
@@ -726,12 +727,12 @@ export function ExploreView({
                       </div>
 
                       {/* Museum Accession Ledger (<dl> grid with clean hairlines) */}
-                      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 border-y border-[#1b1815]/10 dark:border-white/10 py-4 text-sm">
+                      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 border-y border-[#19223c]/10 dark:border-white/10 py-4 text-sm">
                         <div className="space-y-0.5">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "മൂലഭാഷയും സാഹിത്യശൈലിയും" : "Original Language & Genre"}
                           </dt>
-                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                          <dd className="text-[#19223c] dark:text-[#eef2ff] leading-snug">
                             {locale === "ml"
                               ? `${activeBookEnc.originalLanguageMl} · ${activeBookEnc.genreMl}`
                               : `${activeBookEnc.originalLanguageEn} · ${activeBookEnc.genreEn}`}
@@ -739,19 +740,19 @@ export function ExploreView({
                         </div>
 
                         <div className="space-y-0.5">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "കർത്താവ്" : "Author & Tradition"}
                           </dt>
-                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                          <dd className="text-[#19223c] dark:text-[#eef2ff] leading-snug">
                             {locale === "ml" ? activeBookEnc.authorMl : activeBookEnc.authorEn}
                           </dd>
                         </div>
 
                         <div className="space-y-0.5">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "ചരിത്ര-ഭൂമിശാസ്ത്ര പശ്ചാത്തലം" : "Historical & Geographical Setting"}
                           </dt>
-                          <dd className="text-[#574f46] dark:text-[#c7bfb4] leading-snug">
+                          <dd className="text-[#56647e] dark:text-[#ccd4ec] leading-snug">
                             {locale === "ml"
                               ? activeBookEnc.historicalSettingMl
                               : activeBookEnc.historicalSettingEn}
@@ -759,39 +760,39 @@ export function ExploreView({
                         </div>
 
                         <div className="space-y-0.5">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "പ്രഥമ വായനക്കാർ" : "Original Audience"}
                           </dt>
-                          <dd className="text-[#574f46] dark:text-[#c7bfb4] leading-snug">
+                          <dd className="text-[#56647e] dark:text-[#ccd4ec] leading-snug">
                             {locale === "ml" ? activeBookEnc.audienceMl : activeBookEnc.audienceEn}
                           </dd>
                         </div>
 
-                        <div className="sm:col-span-2 space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        <div className="sm:col-span-2 space-y-0.5 pt-1 border-t border-[#19223c]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "പുസ്തകത്തിന്റെ പ്രധാന ലക്ഷ്യം" : "Core Purpose & Message"}
                           </dt>
-                          <dd className="text-[#1b1815] dark:text-[#f4efe6] leading-relaxed">
+                          <dd className="text-[#19223c] dark:text-[#eef2ff] leading-relaxed">
                             {locale === "ml" ? activeBookEnc.purposeMl : activeBookEnc.purposeEn}
                           </dd>
                         </div>
 
-                        <div className="space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        <div className="space-y-0.5 pt-1 border-t border-[#19223c]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "പ്രധാന വ്യക്തികൾ" : "Key Biblical Figures"}
                           </dt>
-                          <dd className="text-[#574f46] dark:text-[#c7bfb4] text-xs leading-relaxed">
+                          <dd className="text-[#56647e] dark:text-[#ccd4ec] text-xs leading-relaxed">
                             {activeBookEnc.keyFiguresEn
                               .map((f) => localizeProperTerms(f, locale))
                               .join(" · ")}
                           </dd>
                         </div>
 
-                        <div className="space-y-0.5 pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
-                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                        <div className="space-y-0.5 pt-1 border-t border-[#19223c]/8 dark:border-white/8">
+                          <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                             {locale === "ml" ? "പ്രധാന സ്ഥലങ്ങൾ" : "Key Locations"}
                           </dt>
-                          <dd className="text-[#574f46] dark:text-[#c7bfb4] text-xs leading-relaxed">
+                          <dd className="text-[#56647e] dark:text-[#ccd4ec] text-xs leading-relaxed">
                             {activeBookEnc.keyPlacesEn
                               .map((p) => localizeProperTerms(p, locale))
                               .join(" · ")}
@@ -803,20 +804,20 @@ export function ExploreView({
                       {(bookEvidenceTab === "all" || bookEvidenceTab === "inside") && (
                         <section
                           aria-label={locale === "ml" ? "വേദപുസ്തകത്തിനുള്ളിലെ വിവരങ്ങൾ" : "Inside the Bible"}
-                          className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#161310]/70 p-4 sm:p-5 space-y-3.5"
+                          className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#101931]/70 p-4 sm:p-5 space-y-3.5"
                         >
-                          <div className="flex items-center gap-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
-                            <BookOpen className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b]" />
-                            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                          <div className="flex items-center gap-2 border-b border-[#19223c]/10 dark:border-white/10 pb-2.5">
+                            <BookOpen className="h-4 w-4 text-[#5948ca] dark:text-[#b7b0ff]" />
+                            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                               {locale === "ml"
                                 ? "വേദപുസ്തകത്തിനുള്ളിൽ നിന്ന് (ആന്തരിക തെളിവുകളും ബന്ധങ്ങളും)"
                                 : "Inside the Bible · Internal Evidence & Cross-Testament Links"}
                             </h3>
                           </div>
 
-                          <div className="space-y-2.5 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                          <div className="space-y-2.5 text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                             <p>
-                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                              <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                 {locale === "ml" ? "ആന്തരിക സാക്ഷ്യം: " : "Biblical Witness: "}
                               </strong>
                               {locale === "ml"
@@ -824,7 +825,7 @@ export function ExploreView({
                                 : activeBookEnc.internalEvidenceEn}
                             </p>
                             <p>
-                              <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                              <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                 {locale === "ml" ? "കർത്തൃത്വ പാരമ്പര്യം: " : "Authorship & Literary Context: "}
                               </strong>
                               {locale === "ml"
@@ -833,17 +834,17 @@ export function ExploreView({
                             </p>
                           </div>
 
-                          <div className="pt-1 border-t border-[#1b1815]/8 dark:border-white/8">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92] mb-2">
+                          <div className="pt-1 border-t border-[#19223c]/8 dark:border-white/8">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8] mb-2">
                               {locale === "ml" ? "സവിശേഷതകൾ" : "Distinctive Biblical Features"}
                             </p>
-                            <ul className="space-y-1.5 text-xs sm:text-sm text-[#1b1815] dark:text-[#f4efe6]">
+                            <ul className="space-y-1.5 text-xs sm:text-sm text-[#19223c] dark:text-[#eef2ff]">
                               {(locale === "ml"
                                 ? activeBookEnc.distinctiveFeaturesMl
                                 : activeBookEnc.distinctiveFeaturesEn
                               ).map((feat, idx) => (
                                 <li key={idx} className="flex items-baseline gap-2.5">
-                                  <span className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] shrink-0">
+                                  <span className="font-mono-tabular text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] shrink-0">
                                     0{idx + 1}
                                   </span>
                                   <span>{feat}</span>
@@ -862,9 +863,9 @@ export function ExploreView({
                               ? "വേദപുസ്തകത്തിന് പുറത്തുനിന്നുള്ള തെളിവുകൾ"
                               : "Outside the Bible"
                           }
-                          className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/45 dark:bg-[#221e1a]/75 p-4 sm:p-5 space-y-3.5"
+                          className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/45 dark:bg-[#221e1a]/75 p-4 sm:p-5 space-y-3.5"
                         >
-                          <div className="flex items-center gap-2 border-b border-[#1b1815]/10 dark:border-white/10 pb-2.5">
+                          <div className="flex items-center gap-2 border-b border-[#19223c]/10 dark:border-white/10 pb-2.5">
                             <Landmark className="h-4 w-4 text-[#4f6f52] dark:text-[#86b38a]" />
                             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4f6f52] dark:text-[#86b38a]">
                               {locale === "ml"
@@ -873,9 +874,9 @@ export function ExploreView({
                             </h3>
                           </div>
 
-                          <div className="space-y-3 text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                          <div className="space-y-3 text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                             <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#19223c] dark:text-[#eef2ff] mb-0.5">
                                 {locale === "ml"
                                   ? "പുരാവസ്തു & സമകാലിക ചരിത്ര രേഖകൾ"
                                   : "Archaeology, Inscriptions & Ancient Records"}
@@ -887,9 +888,9 @@ export function ExploreView({
                               </p>
                             </div>
 
-                            <div className="pt-2.5 border-t border-[#1b1815]/8 dark:border-white/8">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5 flex items-center gap-1.5">
-                                <ScrollText className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+                            <div className="pt-2.5 border-t border-[#19223c]/8 dark:border-white/8">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#19223c] dark:text-[#eef2ff] mb-0.5 flex items-center gap-1.5">
+                                <ScrollText className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
                                 <span>
                                   {locale === "ml"
                                     ? "പുരാതന കൈയെഴുത്തുപ്രതികളും പാപ്പിറസ് ശേഖരങ്ങളും"
@@ -903,8 +904,8 @@ export function ExploreView({
                               </p>
                             </div>
 
-                            <div className="pt-2.5 border-t border-[#1b1815]/8 dark:border-white/8">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1b1815] dark:text-[#f4efe6] mb-0.5">
+                            <div className="pt-2.5 border-t border-[#19223c]/8 dark:border-white/8">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#19223c] dark:text-[#eef2ff] mb-0.5">
                                 {locale === "ml"
                                   ? "കാനോൻ രൂപീകരണവും ചരിത്രപരമായ സ്വീകാര്യതയും"
                                   : "Canon Formation & Historical Reception"}
@@ -937,9 +938,9 @@ export function ExploreView({
                         />
                       )}
 
-                      <div className="pt-1 flex flex-wrap items-center justify-between gap-3 border-t border-[#1b1815]/10 dark:border-white/10">
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-3 border-t border-[#19223c]/10 dark:border-white/10">
                         <div className="flex flex-wrap items-center gap-2.5 text-xs pt-2">
-                          <span className="text-[#6b6257] dark:text-[#a99f92] font-medium">
+                          <span className="text-[#596680] dark:text-[#b0bed8] font-medium">
                             {locale === "ml" ? "പ്രധാന വാക്യങ്ങൾ:" : "Key Passages:"}
                           </span>
                           {activeBookEnc.keyVerses.map((vk) => (
@@ -947,7 +948,7 @@ export function ExploreView({
                               key={vk}
                               type="button"
                               onClick={() => openVerseKeyRef(vk)}
-                              className="font-mono-tabular font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                              className="font-mono-tabular font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                             >
                               {formatLocalizedVerseKey(vk, locale)}
                             </button>
@@ -957,7 +958,7 @@ export function ExploreView({
                         <button
                           type="button"
                           onClick={() => onOpenBibleRef(activeBookEnc.slug, 1)}
-                          className="mt-2 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+                          className="mt-2 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
                         >
                           {locale === "ml"
                             ? `${activeBookEnc.nameMl} അദ്ധ്യായം 1 തുറക്കുക →`
@@ -976,18 +977,19 @@ export function ExploreView({
             <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
               {/* Character Directory Sidebar */}
               <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <DirectoryTools ml={locale==="ml"} label={copy.tabs.characters} ids={filteredChars.map(c=>c.id)} current={selectedCharId} reset={()=>{setCharSearch("");setCharTestamentFilter("ALL")}} select={id=>{setSelectedCharId(id);scrollToMobileProfile(charProfileRef)}} />
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
                   <input
                     type="text"
-                    value={charSearch}
+                    aria-label={copy.tabs.characters} value={charSearch}
                     onChange={(e) => setCharSearch(e.target.value)}
                     placeholder={locale === "ml" ? "വ്യക്തിയെ തിരയുക..." : `Search ${CHARACTERS_DATA.length} biblical figures...`}
-                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-10 pr-4 py-2 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#b0bed8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-1 text-xs font-semibold">
+                <div className="grid grid-cols-3 gap-1 rounded-full border border-[#19223c]/10 dark:border-white/12 bg-[#e1e6f7]/75 dark:bg-[#101931] p-1 text-xs font-semibold">
                   {(["ALL", "OT", "NT"] as const).map((t) => (
                     <button
                       key={t}
@@ -995,8 +997,8 @@ export function ExploreView({
                       onClick={() => setCharTestamentFilter(t)}
                       className={`rounded-full py-1.5 cursor-pointer transition-colors ${
                         charTestamentFilter === t
-                          ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                          : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                          ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#19223c] shadow-xs"
+                          : "text-[#596680] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
                       }`}
                     >
                       {t === "ALL"
@@ -1017,7 +1019,7 @@ export function ExploreView({
                     const isActive = selectedCharId === c.id;
                     return (
                       <button
-                        key={c.id}
+                        key={c.id} aria-pressed={isActive}
                         type="button"
                         onClick={() => {
                           setSelectedCharId(c.id);
@@ -1025,25 +1027,25 @@ export function ExploreView({
                         }}
                         className={`w-full rounded-[18px] border p-2.5 text-left cursor-pointer transition-all flex items-center gap-3 ${
                           isActive
-                            ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#26221d] shadow-xs"
-                            : "border-transparent hover:bg-[#eae3d7]/60 dark:hover:bg-white/[0.06]"
+                            ? "border-[#5948ca] dark:border-[#b7b0ff] bg-[#f6f7fc] dark:bg-[#292949] shadow-xs"
+                            : "border-transparent hover:bg-[#e1e6f7]/60 dark:hover:bg-white/[0.06]"
                         }`}
                       >
                         <img
                           src={c.imageUrl}
                           alt={c.imageAltEn}
                           referrerPolicy="no-referrer"
-                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/12"
+                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#19223c]/10 dark:border-white/12"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-medium text-[#9a743b] dark:text-[#d4b47b] truncate">
+                          <p className="text-[11px] font-medium text-[#5948ca] dark:text-[#b7b0ff] truncate">
                             {translateTestamentScope(c.testament, locale)} ·{" "}
                             {translatePeriodLabel(c.period, locale)}
                           </p>
-                          <h3 className="font-display text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                          <h3 className="font-display text-sm font-semibold text-[#19223c] dark:text-[#eef2ff] truncate">
                             {locale === "ml" ? c.nameMl : c.nameEn}
                           </h3>
-                          <p className="text-xs text-[#6b6257] dark:text-[#a99f92] truncate">
+                          <p className="text-xs text-[#596680] dark:text-[#b0bed8] truncate">
                             {locale === "ml" ? c.titleRoleMl : c.titleRoleEn}
                           </p>
                         </div>
@@ -1059,19 +1061,19 @@ export function ExploreView({
                 className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-20"
               >
                 {/* Profile Hero Plate */}
-                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#19223c]/10 dark:border-white/10">
                   <img
-                    src={activeChar.imageUrl}
+                    key={activeChar.id} src={activeChar.imageUrl}
                     alt={activeChar.imageAltEn}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/95 via-[#12100e]/45 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/95 via-[#090e1d]/45 to-transparent"
                   />
-                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#f4efe6]">
-                    <p className="text-xs font-semibold tracking-wide text-[#d4b47b]">
+                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#eef2ff]">
+                    <p className="text-xs font-semibold tracking-wide text-[#b7b0ff]">
                       {translateTestamentScope(activeChar.testament, locale)} ·{" "}
                       {translatePeriodLabel(activeChar.period, locale)} ·{" "}
                       {translateClassification(activeChar.imageClassification, locale)}
@@ -1086,47 +1088,47 @@ export function ExploreView({
                 </div>
 
                 <div className="p-4 sm:p-7 space-y-5 sm:space-y-6">
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
+                  <p className="text-xs text-[#596680] dark:text-[#b0bed8] border-b border-[#19223c]/10 dark:border-white/10 pb-3">
                     {locale === "ml" ? activeChar.imageCaptionMl : activeChar.imageCaptionEn}
                   </p>
 
                   {/* Linguistic & Identity Fact Sheet */}
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "മൂലനാമവും അർത്ഥവും" : "Original Name & Meaning"}
                       </p>
-                      <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                         {translateOriginalNameDisplay(activeChar.originalName, locale)}
                       </p>
-                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                      <p className="text-xs text-[#56647e] dark:text-[#ccd4ec]">
                         {locale === "ml" ? activeChar.nameMeaningMl : activeChar.nameMeaningEn}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "കാലഘട്ടവും ഗോത്രവും" : "Timeline & Lineage"}
                       </p>
-                      <p className="font-mono-tabular tabular-nums text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      <p className="font-mono-tabular tabular-nums text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                         {translateDateDisplay(activeChar.lifespanOrDate, locale)}
                       </p>
-                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                      <p className="text-xs text-[#56647e] dark:text-[#ccd4ec]">
                         {locale === "ml" ? activeChar.tribeOrOriginMl : activeChar.tribeOrOriginEn}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "തൊഴിലും ശുശ്രൂഷയും" : "Occupation & Calling"}
                       </p>
-                      <p className="text-sm text-[#1b1815] dark:text-[#e5ded3]">
+                      <p className="text-sm text-[#19223c] dark:text-[#e5ded3]">
                         {locale === "ml" ? activeChar.occupationMl : activeChar.occupationEn}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ജന്മദേശവും പ്രധാന സ്ഥലങ്ങളും" : "Birthplace & Key Regions"}
                       </p>
                       {activeChar.birthplace.placeId ? (
@@ -1136,13 +1138,13 @@ export function ExploreView({
                             setSelectedPlaceId(activeChar.birthplace.placeId!);
                             onChangeSection("places");
                           }}
-                          className="inline-flex items-center gap-1 text-sm font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                         >
                           <MapPin className="h-3.5 w-3.5" />
                           <span>{locale === "ml" ? activeChar.birthplace.labelMl : activeChar.birthplace.labelEn}</span>
                         </button>
                       ) : (
-                        <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                        <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                           {locale === "ml" ? activeChar.birthplace.labelMl : activeChar.birthplace.labelEn}
                         </p>
                       )}
@@ -1157,12 +1159,12 @@ export function ExploreView({
                                   setSelectedPlaceId(loc.placeId!);
                                   onChangeSection("places");
                                 }}
-                                className="text-[#574f46] dark:text-[#c7bfb4] hover:text-[#9a743b] dark:hover:text-[#d4b47b] hover:underline cursor-pointer"
+                                className="text-[#56647e] dark:text-[#ccd4ec] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] hover:underline cursor-pointer"
                               >
                                 {locale === "ml" ? loc.labelMl : loc.labelEn}
                               </button>
                             ) : (
-                              <span key={idx} className="text-[#6b6257] dark:text-[#a99f92]">
+                              <span key={idx} className="text-[#596680] dark:text-[#b0bed8]">
                                 {locale === "ml" ? loc.labelMl : loc.labelEn}
                               </span>
                             )
@@ -1174,18 +1176,18 @@ export function ExploreView({
 
                   {/* Biography & Key Quote */}
                   <div className="space-y-4">
-                    <p className="text-sm sm:text-base leading-relaxed text-[#574f46] dark:text-[#d6cec2]">
+                    <p className="text-sm sm:text-base leading-relaxed text-[#56647e] dark:text-[#d6cec2]">
                       {locale === "ml" ? activeChar.bioMl : activeChar.bioEn}
                     </p>
 
-                    <blockquote className="rounded-[22px] border border-[#9a743b]/25 dark:border-[#d4b47b]/28 bg-[#9a743b]/[0.07] dark:bg-[#d4b47b]/[0.08] p-4 sm:p-5 space-y-1.5">
+                    <blockquote className="rounded-[22px] border border-[#5948ca]/25 dark:border-[#b7b0ff]/28 bg-[#5948ca]/[0.07] dark:bg-[#b7b0ff]/[0.08] p-4 sm:p-5 space-y-1.5">
                       <div className="flex items-start gap-2.5">
-                        <Quote className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0 mt-1" />
-                        <p className={`text-sm sm:text-base text-[#1b1815] dark:text-[#f4efe6] ${locale === "ml" ? "scripture-serif-ml" : "font-serif-en italic"}`}>
+                        <Quote className="h-4 w-4 text-[#5948ca] dark:text-[#b7b0ff] shrink-0 mt-1" />
+                        <p className={`text-sm sm:text-base text-[#19223c] dark:text-[#eef2ff] ${locale === "ml" ? "scripture-serif-ml" : "font-serif-en italic"}`}>
                           {locale === "ml" ? activeChar.memorableQuoteMl : activeChar.memorableQuoteEn}
                         </p>
                       </div>
-                      <p className="pl-6.5 text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                      <p className="pl-6.5 text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                         — {localizeBibleReference(activeChar.memorableQuoteRef, locale)}
                       </p>
                     </blockquote>
@@ -1193,14 +1195,14 @@ export function ExploreView({
 
                   {/* Family Tree & Books Appearing In */}
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "കുടുംബ പശ്ചാത്തലം" : "Family & Household"}
                       </h3>
-                      <dl className="space-y-1.5 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                      <dl className="space-y-1.5 text-xs text-[#56647e] dark:text-[#ccd4ec]">
                         {activeChar.family.parentsEn && (
                           <div>
-                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            <dt className="inline font-semibold text-[#19223c] dark:text-[#eef2ff]">
                               {locale === "ml" ? "മാതാപിതാക്കൾ: " : "Parents: "}
                             </dt>
                             <dd className="inline">{locale === "ml" ? activeChar.family.parentsMl : activeChar.family.parentsEn}</dd>
@@ -1208,7 +1210,7 @@ export function ExploreView({
                         )}
                         {activeChar.family.spouseEn && (
                           <div>
-                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            <dt className="inline font-semibold text-[#19223c] dark:text-[#eef2ff]">
                               {locale === "ml" ? "പങ്കാളി: " : "Spouse: "}
                             </dt>
                             <dd className="inline">{locale === "ml" ? activeChar.family.spouseMl : activeChar.family.spouseEn}</dd>
@@ -1216,7 +1218,7 @@ export function ExploreView({
                         )}
                         {activeChar.family.childrenEn && (
                           <div>
-                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            <dt className="inline font-semibold text-[#19223c] dark:text-[#eef2ff]">
                               {locale === "ml" ? "മക്കൾ: " : "Children: "}
                             </dt>
                             <dd className="inline">{locale === "ml" ? activeChar.family.childrenMl : activeChar.family.childrenEn}</dd>
@@ -1224,7 +1226,7 @@ export function ExploreView({
                         )}
                         {activeChar.family.siblingsEn && (
                           <div>
-                            <dt className="inline font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            <dt className="inline font-semibold text-[#19223c] dark:text-[#eef2ff]">
                               {locale === "ml" ? "സഹോദരങ്ങൾ: " : "Siblings: "}
                             </dt>
                             <dd className="inline">{locale === "ml" ? activeChar.family.siblingsMl : activeChar.family.siblingsEn}</dd>
@@ -1233,11 +1235,11 @@ export function ExploreView({
                       </dl>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "തിരുവെഴുത്തു പുസ്തകങ്ങളും വാക്യങ്ങളും" : "Biblical Appearances & Key Verses"}
                       </h3>
-                      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                      <p className="text-xs text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                         {localizeBookNameList(activeChar.booksAppearingIn, locale).join(" · ")}
                       </p>
                       <div className="flex flex-wrap gap-2.5 pt-1">
@@ -1246,7 +1248,7 @@ export function ExploreView({
                             key={vk}
                             type="button"
                             onClick={() => openVerseKeyRef(vk)}
-                            className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                            className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                           >
                             {formatLocalizedVerseKey(vk, locale)} →
                           </button>
@@ -1257,29 +1259,29 @@ export function ExploreView({
 
                   {/* Defining Life Moments */}
                   <div className="space-y-3">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                       {locale === "ml" ? "ജീവിതത്തിലെ നിർണ്ണായക ഘട്ടങ്ങൾ" : "Defining Moments in Scripture"}
                     </h3>
                     <div className="grid gap-3">
                       {activeChar.definingMoments.map((m, idx) => (
                         <div
                           key={idx}
-                          className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/55 dark:bg-[#26221d]/65 p-4 space-y-1.5"
+                          className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/55 dark:bg-[#292949]/65 p-4 space-y-1.5"
                         >
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <h4 className="font-display text-base font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                            <h4 className="font-display text-base font-semibold text-[#19223c] dark:text-[#eef2ff]">
                               {locale === "ml" ? m.titleMl : m.titleEn}
                             </h4>
                             <button
                               type="button"
                               onClick={() => onOpenBibleRef(m.bookSlug, m.chapter, m.verse)}
-                              className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                             >
                               <BookOpen className="h-3.5 w-3.5" />
                               <span>{localizeBibleReference(m.ref, locale)}</span>
                             </button>
                           </div>
-                          <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                          <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                             {locale === "ml" ? m.detailMl : m.detailEn}
                           </p>
                         </div>
@@ -1289,22 +1291,22 @@ export function ExploreView({
 
                   {/* Strengths, Challenges & Theological Significance */}
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-2">
                       <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#3a5a40] dark:text-[#a3c9a8]">
                         {locale === "ml" ? "ആത്മീയ ശക്തികൾ" : "Character Strengths"}
                       </h3>
-                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#56647e] dark:text-[#ccd4ec]">
                         {(locale === "ml" ? activeChar.strengthsMl : activeChar.strengthsEn).map((s, i) => (
                           <li key={i}>{s}</li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-2">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-2">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                         {locale === "ml" ? "ബലഹീനതകളും പാഠങ്ങളും" : "Struggles & Lessons"}
                       </h3>
-                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#574f46] dark:text-[#c7bfb4]">
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-[#56647e] dark:text-[#ccd4ec]">
                         {(locale === "ml" ? activeChar.weaknessesMl : activeChar.weaknessesEn).map((w, i) => (
                           <li key={i}>{w}</li>
                         ))}
@@ -1312,18 +1314,18 @@ export function ExploreView({
                     </div>
                   </div>
 
-                  <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 space-y-1.5">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                  <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/70 dark:bg-[#292949]/75 p-4 space-y-1.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                       {locale === "ml" ? "ദൈവശാസ്ത്രപരമായ പ്രാധാന്യം" : "Theological & Historical Significance"}
                     </h3>
-                    <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                    <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                       {locale === "ml" ? activeChar.theologicalSignificanceMl : activeChar.theologicalSignificanceEn}
                     </p>
                   </div>
 
                   {/* Interactive Relationship Network Constellation */}
-                  <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/70 p-5 space-y-4">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                  <div className="rounded-[24px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/70 p-5 space-y-4">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                       {locale === "ml" ? "ബന്ധങ്ങളുടെ ശൃംഖലയും ഭൂപടവും" : "Interactive Relationship Constellation"}
                     </h3>
                     <CharacterConstellationSvg
@@ -1338,7 +1340,7 @@ export function ExploreView({
                     <button
                       type="button"
                       onClick={() => onOpenStudyMentor(activeChar.nameEn)}
-                      className="inline-flex items-center gap-2 rounded-full bg-[#9a743b] dark:bg-[#c7a46b] px-5 py-2.5 text-xs font-semibold text-[#faf7f2] dark:text-[#12100e] hover:opacity-90 cursor-pointer transition-opacity"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#5948ca] dark:bg-[#b7b0ff] px-5 py-2.5 text-xs font-semibold text-[#f6f7fc] dark:text-[#090e1d] hover:opacity-90 cursor-pointer transition-opacity"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>
@@ -1356,14 +1358,15 @@ export function ExploreView({
             <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
               {/* Place Directory Sidebar */}
               <aside className="lg:col-span-4 surface-panel rounded-[24px] sm:rounded-[26px] p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+                <DirectoryTools ml={locale==="ml"} label={copy.tabs.places} ids={filteredPlaces.map(p=>p.id)} current={selectedPlaceId} reset={()=>{setPlaceSearch("");setPlaceRegionFilter("all")}} select={id=>{setSelectedPlaceId(id);scrollToMobileProfile(placeProfileRef)}} />
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                  <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
                   <input
                     type="text"
-                    value={placeSearch}
+                    aria-label={copy.tabs.places} value={placeSearch}
                     onChange={(e) => setPlaceSearch(e.target.value)}
                     placeholder={locale === "ml" ? "സ്ഥലം തിരയുക..." : `Search ${PLACES_DATA.length} biblical sites...`}
-                    className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-10 pr-4 py-2 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                    className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-10 pr-4 py-2 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#b0bed8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                   />
                 </div>
 
@@ -1371,7 +1374,7 @@ export function ExploreView({
                   aria-label={locale === "ml" ? "പ്രദേശം തിരഞ്ഞെടുക്കുക" : "Filter place region"}
                   value={placeRegionFilter}
                   onChange={(e) => setPlaceRegionFilter(e.target.value)}
-                  className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                  className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-4 py-2 text-xs font-medium text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                 >
                   <option value="all">
                     {locale === "ml"
@@ -1392,7 +1395,7 @@ export function ExploreView({
                     const isActive = selectedPlaceId === p.id;
                     return (
                       <button
-                        key={p.id}
+                        key={p.id} aria-pressed={isActive}
                         type="button"
                         onClick={() => {
                           setSelectedPlaceId(p.id);
@@ -1400,25 +1403,25 @@ export function ExploreView({
                         }}
                         className={`w-full rounded-[18px] border p-2.5 text-left cursor-pointer transition-all flex items-center gap-3 ${
                           isActive
-                            ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#26221d] shadow-xs"
-                            : "border-transparent hover:bg-[#eae3d7]/60 dark:hover:bg-white/[0.06]"
+                            ? "border-[#5948ca] dark:border-[#b7b0ff] bg-[#f6f7fc] dark:bg-[#292949] shadow-xs"
+                            : "border-transparent hover:bg-[#e1e6f7]/60 dark:hover:bg-white/[0.06]"
                         }`}
                       >
                         <img
                           src={p.imageUrl}
                           alt={p.imageAltEn}
                           referrerPolicy="no-referrer"
-                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/12"
+                          className="h-11 w-11 sm:h-12 sm:w-12 rounded-[14px] object-cover shrink-0 border border-[#19223c]/10 dark:border-white/12"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-medium text-[#9a743b] dark:text-[#d4b47b] truncate">
+                          <p className="text-[11px] font-medium text-[#5948ca] dark:text-[#b7b0ff] truncate">
                             {translateTestamentScope(p.testament, locale)} ·{" "}
                             {translateCountry(p.country, locale)}
                           </p>
-                          <h3 className="font-display text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                          <h3 className="font-display text-sm font-semibold text-[#19223c] dark:text-[#eef2ff] truncate">
                             {locale === "ml" ? p.ancientNameMl : p.ancientNameEn}
                           </h3>
-                          <p className="text-xs text-[#6b6257] dark:text-[#a99f92] truncate">
+                          <p className="text-xs text-[#596680] dark:text-[#b0bed8] truncate">
                             {p.modernName}
                           </p>
                         </div>
@@ -1433,19 +1436,19 @@ export function ExploreView({
                 ref={placeProfileRef}
                 className="lg:col-span-8 surface-panel rounded-[26px] sm:rounded-[28px] overflow-hidden shadow-sm scroll-mt-20"
               >
-                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                <div className="relative h-52 sm:h-72 overflow-hidden border-b border-[#19223c]/10 dark:border-white/10">
                   <img
-                    src={activePlace.imageUrl}
+                    key={activePlace.id} src={activePlace.imageUrl}
                     alt={activePlace.imageAltEn}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/95 via-[#12100e]/45 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/95 via-[#090e1d]/45 to-transparent"
                   />
-                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#f4efe6]">
-                    <p className="text-xs font-semibold tracking-wide text-[#d4b47b]">
+                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 space-y-1 text-[#eef2ff]">
+                    <p className="text-xs font-semibold tracking-wide text-[#b7b0ff]">
                       {translateTestamentScope(activePlace.testament, locale)} ·{" "}
                       {translateConfidence(activePlace.confidence, locale)} ·{" "}
                       {translateClassification(activePlace.imageClassification, locale)}
@@ -1460,35 +1463,35 @@ export function ExploreView({
                 </div>
 
                 <div className="p-4 sm:p-7 space-y-5 sm:space-y-6">
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-b border-[#1b1815]/10 dark:border-white/10 pb-3">
+                  <p className="text-xs text-[#596680] dark:text-[#b0bed8] border-b border-[#19223c]/10 dark:border-white/10 pb-3">
                     {locale === "ml" ? activePlace.imageCaptionMl : activePlace.imageCaptionEn}
                   </p>
 
                   {/* Geographic Metadata Grid */}
                   <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "മറ്റു പേരുകൾ" : "Alternate Names"}
                       </p>
-                      <p className="text-xs text-[#1b1815] dark:text-[#e5ded3] font-medium">
+                      <p className="text-xs text-[#19223c] dark:text-[#e5ded3] font-medium">
                         {activePlace.alternateNames.join(" · ")}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ഭൂമിശാസ്ത്ര സ്ഥാനം" : "Coordinates"}
                       </p>
-                      <p className="font-mono-tabular tabular-nums text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      <p className="font-mono-tabular tabular-nums text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                         {activePlace.lat.toFixed(4)}° N, {activePlace.lon.toFixed(4)}° E
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/65 dark:bg-[#26221d]/75 p-4 space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/65 dark:bg-[#292949]/75 p-4 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ഉയരം" : "Elevation"}
                       </p>
-                      <p className="font-mono-tabular tabular-nums text-xs text-[#1b1815] dark:text-[#e5ded3]">
+                      <p className="font-mono-tabular tabular-nums text-xs text-[#19223c] dark:text-[#e5ded3]">
                         {translateElevationDisplay(activePlace.elevation, locale)}
                       </p>
                     </div>
@@ -1504,19 +1507,19 @@ export function ExploreView({
                   {/* Historical Context & Theological Significance */}
                   <div className="space-y-4">
                     <div className="space-y-1.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ബൈബിൾ ചരിത്ര പശ്ചാത്തലം" : "Biblical & Historical Context"}
                       </h3>
-                      <p className="text-sm sm:text-base leading-relaxed text-[#574f46] dark:text-[#d6cec2]">
+                      <p className="text-sm sm:text-base leading-relaxed text-[#56647e] dark:text-[#d6cec2]">
                         {locale === "ml" ? activePlace.contextMl : activePlace.contextEn}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 space-y-1.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/70 dark:bg-[#292949]/75 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                         {locale === "ml" ? "ദൈവശാസ്ത്ര പ്രാധാന്യം" : "Redemptive & Theological Significance"}
                       </h3>
-                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                      <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                         {locale === "ml" ? activePlace.significanceMl : activePlace.significanceEn}
                       </p>
                     </div>
@@ -1524,20 +1527,20 @@ export function ExploreView({
 
                   {/* Archaeology & Modern Site */}
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-1.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                         {locale === "ml" ? "പുരാവസ്തുശാസ്ത്ര തെളിവുകൾ" : "Archaeological Findings"}
                       </h3>
-                      <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                         {locale === "ml" ? activePlace.archaeologyMl : activePlace.archaeologyEn}
                       </p>
                     </div>
 
-                    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/60 dark:bg-[#1c1916]/60 p-4 space-y-1.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                    <div className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/60 dark:bg-[#141c31]/60 p-4 space-y-1.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ഇന്നത്തെ അവസ്ഥ" : "Present-Day Site"}
                       </h3>
-                      <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                         {locale === "ml" ? activePlace.modernStatusMl : activePlace.modernStatusEn}
                       </p>
                     </div>
@@ -1546,27 +1549,27 @@ export function ExploreView({
                   {/* Key Events & Associated Biblical Figures */}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "പ്രധാന സംഭവങ്ങൾ" : "Key Biblical Events"}
                       </h3>
                       <div className="space-y-2">
                         {activePlace.keyEvents.map((ev, i) => (
                           <div
                             key={i}
-                            className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/55 dark:bg-[#26221d]/65 p-3 flex items-baseline justify-between gap-2"
+                            className="rounded-[18px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/55 dark:bg-[#292949]/65 p-3 flex items-baseline justify-between gap-2"
                           >
                             <div className="space-y-0.5">
-                              <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              <p className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                                 {locale === "ml" ? ev.titleMl : ev.titleEn}
                               </p>
-                              <p className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                              <p className="font-mono-tabular text-[11px] text-[#596680] dark:text-[#b0bed8]">
                                 {translateDateDisplay(ev.era, locale)}
                               </p>
                             </div>
                             <button
                               type="button"
                               onClick={() => onOpenBibleRef(ev.bookSlug, ev.chapter, ev.verse)}
-                              className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline shrink-0 cursor-pointer"
+                              className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline shrink-0 cursor-pointer"
                             >
                               {localizeBibleReference(ev.ref, locale)}
                             </button>
@@ -1576,7 +1579,7 @@ export function ExploreView({
                     </div>
 
                     <div className="space-y-2.5">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "ബന്ധപ്പെട്ട വ്യക്തികൾ" : "Associated Biblical Figures"}
                       </h3>
                       <div className="space-y-2">
@@ -1595,7 +1598,7 @@ export function ExploreView({
                                 }
                               }}
                               disabled={!person.characterId}
-                              className="w-full rounded-[18px] border border-[#1b1815]/10 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3 text-left flex items-center justify-between gap-2 hover:border-[#9a743b] dark:hover:border-[#d4b47b] disabled:hover:border-[#1b1815]/10 cursor-pointer disabled:cursor-default transition-colors"
+                              className="w-full rounded-[18px] border border-[#19223c]/10 dark:border-white/12 bg-[#f6f7fc] dark:bg-[#141c31] p-3 text-left flex items-center justify-between gap-2 hover:border-[#5948ca] dark:hover:border-[#b7b0ff] disabled:hover:border-[#19223c]/10 cursor-pointer disabled:cursor-default transition-colors"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 {linkedChar ? (
@@ -1603,22 +1606,22 @@ export function ExploreView({
                                     src={linkedChar.imageUrl}
                                     alt={linkedChar.imageAltEn}
                                     referrerPolicy="no-referrer"
-                                    className="h-9 w-9 rounded-full object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/15"
+                                    className="h-9 w-9 rounded-full object-cover shrink-0 border border-[#19223c]/10 dark:border-white/15"
                                   />
                                 ) : (
-                                  <Users className="h-4 w-4 text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
+                                  <Users className="h-4 w-4 text-[#5948ca] dark:text-[#b7b0ff] shrink-0" />
                                 )}
                                 <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+                                  <p className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] truncate">
                                     {locale === "ml" ? person.nameMl : person.nameEn}
                                   </p>
-                                  <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92] truncate">
+                                  <p className="text-[11px] text-[#596680] dark:text-[#b0bed8] truncate">
                                     {locale === "ml" ? person.roleMl : person.roleEn}
                                   </p>
                                 </div>
                               </div>
                               {person.characterId && (
-                                <span className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] shrink-0">→</span>
+                                <span className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] shrink-0">→</span>
                               )}
                             </button>
                           );
@@ -1628,9 +1631,9 @@ export function ExploreView({
                   </div>
 
                   {/* Key Verses & Action Bar */}
-                  <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-4 flex flex-wrap items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xs font-semibold text-[#6b6257] dark:text-[#a99f92]">
+                      <span className="text-xs font-semibold text-[#596680] dark:text-[#b0bed8]">
                         {locale === "ml" ? "പ്രധാന വാക്യങ്ങൾ:" : "Key Verses:"}
                       </span>
                       {activePlace.keyVerses.map((vk) => (
@@ -1638,7 +1641,7 @@ export function ExploreView({
                           key={vk}
                           type="button"
                           onClick={() => openVerseKeyRef(vk)}
-                          className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                          className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                         >
                           {formatLocalizedVerseKey(vk, locale)}
                         </button>
@@ -1650,7 +1653,7 @@ export function ExploreView({
                         <button
                           type="button"
                           onClick={() => onOpenAtlasPlace(activePlace.id)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] shadow-sm hover:opacity-90 cursor-pointer transition-opacity"
                         >
                           <Compass className="h-3.5 w-3.5" />
                           <span>{locale === "ml" ? "ഭൂപടത്തിൽ കാണുക" : "Locate on Atlas Map"} →</span>
@@ -1659,7 +1662,7 @@ export function ExploreView({
                       <button
                         type="button"
                         onClick={() => onOpenStudyMentor(activePlace.ancientNameEn)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#9a743b] dark:bg-[#c7a46b] px-4 py-2 text-xs font-semibold text-[#faf7f2] dark:text-[#12100e] hover:opacity-90 cursor-pointer transition-opacity"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#5948ca] dark:bg-[#b7b0ff] px-4 py-2 text-xs font-semibold text-[#f6f7fc] dark:text-[#090e1d] hover:opacity-90 cursor-pointer transition-opacity"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>{locale === "ml" ? "ആഴത്തിലുള്ള സ്ഥലപഠനം" : "Deep Place Study"}</span>
@@ -1684,16 +1687,16 @@ export function ExploreView({
           {activeSection === "crossrefs" && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-[#574f46] dark:text-[#c7bfb4]">
+                <p className="text-sm text-[#56647e] dark:text-[#ccd4ec]">
                   {locale === "ml" ? (
                     <>
-                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">സ്ഥിരീകരിച്ച വാക്യബന്ധങ്ങളെ</strong>{" "}
-                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">നിർദ്ദേശിത പ്രമേയ ബന്ധങ്ങളിൽ</strong> നിന്ന് വേർതിരിച്ച് കാണിക്കുന്നു.
+                      <strong className="text-[#19223c] dark:text-[#eef2ff]">സ്ഥിരീകരിച്ച വാക്യബന്ധങ്ങളെ</strong>{" "}
+                      <strong className="text-[#19223c] dark:text-[#eef2ff]">നിർദ്ദേശിത പ്രമേയ ബന്ധങ്ങളിൽ</strong> നിന്ന് വേർതിരിച്ച് കാണിക്കുന്നു.
                     </>
                   ) : (
                     <>
-                      Separating <strong className="text-[#1b1815] dark:text-[#f4efe6]">Established Textual Connections</strong> from{" "}
-                      <strong className="text-[#1b1815] dark:text-[#f4efe6]">Suggested Thematic Links</strong>.
+                      Separating <strong className="text-[#19223c] dark:text-[#eef2ff]">Established Textual Connections</strong> from{" "}
+                      <strong className="text-[#19223c] dark:text-[#eef2ff]">Suggested Thematic Links</strong>.
                     </>
                   )}
                 </p>
@@ -1701,7 +1704,7 @@ export function ExploreView({
                   aria-label={locale === "ml" ? "ആധാര വാക്യം" : "Anchor passage"}
                   value={xrefFilterKey}
                   onChange={(e) => setXrefFilterKey(e.target.value)}
-                  className="rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                  className="rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#141c31] px-4 py-2 text-xs font-medium text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                 >
                   <option value="ALL">
                     {locale === "ml"
@@ -1730,8 +1733,8 @@ export function ExploreView({
                 return (
                   <div className="surface-panel rounded-[26px] p-5 overflow-x-auto shadow-sm">
                     <svg viewBox="0 0 760 170" className="w-full min-w-[520px] h-40">
-                      <circle cx="80" cy="135" r="7" className="fill-[#1b1815] dark:fill-[#f3efe8]" />
-                      <text x="80" y="156" textAnchor="middle" fontSize={locale === "ml" ? "9.5" : "11"} fontWeight="700" className="fill-[#1b1815] dark:fill-[#f4efe6]">
+                      <circle cx="80" cy="135" r="7" className="fill-[#19223c] dark:fill-[#eef2ff]" />
+                      <text x="80" y="156" textAnchor="middle" fontSize={locale === "ml" ? "9.5" : "11"} fontWeight="700" className="fill-[#19223c] dark:fill-[#eef2ff]">
                         {formatLocalizedVerseKey(arcAnchorKey, locale)}
                       </text>
                       {arcItems.map((xr, idx) => {
@@ -1749,7 +1752,7 @@ export function ExploreView({
                               strokeDasharray={est ? undefined : "4 3"}
                             />
                             <circle cx={targetX} cy="135" r="5" fill={est ? "#9a743b" : "#4f6f52"} />
-                            <text x={targetX} y="156" textAnchor="middle" fontSize={locale === "ml" ? "8.5" : "10"} className="fill-[#574f46] dark:fill-[#c7bfb4]">
+                            <text x={targetX} y="156" textAnchor="middle" fontSize={locale === "ml" ? "8.5" : "10"} className="fill-[#56647e] dark:fill-[#ccd4ec]">
                               {formatLocalizedVerseKey(xr.toVerseKey, locale)}
                             </text>
                           </g>
@@ -1786,25 +1789,25 @@ export function ExploreView({
                           animate={badgeMotion.animate}
                           transition={badgeMotion.transition}
                           onClick={() => onOpenBibleRef(xr.toBookSlug, xr.toChapter, xr.toVerse)}
-                          className="inline-block origin-left font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer text-left"
+                          className="inline-block origin-left font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer text-left"
                         >
                           {xrefFilterKey === "ALL" && (
-                            <span className="text-[#574f46] dark:text-[#c7bfb4] font-normal mr-1.5">
+                            <span className="text-[#56647e] dark:text-[#ccd4ec] font-normal mr-1.5">
                               {formatLocalizedVerseKey(xr.fromVerseKey, locale)} →
                             </span>
                           )}
                           {locale === "ml" ? xr.toRefLabelMl : xr.toRefLabelEn}
                           {xrefFilterKey !== "ALL" && " →"}
                         </motion.button>
-                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92] shrink-0">
+                        <span className="text-xs text-[#596680] dark:text-[#b0bed8] shrink-0">
                           {translateXrefRelation(xr.relationType, locale)} ·{" "}
                           {translateXrefStatus(xr.connectionStatus, locale)}
                         </span>
                       </div>
-                      <p className="text-sm text-[#574f46] dark:text-[#d6cec2]">
+                      <p className="text-sm text-[#56647e] dark:text-[#d6cec2]">
                         {locale === "ml" ? xr.explanationMl : xr.explanationEn}
                       </p>
-                      <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                      <p className="text-[11px] text-[#596680] dark:text-[#b0bed8]">
                         {translateXrefSource(xr.sourceName, locale)}
                       </p>
                     </motion.article>
@@ -1819,7 +1822,7 @@ export function ExploreView({
             <div className="space-y-6">
               {/* Chronological Sundial Banner + Filter Ribbon */}
               <div className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid lg:grid-cols-12 items-stretch">
-                <div className="lg:col-span-4 relative min-h-[160px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#1b1815]/10 dark:border-white/10">
+                <div className="lg:col-span-4 relative min-h-[160px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#19223c]/10 dark:border-white/10">
                   <ResilientPlateImage
                     src={EXPLORE_FEATURE_PLATES.timelineHeader.imageUrl}
                     alt={EXPLORE_FEATURE_PLATES.timelineHeader.altEn}
@@ -1828,20 +1831,20 @@ export function ExploreView({
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-transparent to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/85 via-transparent to-transparent"
                   />
-                  <p className="absolute bottom-3 left-4 right-4 text-[11px] font-semibold text-[#f4efe6] tracking-wide">
+                  <p className="absolute bottom-3 left-4 right-4 text-[11px] font-semibold text-[#eef2ff] tracking-wide">
                     {translateClassification(EXPLORE_FEATURE_PLATES.timelineHeader.classification, locale)}
                   </p>
                 </div>
 
                 <div className="lg:col-span-8 p-4 sm:p-6 flex flex-col justify-center gap-3.5">
-                  <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                     {locale === "ml"
                       ? EXPLORE_FEATURE_PLATES.timelineHeader.captionMl
                       : EXPLORE_FEATURE_PLATES.timelineHeader.captionEn}
                   </p>
-                  <div className="flex flex-nowrap sm:flex-wrap max-w-full overflow-x-auto no-scrollbar gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#1c1916] dark:bg-[#26221d]/95 p-1.5">
+                  <div className="flex flex-nowrap sm:flex-wrap max-w-full overflow-x-auto no-scrollbar gap-1 rounded-full border border-[#19223c]/10 dark:border-white/12 bg-[#141c31] dark:bg-[#292949]/95 p-1.5">
                     {[
                       { id: "all", label: locale === "ml" ? translateTimelinePeriod("all", locale) : "All Eras" },
                       { id: "patriarchs", label: locale === "ml" ? translateTimelinePeriod("patriarchs", locale) : "Patriarchs" },
@@ -1859,7 +1862,7 @@ export function ExploreView({
                           onClick={() => setTimelinePeriod(p.id)}
                           className={`relative rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                             isActive
-                              ? "text-[#1b1815]"
+                              ? "text-[#19223c]"
                               : "text-[#d6cec2] hover:text-white"
                           }`}
                         >
@@ -1867,7 +1870,7 @@ export function ExploreView({
                             <motion.span
                               layoutId="timelinePeriodIndicator"
                               transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                              className="absolute inset-0 rounded-full bg-[#f3efe8] shadow-xs"
+                              className="absolute inset-0 rounded-full bg-[#eef2ff] shadow-xs"
                             />
                           )}
                           <span className="relative z-10">{p.label}</span>
@@ -1883,7 +1886,7 @@ export function ExploreView({
                 <div className="relative min-w-max flex items-start justify-between gap-4 pt-3 pb-1 px-2">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-[21px] left-6 right-6 h-0.5 bg-gradient-to-r from-[#c7a46b]/70 via-[#9a743b]/60 to-[#4f6f52]/75"
+                    className="pointer-events-none absolute top-[21px] left-6 right-6 h-0.5 bg-gradient-to-r from-[#b7b0ff]/70 via-[#5948ca]/60 to-[#4f6f52]/75"
                   />
                   {(timelinePeriod === "all"
                     ? TIMELINE_EVENTS.filter((ev) =>
@@ -1924,16 +1927,16 @@ export function ExploreView({
                         }`}
                       >
                         <span
-                          className={`relative z-10 h-4 w-4 rounded-full border-2 border-[#faf7f2] dark:border-[#1c1916] transition-transform group-hover:scale-125 ${
+                          className={`relative z-10 h-4 w-4 rounded-full border-2 border-[#f6f7fc] dark:border-[#141c31] transition-transform group-hover:scale-125 ${
                             timelinePeriod === ev.period
-                              ? "bg-[#1b1815] dark:bg-[#f3efe8] scale-125 shadow-[0_0_0_4px_rgba(154,116,59,0.28)]"
-                              : "bg-[#c7a46b]"
+                              ? "bg-[#19223c] dark:bg-[#eef2ff] scale-125 shadow-[0_0_0_4px_rgba(154,116,59,0.28)]"
+                              : "bg-[#b7b0ff]"
                           }`}
                         />
-                        <span className="mt-2 font-mono-tabular text-[11px] font-bold text-[#9a743b] dark:text-[#d4b47b] line-clamp-1">
+                        <span className="mt-2 font-mono-tabular text-[11px] font-bold text-[#5948ca] dark:text-[#b7b0ff] line-clamp-1">
                           {translateDateDisplay(ev.dateDisplay, locale)}
                         </span>
-                        <span className="mt-0.5 text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] line-clamp-2 leading-tight">
+                        <span className="mt-0.5 text-[11px] font-semibold text-[#19223c] dark:text-[#eef2ff] line-clamp-2 leading-tight">
                           {locale === "ml" ? ev.titleMl : ev.titleEn}
                         </span>
                       </button>
@@ -1952,7 +1955,7 @@ export function ExploreView({
                         className="glass-card rounded-[24px] overflow-hidden grid sm:grid-cols-12 items-stretch"
                       >
                         {evPlate && (
-                          <div className="sm:col-span-4 relative min-h-[168px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#1b1815]/10 dark:border-white/10">
+                          <div className="sm:col-span-4 relative min-h-[168px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#19223c]/10 dark:border-white/10">
                             <ResilientPlateImage
                               src={evPlate.imageUrl}
                               alt={evPlate.altEn}
@@ -1961,7 +1964,7 @@ export function ExploreView({
                             />
                             <div
                               aria-hidden="true"
-                              className="absolute inset-0 bg-gradient-to-t from-[#12100e]/75 via-transparent to-transparent"
+                              className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/75 via-transparent to-transparent"
                             />
                             <span className="absolute bottom-2.5 left-3 right-3 text-[10px] font-semibold uppercase tracking-wider text-[#e5ded3]">
                               {translateClassification(evPlate.classification, locale)}
@@ -1970,7 +1973,7 @@ export function ExploreView({
                         )}
                         <div className={`${evPlate ? "sm:col-span-8" : "sm:col-span-12"} p-5 sm:p-6 space-y-2.5 flex flex-col justify-between`}>
                           <div className="space-y-2">
-                            <p className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                            <p className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>
                                 {translateDateDisplay(ev.dateDisplay, locale)} ·{" "}
@@ -1978,16 +1981,16 @@ export function ExploreView({
                                 {translateEventType(ev.eventType, locale)}
                               </span>
                             </p>
-                            <h2 className="font-display text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                            <h2 className="font-display text-2xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
                               {locale === "ml" ? ev.titleMl : ev.titleEn}
                             </h2>
-                            <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                            <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                               {locale === "ml" ? ev.descriptionMl : ev.descriptionEn}
                             </p>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
-                            <span className="text-[#6b6257] dark:text-[#a99f92] font-medium">
+                            <span className="text-[#596680] dark:text-[#b0bed8] font-medium">
                               {locale === "ml" ? "വാക്യങ്ങൾ:" : "Refs:"}
                             </span>
                             {ev.verseRefs.map((vk) => (
@@ -1995,7 +1998,7 @@ export function ExploreView({
                                 key={vk}
                                 type="button"
                                 onClick={() => openVerseKeyRef(vk)}
-                                className="font-mono-tabular font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                                className="font-mono-tabular font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                               >
                                 {formatLocalizedVerseKey(vk, locale)} →
                               </button>
@@ -2024,12 +2027,12 @@ export function ExploreView({
                 {/* Filter & Search Bar */}
                 <div className="surface-panel rounded-[20px] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-sm">
                   <div className="space-y-1.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
                       {locale === "ml"
                         ? "ദൈവശാസ്ത്ര വിഷയങ്ങളും ബൈബിൾ ആചാരങ്ങളും"
                         : "Theological Themes, Festivals & Cultural Studies"}
                     </p>
-                    <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#161310] p-0.5 text-xs font-semibold">
+                    <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#19223c]/10 dark:border-white/12 bg-[#e1e6f7]/75 dark:bg-[#101931] p-0.5 text-xs font-semibold">
                       {(
                         [
                           {
@@ -2055,8 +2058,8 @@ export function ExploreView({
                           onClick={() => setTopicKindFilter(tab.id)}
                           className={`rounded-full px-3 py-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                             topicKindFilter === tab.id
-                              ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                              : "text-[#6b6257] dark:text-[#a99f92] hover:text-[#1b1815] dark:hover:text-[#f4efe6]"
+                              ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#19223c] shadow-xs"
+                              : "text-[#596680] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
                           }`}
                         >
                           {locale === "ml" ? tab.labelMl : tab.labelEn}
@@ -2066,7 +2069,7 @@ export function ExploreView({
                   </div>
 
                   <div className="relative w-full lg:w-72 shrink-0">
-                    <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257] dark:text-[#a99f92]" />
+                    <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
                     <input
                       type="text"
                       value={topicSearch}
@@ -2081,14 +2084,14 @@ export function ExploreView({
                           ? "വിഷയങ്ങളും ആചാരങ്ങളും തിരയുക"
                           : "Filter topics and biblical customs"
                       }
-                      className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#161310] pl-9 pr-8 py-1.5 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none"
+                      className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-9 pr-8 py-1.5 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#b0bed8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
                     />
                     {topicSearch && (
                       <button
                         type="button"
                         onClick={() => setTopicSearch("")}
                         aria-label={locale === "ml" ? "തിരയൽ മായ്ക്കുക" : "Clear topics search"}
-                        className="absolute right-2 top-1.5 rounded-full p-1 text-[#6b6257] hover:text-[#1b1815] dark:text-[#a99f92] dark:hover:text-[#f4efe6] cursor-pointer"
+                        className="absolute right-2 top-1.5 rounded-full p-1 text-[#596680] hover:text-[#19223c] dark:text-[#b0bed8] dark:hover:text-[#eef2ff] cursor-pointer"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -2098,7 +2101,7 @@ export function ExploreView({
 
                 {filteredTopics.length === 0 ? (
                   <div className="surface-panel rounded-[22px] p-6 text-center space-y-2.5">
-                    <p className="font-display text-lg font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                    <p className="font-display text-lg font-semibold text-[#19223c] dark:text-[#eef2ff]">
                       {locale === "ml"
                         ? "തിരഞ്ഞെടുത്ത തിരയലിൽ വിഷയങ്ങളൊന്നും കണ്ടെത്തിയില്ല."
                         : "No matching topics or biblical customs found."}
@@ -2109,7 +2112,7 @@ export function ExploreView({
                         setTopicKindFilter("ALL");
                         setTopicSearch("");
                       }}
-                      className="inline-flex items-center rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-1.5 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer hover:opacity-90 transition-opacity"
+                      className="inline-flex items-center rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-4 py-1.5 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] cursor-pointer hover:opacity-90 transition-opacity"
                     >
                       {locale === "ml" ? "എല്ലാം കാണിക്കുക" : "Show All Topics & Customs"}
                     </button>
@@ -2123,7 +2126,7 @@ export function ExploreView({
                           key={item.id}
                           className="surface-panel rounded-[22px] overflow-hidden shadow-sm flex flex-col"
                         >
-                          <div className="relative h-40 sm:h-44 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10">
+                          <div className="relative h-40 sm:h-44 overflow-hidden border-b border-[#19223c]/10 dark:border-white/10">
                             <ResilientPlateImage
                               src={topicPlate.imageUrl}
                               alt={topicPlate.altEn}
@@ -2131,10 +2134,10 @@ export function ExploreView({
                             />
                             <div
                               aria-hidden="true"
-                              className="absolute inset-0 bg-gradient-to-t from-[#12100e]/90 via-[#12100e]/30 to-transparent"
+                              className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/90 via-[#090e1d]/30 to-transparent"
                             />
-                            <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 space-y-0.5 text-[#f4efe6]">
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#d4b47b]">
+                            <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 space-y-0.5 text-[#eef2ff]">
+                              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#b7b0ff]">
                                 {translateClassification(topicPlate.classification, locale)}
                               </p>
                               <h2 className="font-display text-lg sm:text-xl font-bold text-balance">
@@ -2145,7 +2148,7 @@ export function ExploreView({
 
                           <div className="p-4 sm:p-5 space-y-2.5 flex-1 flex flex-col justify-between">
                             <div className="space-y-2">
-                              <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                              <p className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                                 {item.kind === "topic"
                                   ? locale === "ml"
                                     ? "ദൈവശാസ്ത്ര വിഷയം"
@@ -2158,11 +2161,11 @@ export function ExploreView({
                                   .map((vk) => formatLocalizedVerseKey(vk, locale))
                                   .join(", ")}
                               </p>
-                              <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                              <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                                 {locale === "ml" ? item.summaryMl : item.summaryEn}
                               </p>
-                              <p className="text-xs text-[#6b6257] dark:text-[#a99f92] border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5">
-                                <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                              <p className="text-xs text-[#596680] dark:text-[#b0bed8] border-t border-[#19223c]/10 dark:border-white/10 pt-2.5">
+                                <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                   {locale === "ml"
                                     ? "പാരമ്പര്യ-ചരിത്ര വീക്ഷണം:"
                                     : "Cross-Tradition & Historical Note:"}
@@ -2178,7 +2181,7 @@ export function ExploreView({
                                     key={vk}
                                     type="button"
                                     onClick={() => openVerseKeyRef(vk)}
-                                    className="font-mono-tabular text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4] hover:text-[#9a743b] dark:hover:text-[#d4b47b] hover:underline cursor-pointer"
+                                    className="font-mono-tabular text-xs font-semibold text-[#56647e] dark:text-[#ccd4ec] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] hover:underline cursor-pointer"
                                   >
                                     {formatLocalizedVerseKey(vk, locale)}
                                   </button>
@@ -2187,7 +2190,7 @@ export function ExploreView({
                               <button
                                 type="button"
                                 onClick={() => onOpenStudyMentor(item.titleEn)}
-                                className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                                className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                               >
                                 {locale === "ml"
                                   ? "സ്റ്റഡി മെന്ററിൽ പഠിക്കുക →"
@@ -2233,26 +2236,26 @@ export function ExploreView({
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                       />
-                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#1c1916]/78 backdrop-blur-md border border-white/18 px-3 py-1 text-[11px] font-semibold text-[#f4efe6] opacity-90 group-hover:opacity-100">
+                      <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#141c31]/78 backdrop-blur-md border border-white/18 px-3 py-1 text-[11px] font-semibold text-[#eef2ff] opacity-90 group-hover:opacity-100">
                         <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{locale === "ml" ? "സൂം ചെയ്യുക" : "Inspect Plate"}</span>
                       </span>
                     </button>
                     <figcaption className="p-5 sm:p-6 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-1.5">
-                        <p className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                        <p className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                           {translateClassification(plate.classification, locale)} ·{" "}
                           {locale === "ml" ? "വാക്യം:" : "Ref:"}{" "}
                           {localizeBibleReference(plate.relatedPlaceOrRef, locale)}
                         </p>
-                        <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                        <h2 className="font-display text-xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
                           {locale === "ml" ? plate.titleMl : plate.titleEn}
                         </h2>
-                        <p className="text-sm text-[#574f46] dark:text-[#d6cec2] leading-relaxed">
+                        <p className="text-sm text-[#56647e] dark:text-[#d6cec2] leading-relaxed">
                           {locale === "ml" ? plate.captionMl : plate.captionEn}
                         </p>
                       </div>
-                      <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b6257] dark:text-[#a99f92]">
+                      <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#596680] dark:text-[#b0bed8]">
                         <span className="flex-1 min-w-[180px]">
                           {locale === "ml" ? "ഉറവിടം:" : "Provenance:"}{" "}
                           {translateGalleryProvenance(plate.provenanceNoteEn, locale)}
@@ -2260,7 +2263,7 @@ export function ExploreView({
                         <button
                           type="button"
                           onClick={() => setAnimatePlate(plate)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/10 dark:bg-[#d4b47b]/12 px-3 py-1 text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:bg-[#9a743b] hover:text-white dark:hover:bg-[#d4b47b] dark:hover:text-[#12100e] cursor-pointer transition-colors shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/12 px-3 py-1 text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:bg-[#5948ca] hover:text-white dark:hover:bg-[#b7b0ff] dark:hover:text-[#090e1d] cursor-pointer transition-colors shrink-0"
                         >
                           <Film className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{locale === "ml" ? "വീഡിയോയാക്കുക" : "Animate"}</span>
@@ -2285,7 +2288,7 @@ export function ExploreView({
                       role="dialog"
                       aria-modal="true"
                       aria-label={plate.titleEn}
-                      className="fixed inset-0 z-50 bg-[#12100e]/85 backdrop-blur-2xl p-3 sm:p-8 flex items-center justify-center"
+                      className="fixed inset-0 z-50 bg-[#090e1d]/85 backdrop-blur-2xl p-3 sm:p-8 flex items-center justify-center"
                     >
                       <motion.div
                         initial={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -2293,11 +2296,11 @@ export function ExploreView({
                         exit={{ opacity: 0, scale: 0.96, y: 12 }}
                         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         onClick={(e) => e.stopPropagation()}
-                        className="relative max-w-5xl w-full max-h-[92vh] rounded-[24px] sm:rounded-[28px] border border-white/16 bg-[#1c1916]/96 text-[#f4efe6] shadow-2xl overflow-hidden flex flex-col"
+                        className="relative max-w-5xl w-full max-h-[92vh] rounded-[24px] sm:rounded-[28px] border border-white/16 bg-[#141c31]/96 text-[#eef2ff] shadow-2xl overflow-hidden flex flex-col"
                       >
                         <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border-b border-white/12">
                           <div className="min-w-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#d4b47b] truncate">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#b7b0ff] truncate">
                               {translateClassification(plate.classification, locale)} ·{" "}
                               {localizeBibleReference(plate.relatedPlaceOrRef, locale)}
                             </p>
@@ -2335,7 +2338,7 @@ export function ExploreView({
                           </div>
                         </div>
 
-                        <div className="flex-1 overflow-auto bg-[#12100e]/80 flex items-center justify-center p-4 min-h-[260px]">
+                        <div className="flex-1 overflow-auto bg-[#090e1d]/80 flex items-center justify-center p-4 min-h-[260px]">
                           <img
                             src={plate.imageUrl}
                             alt={plate.titleEn}
@@ -2350,11 +2353,11 @@ export function ExploreView({
                           />
                         </div>
 
-                        <div className="px-5 py-4 border-t border-white/12 bg-[#161310]/90 space-y-2 text-xs sm:text-sm">
+                        <div className="px-5 py-4 border-t border-white/12 bg-[#101931]/90 space-y-2 text-xs sm:text-sm">
                           <p className="text-[#e5ded3] leading-relaxed">
                             {locale === "ml" ? plate.captionMl : plate.captionEn}
                           </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a99f92]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#b0bed8]">
                             <span>
                               {locale === "ml" ? "ഉറവിടം:" : "Provenance:"}{" "}
                               {translateGalleryProvenance(plate.provenanceNoteEn, locale)}
@@ -2366,7 +2369,7 @@ export function ExploreView({
                                   setLightboxPlateId(null);
                                   setAnimatePlate(plate);
                                 }}
-                                className="inline-flex items-center gap-1 font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 font-semibold text-[#b7b0ff] hover:underline cursor-pointer"
                               >
                                 <Film className="h-3.5 w-3.5" aria-hidden="true" />
                                 <span>{locale === "ml" ? "വീഡിയോയാക്കുക" : "Animate Plate"}</span>
@@ -2377,7 +2380,7 @@ export function ExploreView({
                                   setLightboxPlateId(null);
                                   onOpenStudyMentor(plate.titleEn);
                                 }}
-                                className="font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                                className="font-semibold text-[#b7b0ff] hover:underline cursor-pointer"
                               >
                                 {locale === "ml" ? "പഠന സഹായിയിൽ തുറക്കുക →" : "Study in Mentor →"}
                               </button>
@@ -2406,7 +2409,7 @@ export function ExploreView({
                     className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid sm:grid-cols-12 items-stretch"
                   >
                     {qPlate && (
-                      <div className="sm:col-span-4 relative min-h-[160px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#1b1815]/10 dark:border-white/10">
+                      <div className="sm:col-span-4 relative min-h-[160px] overflow-hidden border-b sm:border-b-0 sm:border-r border-[#19223c]/10 dark:border-white/10">
                         <ResilientPlateImage
                           src={qPlate.imageUrl}
                           alt={qPlate.altEn}
@@ -2415,7 +2418,7 @@ export function ExploreView({
                         />
                         <div
                           aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-t from-[#12100e]/82 via-transparent to-transparent"
+                          className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/82 via-transparent to-transparent"
                         />
                         <p className="absolute bottom-2.5 left-3 right-3 text-[10px] font-semibold uppercase tracking-wider text-[#e5ded3]">
                           {locale === "ml" ? qPlate.captionMl : qPlate.captionEn}
@@ -2424,12 +2427,12 @@ export function ExploreView({
                     )}
 
                     <div className={`${qPlate ? "sm:col-span-8" : "sm:col-span-12"} p-5 sm:p-6 space-y-4`}>
-                      <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                      <p className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                         {locale === "ml" ? `ചോദ്യം ${idx + 1}` : `Question ${idx + 1}`} ·{" "}
                         {translateQuizCategory(q.category, locale)} ·{" "}
                         {translateQuizDifficulty(q.difficulty, locale)}
                       </p>
-                      <h2 className="font-display text-xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+                      <h2 className="font-display text-xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
                         {locale === "ml" ? q.questionMl : q.questionEn}
                       </h2>
 
@@ -2446,7 +2449,7 @@ export function ExploreView({
                                   ? optIdx === q.correctIndex
                                     ? "border-emerald-600 bg-emerald-600/12 font-semibold text-emerald-900 dark:text-emerald-200"
                                     : "border-rose-600 bg-rose-600/12 text-rose-900 dark:text-rose-200"
-                                  : "border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/65 dark:bg-[#1c1916]/65 text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+                                  : "border-[#19223c]/12 dark:border-white/12 bg-[#f6f7fc]/65 dark:bg-[#141c31]/65 text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] dark:hover:border-[#b7b0ff]"
                               }`}
                             >
                               {opt}
@@ -2456,8 +2459,8 @@ export function ExploreView({
                       </div>
 
                       {chosen !== undefined && (
-                        <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 text-sm text-[#574f46] dark:text-[#d6cec2]">
-                          <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                        <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-3 text-sm text-[#56647e] dark:text-[#d6cec2]">
+                          <p className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
                             {isCorrect
                               ? locale === "ml"
                                 ? "ശരിയാണ്"
@@ -2491,14 +2494,14 @@ export function ExploreView({
               </section>
 
               <section className="lg:col-span-5 space-y-3.5">
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b6257] dark:text-[#a99f92]">
+                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#596680] dark:text-[#b0bed8]">
                   {locale === "ml" ? "പുസ്തകങ്ങളും പ്രൊഫൈലുകളും" : "Encyclopedia & Archive Matches"}
                 </h2>
                 {!searchResults ||
                 (searchResults.books.length === 0 &&
                   searchResults.characters.length === 0 &&
                   searchResults.places.length === 0) ? (
-                  <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                  <p className="text-xs text-[#596680] dark:text-[#b0bed8]">
                     {searchQuery.trim().length < 2
                       ? locale === "ml"
                         ? "പുസ്തകങ്ങൾ, വ്യക്തികൾ, സ്ഥലങ്ങൾ എന്നിവയും ഇവിടെ കാണാം."
@@ -2514,12 +2517,12 @@ export function ExploreView({
                         key={b.id}
                         type="button"
                         onClick={() => onOpenBibleRef(b.slug, 1)}
-                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
                       >
-                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        <span className="text-xs text-[#596680] dark:text-[#b0bed8]">
                           {locale === "ml" ? "പുസ്തകം · " : "Book · "}
                         </span>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
                           {locale === "ml" ? b.nameMl : b.nameEn}
                         </strong>
                       </button>
@@ -2532,12 +2535,12 @@ export function ExploreView({
                           setSelectedCharId(c.id);
                           onChangeSection("characters");
                         }}
-                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
                       >
-                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        <span className="text-xs text-[#596680] dark:text-[#b0bed8]">
                           {locale === "ml" ? "വ്യക്തി · " : "Character · "}
                         </span>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
                           {locale === "ml" ? c.nameMl : c.nameEn}
                         </strong>
                       </button>
@@ -2550,15 +2553,15 @@ export function ExploreView({
                           setSelectedPlaceId(p.id);
                           onChangeSection("places");
                         }}
-                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors"
+                        className="surface-panel block w-full rounded-[18px] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
                       >
-                        <span className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                        <span className="text-xs text-[#596680] dark:text-[#b0bed8]">
                           {locale === "ml" ? "സ്ഥലം · " : "Place · "}
                         </span>
-                        <strong className="text-[#1b1815] dark:text-[#f4efe6]">
+                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
                           {locale === "ml" ? p.ancientNameMl : p.ancientNameEn}
                         </strong>{" "}
-                        <span className="text-[#6b6257] dark:text-[#a99f92]">({p.modernName})</span>
+                        <span className="text-[#596680] dark:text-[#b0bed8]">({p.modernName})</span>
                       </button>
                     ))}
                   </div>

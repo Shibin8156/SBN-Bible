@@ -76,7 +76,7 @@ const RELATION_LABELS: Record<
     en: "Word Link",
     ml: "പദബന്ധം",
     className:
-      "bg-[#9a743b]/12 text-[#7d5721] dark:bg-[#d4b47b]/18 dark:text-[#e5c78f]",
+      "bg-[#5948ca]/12 text-[#43399d] dark:bg-[#b7b0ff]/18 dark:text-[#b7b0ff]",
   },
   prophecy_fulfillment: {
     en: "Prophecy",
@@ -376,14 +376,14 @@ export function VerseRelatedPanel({
                 setFilter("all");
               }}
               aria-label={locale === "ml" ? "തിരികെ പോകുക" : "Back to previous verse"}
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-black/[0.06] dark:bg-white/[0.1] text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#1b1815] hover:text-white cursor-pointer transition-colors"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-black/[0.06] dark:bg-white/[0.1] text-[#19223c] dark:text-[#eef2ff] hover:bg-[#19223c] hover:text-white cursor-pointer transition-colors"
             >
               <ArrowLeft className="h-3 w-3" />
             </button>
           ) : (
             <GitBranch className="h-3 w-3 shrink-0 text-[#2e5a44] dark:text-[#88cca8]" />
           )}
-          <span className="text-[11px] font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate">
+          <span className="text-[11px] font-semibold text-[#19223c] dark:text-[#eef2ff] truncate">
             {locale === "ml" ? "ആഴത്തിലുള്ള ക്രോസ്-റഫറൻസ്" : "Deep Related Verses"}
           </span>
           {counts && counts.total > 0 && (
@@ -399,7 +399,7 @@ export function VerseRelatedPanel({
               type="button"
               onClick={handleCopyAll}
               title={locale === "ml" ? "ബന്ധപ്പെട്ട വാക്യങ്ങൾ പകർത്തുക" : "Copy related study list"}
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-black/10 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] px-1.5 text-[10px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#2e5a44]/45 cursor-pointer"
+              className="inline-flex h-6 items-center gap-1 rounded-md border border-black/10 dark:border-white/12 bg-white/80 dark:bg-white/[0.06] px-1.5 text-[10px] font-medium text-[#19223c] dark:text-[#eef2ff] hover:border-[#2e5a44]/45 cursor-pointer"
             >
               {copiedAll ? (
                 <Check className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400" />
@@ -425,7 +425,7 @@ export function VerseRelatedPanel({
             type="button"
             onClick={onClose}
             aria-label={locale === "ml" ? "ബന്ധപ്പെട്ട വാക്യങ്ങൾ അടയ്ക്കുക" : "Close related verses"}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1b1815] dark:hover:text-white cursor-pointer"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#19223c] dark:hover:text-white cursor-pointer"
           >
             <X className="h-3 w-3" />
           </button>
@@ -506,8 +506,8 @@ export function VerseRelatedPanel({
                 onClick={() => setFilter(tab.id as RelatedFilter)}
                 className={`rounded-sm px-1.5 py-0.5 text-[10px] font-medium cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
                   active
-                    ? "bg-white dark:bg-[#2a2723] text-[#1b1815] dark:text-[#f4efe6] shadow-2xs"
-                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#1b1815] dark:hover:text-white"
+                    ? "bg-white dark:bg-[#2a2723] text-[#19223c] dark:text-[#eef2ff] shadow-2xs"
+                    : "text-neutral-600 dark:text-neutral-400 hover:text-[#19223c] dark:hover:text-white"
                 }`}
               >
                 {locale === "ml" ? tab.labelMl : tab.labelEn}
@@ -518,7 +518,7 @@ export function VerseRelatedPanel({
 
         {payload?.topThemes && payload.topThemes.length > 0 && (
           <span className="hidden sm:inline-flex items-center gap-1 text-[9.5px] text-neutral-500 dark:text-neutral-400">
-            <Sparkles className="h-2.5 w-2.5 text-[#9a743b] dark:text-[#d4b47b]" />
+            <Sparkles className="h-2.5 w-2.5 text-[#5948ca] dark:text-[#b7b0ff]" />
             <span>{payload.topThemes.slice(0, 3).join(" · ")}</span>
           </span>
         )}
@@ -561,8 +561,8 @@ export function VerseRelatedPanel({
                 }
                 className={`rounded-lg border p-2 space-y-1 transition-colors ${
                   item.source === "curated"
-                    ? "border-[#2e5a44]/25 dark:border-[#7ec49f]/25 bg-white/95 dark:bg-[#111111]/95"
-                    : "border-black/8 dark:border-white/10 bg-white/80 dark:bg-[#111111]/80 hover:border-[#9a743b]/45"
+                    ? "border-[#2e5a44]/25 dark:border-[#7ec49f]/25 bg-white/95 dark:bg-[#090e1d]/95"
+                    : "border-black/8 dark:border-white/10 bg-white/80 dark:bg-[#090e1d]/80 hover:border-[#5948ca]/45"
                 }`}
               >
                 {/* Row Header */}
@@ -573,7 +573,7 @@ export function VerseRelatedPanel({
                       onClick={() =>
                         onJumpToVerse(item.targetBookSlug, item.targetChapter, item.targetVerse)
                       }
-                      className="text-[11px] font-bold text-[#1b1815] dark:text-[#f4efe6] hover:text-[#9a743b] dark:hover:text-[#d4b47b] transition-colors cursor-pointer text-left"
+                      className="text-[11px] font-bold text-[#19223c] dark:text-[#eef2ff] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] transition-colors cursor-pointer text-left"
                     >
                       {refLabel}
                     </button>
@@ -597,7 +597,7 @@ export function VerseRelatedPanel({
                         }
                         className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-semibold tabular-nums ${
                           item.confidence === "core"
-                            ? "bg-[#9a743b]/15 text-[#7d5721] dark:bg-[#d4b47b]/20 dark:text-[#e5c78f]"
+                            ? "bg-[#5948ca]/15 text-[#43399d] dark:bg-[#b7b0ff]/20 dark:text-[#b7b0ff]"
                             : item.confidence === "strong"
                               ? "bg-[#2e5a44]/12 text-[#26513c] dark:bg-[#7ec49f]/15 dark:text-[#98d8b7]"
                               : "bg-black/[0.045] text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300"
@@ -669,7 +669,7 @@ export function VerseRelatedPanel({
                       onClick={() =>
                         onJumpToVerse(item.targetBookSlug, item.targetChapter, item.targetVerse)
                       }
-                      className="inline-flex h-6 items-center gap-0.5 rounded-md bg-black/[0.055] dark:bg-white/[0.09] px-1.5 text-[10px] font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#1b1815] hover:text-white dark:hover:bg-[#f3efe8] dark:hover:text-[#1b1815] cursor-pointer transition-colors"
+                      className="inline-flex h-6 items-center gap-0.5 rounded-md bg-black/[0.055] dark:bg-white/[0.09] px-1.5 text-[10px] font-semibold text-[#19223c] dark:text-[#eef2ff] hover:bg-[#19223c] hover:text-white dark:hover:bg-[#eef2ff] dark:hover:text-[#19223c] cursor-pointer transition-colors"
                     >
                       <span>{locale === "ml" ? "തുറക്കുക" : "Open"}</span>
                       <ArrowRight className="h-2.5 w-2.5" />
@@ -683,7 +683,7 @@ export function VerseRelatedPanel({
                     <div
                       className={`h-full rounded-full ${
                         item.confidence === "core"
-                          ? "bg-[#9a743b] dark:bg-[#d4b47b]"
+                          ? "bg-[#5948ca] dark:bg-[#b7b0ff]"
                           : "bg-[#2e5a44]/70 dark:bg-[#7ec49f]/70"
                       }`}
                       style={{ width: `${votePct}%` }}
@@ -719,7 +719,7 @@ export function VerseRelatedPanel({
                     {item.sharedConcepts.map((concept) => (
                       <span
                         key={concept}
-                        className="rounded-sm bg-[#9a743b]/[0.08] dark:bg-[#d4b47b]/[0.12] px-1.5 py-0.2 text-[10px] font-medium text-[#7d5721] dark:text-[#e5c78f]"
+                        className="rounded-sm bg-[#5948ca]/[0.08] dark:bg-[#b7b0ff]/[0.12] px-1.5 py-0.2 text-[10px] font-medium text-[#43399d] dark:text-[#b7b0ff]"
                       >
                         {concept}
                       </span>
@@ -740,7 +740,7 @@ export function VerseRelatedPanel({
             <button
               type="button"
               onClick={onOpenStudyMentor}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1b1815] dark:bg-[#f3efe8] px-3 py-1.5 text-[11px] font-semibold text-[#faf7f2] dark:text-[#1b1815] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#19223c] dark:bg-[#eef2ff] px-3 py-1.5 text-[11px] font-semibold text-[#f6f7fc] dark:text-[#19223c] cursor-pointer"
             >
               <GraduationCap className="h-3.5 w-3.5" />
               <span>
@@ -760,7 +760,7 @@ export function VerseRelatedPanel({
           <button
             type="button"
             onClick={onOpenStudyMentor}
-            className="inline-flex items-center gap-1 font-semibold text-[#7d5721] dark:text-[#d4b47b] hover:underline cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 font-semibold text-[#43399d] dark:text-[#b7b0ff] hover:underline cursor-pointer shrink-0"
           >
             <GraduationCap className="h-3 w-3" />
             <span>

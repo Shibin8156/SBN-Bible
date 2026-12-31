@@ -77,26 +77,31 @@ export function ReaderVersionsSheet({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <motion.div key="scrim" onClick={onClose} aria-hidden="true"
+          className="fixed inset-0 z-50 bg-[#060c24]/55 backdrop-blur-sm"
+          initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}/>
+      )}
+      {open && (
+        <motion.div key="versions"
           role="dialog"
           aria-modal="true"
           aria-label="Bible Versions"
           data-testid="reader-versions-sheet"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, x: 36 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 36 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="no-print fixed inset-0 z-50 flex flex-col bg-[#faf7f2] dark:bg-[#12100e] text-[#1b1815] dark:text-[#f4efe6]"
+          className="no-print fixed inset-0 z-50 flex flex-col bg-[#f6f7fc] dark:bg-[#090e1d] text-[#19223c] dark:text-[#eef2ff]"
         >
           {/* Header */}
-          <div className="shrink-0 border-b border-[#1b1815]/10 dark:border-white/10 bg-[#f6f2ea]/95 dark:bg-[#161310]/95 backdrop-blur-xl px-3 sm:px-6">
+          <div className="shrink-0 border-b border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/95 dark:bg-[#090e1d]/95 backdrop-blur-xl px-3 sm:px-6">
             <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Back to reading"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[#1b1815]/8 dark:hover:bg-white/10 cursor-pointer"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[#19223c]/8 dark:hover:bg-white/10 cursor-pointer"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
@@ -104,7 +109,7 @@ export function ReaderVersionsSheet({
                   <h2 className="font-display text-lg font-bold leading-tight truncate">
                     {locale === "ml" ? "ബൈബിൾ പതിപ്പുകൾ" : "Versions"}
                   </h2>
-                  <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                  <p className="text-[11px] text-[#56647e] dark:text-[#b0bed8]">
                     {TRANSLATIONS.length}{" "}
                     {locale === "ml" ? "പതിപ്പുകൾ · 2 ഭാഷകൾ" : "editions · 2 languages"}
                   </p>
@@ -115,7 +120,7 @@ export function ReaderVersionsSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#1b1815]/12 dark:border-white/12 text-[#574f46] dark:text-[#c7bfb4] cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#19223c]/12 dark:border-white/12 text-[#56647e] dark:text-[#b0bed8] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -183,8 +188,8 @@ export function ReaderVersionsSheet({
                     key={meta.id}
                     className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors ${
                       isPrimary
-                        ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#f5ecdc]/85 dark:bg-[#241d15]"
-                        : "border-[#1b1815]/10 dark:border-white/10 bg-white dark:bg-[#191613]"
+                        ? "border-[#5948ca] dark:border-[#b7b0ff] bg-[#eeecff]/85 dark:bg-[#2a2851]"
+                        : "border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#141c31]"
                     }`}
                   >
                     <button
@@ -198,18 +203,18 @@ export function ReaderVersionsSheet({
                       <span
                         className={`mt-0.5 inline-flex h-10 min-w-[66px] shrink-0 items-center justify-center rounded-xl px-2 text-xs font-bold tracking-wide ${
                           isPrimary
-                            ? "bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
-                            : "bg-[#ede7dc] dark:bg-[#26221c] text-[#4c3718] dark:text-[#e6d5b7]"
+                            ? "bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                            : "bg-[#eeecff] dark:bg-[#1c2740] text-[#43399d] dark:text-[#d8d5ff]"
                         }`}
                       >
                         {meta.code}
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold leading-snug text-[#1b1815] dark:text-[#f4efe6]">
+                        <p className="text-[15px] font-semibold leading-snug text-[#19223c] dark:text-[#eef2ff]">
                           {meta.nativeName}
                         </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#56647e] dark:text-[#b0bed8]">
                           <span>{meta.languageCode === "ml" ? "മലയാളം" : "English"}</span>
                           <span aria-hidden="true">·</span>
                           <span>{meta.licenseType}</span>
@@ -252,7 +257,7 @@ export function ReaderVersionsSheet({
                           {meta.requiresLicenseOrImport && !isImportedLicensed && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-medium text-[#9a743b] dark:text-[#d4b47b]">
+                              <span className="font-medium text-[#5948ca] dark:text-[#b7b0ff]">
                                 {locale === "ml"
                                   ? "BSI ലൈസൻസ് / USFM ഇംപോർട്ട്"
                                   : "Requires BSI license or file import"}
@@ -266,7 +271,7 @@ export function ReaderVersionsSheet({
                     {isPrimary ? (
                       <span
                         aria-label="Selected"
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
                       >
                         <Check className="h-4 w-4" aria-hidden="true" />
                       </span>

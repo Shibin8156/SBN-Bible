@@ -1,3 +1,5 @@
+import "./songs/songbook.css";
+import { LibraryBig, ScanText, Settings2, ChevronsDown } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Locale, ThemeMode } from "../types/bible";
@@ -890,7 +892,7 @@ export function SongsView({
   }, [visibleStanzas]);
 
   return (
-    <div className="relative min-h-[calc(100vh-56px)] overflow-x-clip">
+    <div className="songbook relative min-h-[calc(100vh-56px)] overflow-x-clip">
       {/* Subtle Ambient Architectural Sanctuary Arch & Acoustic Linework (Zero Text Clutter) */}
       <div
         aria-hidden="true"
@@ -927,7 +929,14 @@ export function SongsView({
       </div>
 
       {/* Main Centered Editorial Lyrics Sanctuary */}
-      <div className="mx-auto max-w-4xl px-2 sm:px-6 lg:px-8 pt-3 sm:pt-7 pb-28 sm:pb-16">
+      <div className="songbook-layout">
+        <aside className="song-tools" aria-label={isMl ? "ഗാന ഉപകരണങ്ങൾ" : "Song tools"}>
+          <div className="song-cover"><Music aria-hidden="true"/><strong>SBN Songs</strong></div>
+          <button onClick={() => setSearchModalOpen(true)}><LibraryBig/>{isMl ? "ഗാനം കണ്ടെത്തുക" : "Find a song"}</button>
+          <button aria-pressed={preferences.focusHeader} onClick={() => updatePreferences({focusHeader: !preferences.focusHeader})}><ScanText/>{isMl ? "ചെറിയ തലക്കെട്ട്" : "Compact header"}</button>
+          <button disabled={!selectedSong} aria-pressed={autoScrollActive} onClick={() => setAutoScrollActive(!autoScrollActive)}><ChevronsDown/>{isMl ? "ഓട്ടോ സ്ക്രോൾ" : "Auto-scroll"}</button>
+          <button onClick={() => setSettingsDrawerOpen(true)}><Settings2/>{isMl ? "ക്രമീകരണങ്ങൾ" : "Settings"}</button>
+        </aside>
         <article
           aria-label={isMl ? "ഗാനത്തിന്റെ വരികൾ" : "Song lyrics"}
           data-reader-theme={preferences.readerTheme}

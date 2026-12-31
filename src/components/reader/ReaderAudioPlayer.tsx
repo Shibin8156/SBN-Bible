@@ -88,8 +88,8 @@ export function ReaderBottomCapsule({
   return (
     <div
       data-testid="reader-bottom-capsule"
-      aria-hidden={!visible}
-      className={`no-print md:hidden fixed bottom-[calc(66px+env(safe-area-inset-bottom))] inset-x-0 z-30 flex justify-center px-3 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      aria-hidden={!visible} inert={!visible}
+      className={`no-print md:hidden fixed bottom-[calc(12px+env(safe-area-inset-bottom))] inset-x-0 z-30 flex justify-center px-3 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         visible ? "translate-y-0" : "translate-y-[calc(100%+5.5rem)]"
       }`}
     >
@@ -102,7 +102,7 @@ export function ReaderBottomCapsule({
           className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border backdrop-blur-2xl shadow-[0_10px_28px_-10px_rgba(18,16,14,0.42)] cursor-pointer transition-colors ${
             speaking
               ? "border-[#c43d3d]/60 bg-[#fff5f5]/95 dark:bg-[#2a1212]/95 text-[#b42323] dark:text-[#ff8a8a]"
-              : "border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#0d0d0d]/95 text-black dark:text-white hover:border-[#9a743b] dark:hover:border-[#d4b47b]"
+              : "border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#090e1d]/95 text-black dark:text-white hover:border-[#5948ca] dark:hover:border-[#b7b0ff]"
           }`}
         >
           <svg
@@ -142,7 +142,7 @@ export function ReaderBottomCapsule({
           )}
         </button>
 
-        <div className="flex h-12 min-w-0 items-center gap-0.5 rounded-full border border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#0d0d0d]/95 backdrop-blur-2xl px-1.5 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)]">
+        <div className="flex h-12 min-w-0 items-center gap-0.5 rounded-full border border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#090e1d]/95 backdrop-blur-2xl px-1.5 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)]">
           <button
             type="button"
             disabled={!canPrev}
@@ -180,7 +180,7 @@ export function ReaderBottomCapsule({
             data-testid="reader-capsule-sheet-btn"
             onClick={onOpenAudioSheet}
             aria-label={locale === "ml" ? "ഓഡിയോ കൺട്രോളുകൾ തുറക്കുക" : "Open audio player controls"}
-            className="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-full border-l border-[#1b1815]/10 dark:border-white/10 text-[#6b6257] dark:text-[#b5aba0] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+            className="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-full border-l border-[#19223c]/10 dark:border-white/10 text-[#56647e] dark:text-[#b0bed8] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
           >
             <ChevronUp className="h-4 w-4" />
           </button>
@@ -260,12 +260,12 @@ export function ReaderFloatingAudioDock({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 18, scale: 0.98 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="no-print hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(780px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-black/12 dark:border-white/15 bg-white/95 dark:bg-[#11100e]/95 backdrop-blur-2xl shadow-[0_18px_46px_-16px_rgba(18,16,14,0.42)] text-[#1b1815] dark:text-[#f4efe6]"
+          className="no-print hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(780px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-black/12 dark:border-white/15 bg-white/95 dark:bg-[#11100e]/95 backdrop-blur-2xl shadow-[0_18px_46px_-16px_rgba(18,16,14,0.42)] text-[#19223c] dark:text-[#eef2ff]"
         >
-          <div className="h-[2.5px] w-full bg-[#1b1815]/8 dark:bg-white/10">
+          <div className="h-[2.5px] w-full bg-[#19223c]/8 dark:bg-white/10">
             <div
               className={`h-full transition-[width] duration-300 ${
-                speaking ? "bg-[#c43d3d]" : "bg-[#9a743b] dark:bg-[#d4b47b]"
+                speaking ? "bg-[#c43d3d]" : "bg-[#5948ca] dark:bg-[#b7b0ff]"
               }`}
               style={{ width: `${pct}%` }}
             />
@@ -280,7 +280,7 @@ export function ReaderFloatingAudioDock({
               className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm cursor-pointer transition-transform hover:scale-[1.04] active:scale-[0.97] ${
                 speaking
                   ? "bg-[#b42323] text-white"
-                  : "bg-[#1b1815] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#141210]"
+                  : "bg-[#19223c] text-[#f6f7fc] dark:bg-[#b7b0ff] dark:text-[#090e1d]"
               }`}
             >
               {audioLoading ? (
@@ -301,8 +301,8 @@ export function ReaderFloatingAudioDock({
                 data-testid="reader-dock-status"
                 className={`text-[11px] leading-tight mt-0.5 truncate ${
                   statusNotice
-                    ? "text-[#9a743b] dark:text-[#d4b47b] font-medium"
-                    : "text-[#6b6257] dark:text-[#a99f92]"
+                    ? "text-[#5948ca] dark:text-[#b7b0ff] font-medium"
+                    : "text-[#56647e] dark:text-[#b0bed8]"
                 }`}
               >
                 {subtitle}
@@ -310,19 +310,19 @@ export function ReaderFloatingAudioDock({
             </div>
 
             <label className="hidden lg:flex items-center gap-1.5 shrink-0">
-              <Mic2 className="h-3.5 w-3.5 text-[#7a6f62] dark:text-[#a99f92]" aria-hidden="true" />
+              <Mic2 className="h-3.5 w-3.5 text-[#7a6f62] dark:text-[#b0bed8]" aria-hidden="true" />
               <select
                 data-testid="reader-dock-voice-select"
                 aria-label={locale === "ml" ? "ശബ്ദം മാറ്റുക" : "Switch narrator voice"}
                 value={voiceId}
                 onChange={(e) => onChangeVoice(e.target.value as AudioVoiceId)}
-                className="rounded-xl border border-[#1b1815]/12 dark:border-white/14 bg-[#f7f3eb] dark:bg-[#1e1a16] px-2.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer focus:outline-none focus:border-[#9a743b]"
+                className="rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-[#f7f3eb] dark:bg-[#1e1a16] px-2.5 py-1.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] cursor-pointer focus:outline-none focus:border-[#5948ca]"
               >
                 {AUDIO_VOICE_PRESETS.map((v) => (
                   <option
                     key={v.id}
                     value={v.id}
-                    className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
+                    className="bg-[#f6f7fc] text-[#19223c] dark:bg-[#19223c] dark:text-[#eef2ff]"
                   >
                     {locale === "ml" ? v.nameMl : v.nameEn}
                   </option>
@@ -331,19 +331,19 @@ export function ReaderFloatingAudioDock({
             </label>
 
             <label className="flex items-center gap-1.5 shrink-0">
-              <Heart className="h-3.5 w-3.5 text-[#7a6f62] dark:text-[#a99f92]" aria-hidden="true" />
+              <Heart className="h-3.5 w-3.5 text-[#7a6f62] dark:text-[#b0bed8]" aria-hidden="true" />
               <select
                 data-testid="reader-dock-tone-select"
                 aria-label={locale === "ml" ? "ഭാവം മാറ്റുക" : "Switch reading tone"}
                 value={readingTone}
                 onChange={(e) => onChangeTone(e.target.value as AudioReadingTone)}
-                className="rounded-xl border border-[#1b1815]/12 dark:border-white/14 bg-[#f7f3eb] dark:bg-[#1e1a16] px-2.5 py-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer focus:outline-none focus:border-[#9a743b]"
+                className="rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-[#f7f3eb] dark:bg-[#1e1a16] px-2.5 py-1.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] cursor-pointer focus:outline-none focus:border-[#5948ca]"
               >
                 {AUDIO_TONE_PRESETS.map((t) => (
                   <option
                     key={t.id}
                     value={t.id}
-                    className="bg-[#faf7f2] text-[#1b1815] dark:bg-[#1c1916] dark:text-[#f4efe6]"
+                    className="bg-[#f6f7fc] text-[#19223c] dark:bg-[#19223c] dark:text-[#eef2ff]"
                   >
                     {locale === "ml" ? t.labelMl : t.labelEn}
                   </option>
@@ -368,8 +368,8 @@ export function ReaderFloatingAudioDock({
               }
               className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border cursor-pointer transition-colors ${
                 autoNextChapter
-                  ? "border-[#9a743b]/60 bg-[#f5ecdc] text-[#7a541b] dark:border-[#d4b47b]/60 dark:bg-[#2a2117] dark:text-[#efd5a8]"
-                  : "border-[#1b1815]/12 dark:border-white/12 text-[#6b6257] dark:text-[#a99f92] hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "border-[#5948ca]/60 bg-[#eeecff] text-[#7a541b] dark:border-[#b7b0ff]/60 dark:bg-[#2a2117] dark:text-[#efd5a8]"
+                  : "border-[#19223c]/12 dark:border-white/12 text-[#56647e] dark:text-[#b0bed8] hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
@@ -381,7 +381,7 @@ export function ReaderFloatingAudioDock({
               onClick={onExpand}
               title={locale === "ml" ? "പൂർണ്ണ ഓഡിയോ കൺട്രോളുകൾ" : "Full audio controls"}
               aria-label={locale === "ml" ? "പൂർണ്ണ ഓഡിയോ കൺട്രോളുകൾ" : "Full audio controls"}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#1b1815]/12 dark:border-white/12 text-[#473f36] dark:text-[#d0c8bd] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#19223c]/12 dark:border-white/12 text-[#56647e] dark:text-[#b0bed8] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -392,7 +392,7 @@ export function ReaderFloatingAudioDock({
               onClick={onClose}
               title={locale === "ml" ? "ഓഡിയോ നിർത്തുക" : "Stop and close audio bar"}
               aria-label={locale === "ml" ? "ഓഡിയോ നിർത്തുക" : "Stop and close audio bar"}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#6b6257] dark:text-[#a99f92] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#56647e] dark:text-[#b0bed8] hover:bg-black/5 dark:hover:bg-white/10 hover:text-[#19223c] dark:hover:text-white cursor-pointer transition-colors"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -585,7 +585,7 @@ export function ReaderAudioPlayerSheet({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="absolute inset-0 bg-[#12100e]/50 backdrop-blur-[6px]"
+            className="absolute inset-0 bg-[#090e1d]/50 backdrop-blur-[6px]"
           />
 
           <motion.div
@@ -593,7 +593,7 @@ export function ReaderAudioPlayerSheet({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 28, scale: 0.99 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex w-full max-w-[520px] max-h-[90vh] flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] border border-black/10 dark:border-white/12 bg-[#fdfcfa] dark:bg-[#141311] shadow-[0_28px_80px_-20px_rgba(12,10,8,0.5)] text-[#1b1815] dark:text-[#f4efe6]"
+            className="relative z-10 flex w-full max-w-[520px] max-h-[90vh] flex-col overflow-hidden rounded-t-[30px] md:rounded-[28px] border border-black/10 dark:border-white/12 bg-[#fdfcfa] dark:bg-[#141311] shadow-[0_28px_80px_-20px_rgba(12,10,8,0.5)] text-[#19223c] dark:text-[#eef2ff]"
           >
             {/* Mobile Grab Handle */}
             <div className="md:hidden pt-3 pb-1 flex justify-center shrink-0">
@@ -608,12 +608,12 @@ export function ReaderAudioPlayerSheet({
                   <h2 className="font-display text-[21px] sm:text-2xl font-semibold tracking-tight leading-tight truncate tabular-nums">
                     {bookName} {chapter}
                     {speakingVerse ? (
-                      <span className="text-[#9a743b] dark:text-[#d4b47b] font-medium">
+                      <span className="text-[#5948ca] dark:text-[#b7b0ff] font-medium">
                         :{speakingVerse}
                       </span>
                     ) : null}
                   </h2>
-                  <p className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#6f665b] dark:text-[#a89f93]">
+                  <p className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#6f665b] dark:text-[#b0bed8]">
                     <span className="truncate max-w-[230px] sm:max-w-[280px]">{translationTitle}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-medium text-[#4d453d] dark:text-[#d1c9be]">{translationCode}</span>
@@ -630,7 +630,7 @@ export function ReaderAudioPlayerSheet({
                   type="button"
                   onClick={onClose}
                   aria-label="Close audio player"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#5c5349] dark:text-[#c7bfb4] hover:bg-black/6 dark:hover:bg-white/10 hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#5c5349] dark:text-[#b0bed8] hover:bg-black/6 dark:hover:bg-white/10 hover:text-[#19223c] dark:hover:text-white cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                 >
                   <X className="h-[18px] w-[18px]" />
                 </button>
@@ -642,23 +642,23 @@ export function ReaderAudioPlayerSheet({
                   type="button"
                   data-testid="reader-audio-resume-bookmark-btn"
                   onClick={() => onResumeBookmark(resumeBookmark)}
-                  className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-[#9a743b]/22 dark:border-[#d4b47b]/25 bg-[#f7f1e6] dark:bg-[#221c15] px-3.5 py-2.5 text-left cursor-pointer hover:bg-[#f0e7d6] dark:hover:bg-[#2a2219] transition-colors"
+                  className="mt-3 flex w-full items-center justify-between gap-3 rounded-xl border border-[#5948ca]/22 dark:border-[#b7b0ff]/25 bg-[#f7f1e6] dark:bg-[#221c15] px-3.5 py-2.5 text-left cursor-pointer hover:bg-[#f0e7d6] dark:hover:bg-[#2a2219] transition-colors"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <RotateCcw className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                    <RotateCcw className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#b7b0ff]" aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] truncate tabular-nums">
+                      <span className="block text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] truncate tabular-nums">
                         {locale === "ml" ? "തുടർന്ന് കേൾക്കുക: " : "Resume "}
                         {resumeBookmark.bookName} {resumeBookmark.chapter}:{resumeBookmark.verse}
                       </span>
                       {resumeBookmark.translationCode ? (
-                        <span className="block text-[10px] text-[#6f665b] dark:text-[#a89f93]">
+                        <span className="block text-[10px] text-[#6f665b] dark:text-[#b0bed8]">
                           {resumeBookmark.translationCode}
                         </span>
                       ) : null}
                     </span>
                   </span>
-                  <Play className="h-3.5 w-3.5 shrink-0 fill-current text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current text-[#8a652d] dark:text-[#b7b0ff]" aria-hidden="true" />
                 </button>
               )}
 
@@ -685,13 +685,13 @@ export function ReaderAudioPlayerSheet({
                 <div className="relative h-6 flex items-center group">
                   <div className="w-full h-[3px] rounded-full bg-black/10 dark:bg-white/14 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#9a743b] dark:bg-[#d4b47b] transition-[width] duration-150"
+                      className="h-full rounded-full bg-[#5948ca] dark:bg-[#b7b0ff] transition-[width] duration-150"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-[#1b1815] dark:bg-[#f4efe6] shadow-sm ring-2 ring-[#fdfcfa] dark:ring-[#141311] transition-transform duration-150 group-hover:scale-110"
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full bg-[#19223c] dark:bg-[#eef2ff] shadow-sm ring-2 ring-[#fdfcfa] dark:ring-[#141311] transition-transform duration-150 group-hover:scale-110"
                     style={{ left: `${pct}%` }}
                   />
                   <input
@@ -718,7 +718,7 @@ export function ReaderAudioPlayerSheet({
                   disabled={!canPrev}
                   onClick={onPrevChapter}
                   aria-label={locale === "ml" ? "മുൻ അധ്യായം" : "Previous chapter"}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                 >
                   <SkipBack className="h-[19px] w-[19px] fill-current" />
                 </button>
@@ -730,7 +730,7 @@ export function ReaderAudioPlayerSheet({
                     onClick={() => onSkipVerse(-1)}
                     aria-label={locale === "ml" ? "മുൻ വാക്യം" : "Previous verse"}
                     title={locale === "ml" ? "മുൻ വാക്യം" : "Previous verse"}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -741,7 +741,7 @@ export function ReaderAudioPlayerSheet({
                   data-testid="reader-audio-play-btn"
                   onClick={onTogglePlay}
                   aria-label={speaking ? "Pause audio" : "Play audio"}
-                  className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[#1b1815] text-[#fdfcfa] dark:bg-[#d4b47b] dark:text-[#141210] shadow-[0_12px_30px_-10px_rgba(18,16,14,0.45)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9a743b]"
+                  className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[#19223c] text-[#fdfcfa] dark:bg-[#b7b0ff] dark:text-[#090e1d] shadow-[0_12px_30px_-10px_rgba(18,16,14,0.45)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5948ca]"
                 >
                   {audioLoading ? (
                     <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
@@ -759,7 +759,7 @@ export function ReaderAudioPlayerSheet({
                     onClick={() => onSkipVerse(1)}
                     aria-label={locale === "ml" ? "അടുത്ത വാക്യം" : "Next verse"}
                     title={locale === "ml" ? "അടുത്ത വാക്യം" : "Next verse"}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -770,7 +770,7 @@ export function ReaderAudioPlayerSheet({
                   disabled={!canNext}
                   onClick={onNextChapter}
                   aria-label={locale === "ml" ? "അടുത്ത അധ്യായം" : "Next chapter"}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#3d362e] dark:text-[#d8d1c7] hover:bg-black/6 dark:hover:bg-white/10 disabled:opacity-25 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                 >
                   <SkipForward className="h-[19px] w-[19px] fill-current" />
                 </button>
@@ -780,7 +780,7 @@ export function ReaderAudioPlayerSheet({
               <div
                 role="tablist"
                 aria-label={locale === "ml" ? "ഓഡിയോ ക്രമീകരണങ്ങൾ" : "Audio studio controls"}
-                className="mt-5 sm:mt-7 grid grid-cols-4 gap-1 rounded-2xl bg-[#f3efe8] dark:bg-[#1e1c19] p-1"
+                className="mt-5 sm:mt-7 grid grid-cols-4 gap-1 rounded-2xl bg-[#eef2ff] dark:bg-[#1e1c19] p-1"
               >
                 {(
                   [
@@ -825,12 +825,12 @@ export function ReaderAudioPlayerSheet({
                       aria-expanded={isActive}
                       data-testid={tab.testId}
                       onClick={() => setActiveMenu((m) => (m === tab.id ? "none" : tab.id))}
-                      className={`relative flex min-h-[54px] sm:min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 sm:py-2 text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                      className={`relative flex min-h-[54px] sm:min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 sm:py-2 text-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                         isActive
-                          ? "text-[#1b1815] dark:text-[#f7f2ea]"
+                          ? "text-[#19223c] dark:text-[#f7f2ea]"
                           : isHighlighted
                             ? "text-[#8a652d] dark:text-[#e0c38b]"
-                            : "text-[#6d6459] dark:text-[#aba296] hover:text-[#1b1815] dark:hover:text-[#ece5da]"
+                            : "text-[#6d6459] dark:text-[#aba296] hover:text-[#19223c] dark:hover:text-[#ece5da]"
                       }`}
                     >
                       {isActive && (
@@ -878,20 +878,20 @@ export function ReaderAudioPlayerSheet({
                         <div
                           key={v.id}
                           className={`flex items-center justify-between gap-3 py-2 sm:py-2.5 px-2 -mx-2 rounded-xl transition-colors ${
-                            active ? "bg-[#f5efe4]/80 dark:bg-[#231f1a]" : "hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                            active ? "bg-[#f5efe4]/80 dark:bg-[#19223c]" : "hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                           }`}
                         >
                           <button
                             type="button"
                             data-testid={`reader-audio-voice-${v.id}`}
                             onClick={() => onChangeVoice(v.id)}
-                            className="flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] rounded-lg"
+                            className="flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] rounded-lg"
                           >
                             <span
                               aria-hidden="true"
                               className={`inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
                                 active
-                                  ? "bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
+                                  ? "bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
                                   : v.gender === "female"
                                     ? "bg-[#efe8dc] text-[#6d4f24] dark:bg-[#262019] dark:text-[#d9be8d]"
                                     : "bg-[#e8e7e4] text-[#423d37] dark:bg-[#242320] dark:text-[#cbc4ba]"
@@ -904,7 +904,7 @@ export function ReaderAudioPlayerSheet({
                                 <span className="text-sm font-semibold truncate">{displayName}</span>
                                 {active && (
                                   <Check
-                                    className="h-3.5 w-3.5 shrink-0 text-[#8a652d] dark:text-[#d4b47b]"
+                                    className="h-3.5 w-3.5 shrink-0 text-[#8a652d] dark:text-[#b7b0ff]"
                                     aria-label="Selected"
                                   />
                                 )}
@@ -926,9 +926,9 @@ export function ReaderAudioPlayerSheet({
                                   : `Preview ${v.nameEn} voice`
                               }
                               title={locale === "ml" ? "ശബ്ദം കേട്ടുനോക്കുക" : "Preview voice"}
-                              className={`inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                              className={`inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                                 previewing
-                                  ? "bg-[#1b1815] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
+                                  ? "bg-[#19223c] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
                                   : "bg-black/[0.045] dark:bg-white/[0.08] text-[#4d453d] dark:text-[#d8d1c7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14]"
                               }`}
                             >
@@ -970,14 +970,14 @@ export function ReaderAudioPlayerSheet({
                             type="button"
                             data-testid={`reader-audio-tone-${t.id}`}
                             onClick={() => onChangeTone(t.id)}
-                            className={`flex w-full items-center gap-3 py-2 sm:py-2.5 px-2 -mx-2 rounded-xl text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
-                              active ? "bg-[#f5efe4]/80 dark:bg-[#231f1a]" : "hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                            className={`flex w-full items-center gap-3 py-2 sm:py-2.5 px-2 -mx-2 rounded-xl text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
+                              active ? "bg-[#f5efe4]/80 dark:bg-[#19223c]" : "hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                             }`}
                           >
                             <span
                               className={`inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
                                 active
-                                  ? "bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
+                                  ? "bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
                                   : "bg-[#f1ece4] text-[#5e5449] dark:bg-[#22201c] dark:text-[#bfb6aa]"
                               }`}
                             >
@@ -993,7 +993,7 @@ export function ReaderAudioPlayerSheet({
                             </span>
                             {active && (
                               <Check
-                                className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]"
+                                className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#b7b0ff]"
                                 aria-label="Selected"
                               />
                             )}
@@ -1020,7 +1020,7 @@ export function ReaderAudioPlayerSheet({
                         disabled={speechRate <= 0.5}
                         onClick={() => stepSpeed(-1)}
                         aria-label={locale === "ml" ? "വേഗത കുറയ്ക്കുക" : "Decrease speed"}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#23201c] text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#e8e0d2] dark:hover:bg-[#2d2924] disabled:opacity-30 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#eef2ff] dark:bg-[#23201c] text-[#19223c] dark:text-[#eef2ff] hover:bg-[#e8e0d2] dark:hover:bg-[#2d2924] disabled:opacity-30 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                       >
                         <Minus className="h-4 w-4" />
                       </button>
@@ -1032,7 +1032,7 @@ export function ReaderAudioPlayerSheet({
                             : Number.isInteger(Math.round(speechRate * 100) / 10)
                               ? speechRate.toFixed(1)
                               : speechRate.toFixed(2)}
-                          <span className="text-xl text-[#8a652d] dark:text-[#d4b47b] ml-0.5">×</span>
+                          <span className="text-xl text-[#8a652d] dark:text-[#b7b0ff] ml-0.5">×</span>
                         </p>
                         <p className="mt-1.5 text-xs text-[#6f665b] dark:text-[#9c9285]">
                           {describeSpeed(speechRate)}
@@ -1044,7 +1044,7 @@ export function ReaderAudioPlayerSheet({
                         disabled={speechRate >= 2}
                         onClick={() => stepSpeed(1)}
                         aria-label={locale === "ml" ? "വേഗത കൂട്ടുക" : "Increase speed"}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#f3efe8] dark:bg-[#23201c] text-[#1b1815] dark:text-[#f4efe6] hover:bg-[#e8e0d2] dark:hover:bg-[#2d2924] disabled:opacity-30 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b]"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#eef2ff] dark:bg-[#23201c] text-[#19223c] dark:text-[#eef2ff] hover:bg-[#e8e0d2] dark:hover:bg-[#2d2924] disabled:opacity-30 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca]"
                       >
                         <Plus className="h-4 w-4" />
                       </button>
@@ -1060,7 +1060,7 @@ export function ReaderAudioPlayerSheet({
                         value={speechRate}
                         onChange={(e) => onChangeSpeed(Number(e.target.value))}
                         aria-label={locale === "ml" ? "വായനാ വേഗത സ്ലൈഡർ" : "Playback speed slider"}
-                        className="w-full h-1.5 cursor-pointer appearance-none rounded-full bg-black/10 dark:bg-white/14 accent-[#9a743b] dark:accent-[#d4b47b]"
+                        className="w-full h-1.5 cursor-pointer appearance-none rounded-full bg-black/10 dark:bg-white/14 accent-[#5948ca] dark:accent-[#b7b0ff]"
                       />
                     </div>
 
@@ -1073,10 +1073,10 @@ export function ReaderAudioPlayerSheet({
                             key={rate}
                             type="button"
                             onClick={() => onChangeSpeed(rate)}
-                            className={`h-10 rounded-xl text-[11px] font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                            className={`h-10 rounded-xl text-[11px] font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                               active
-                                ? "bg-[#1b1815] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
-                                : "bg-[#f3efe8] dark:bg-[#201e1a] text-[#4d453d] dark:text-[#c9c0b5] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
+                                ? "bg-[#19223c] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                                : "bg-[#eef2ff] dark:bg-[#201e1a] text-[#4d453d] dark:text-[#c9c0b5] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
                             }`}
                           >
                             {rate}x
@@ -1120,10 +1120,10 @@ export function ReaderAudioPlayerSheet({
                       <button
                         type="button"
                         onClick={() => onChangeSleepTimer(0)}
-                        className={`h-9 rounded-xl px-3.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                        className={`h-9 rounded-xl px-3.5 text-xs font-semibold cursor-pointer transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                           sleepTimerMinutes === 0
-                            ? "bg-[#1b1815] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
-                            : "bg-[#f3efe8] dark:bg-[#23201c] text-[#4d453d] dark:text-[#d1c9be] hover:bg-[#e8e0d2] dark:hover:bg-[#2e2a25]"
+                            ? "bg-[#19223c] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                            : "bg-[#eef2ff] dark:bg-[#23201c] text-[#4d453d] dark:text-[#d1c9be] hover:bg-[#e8e0d2] dark:hover:bg-[#2e2a25]"
                         }`}
                       >
                         {formatSleepTimerLabel(0, locale)}
@@ -1138,10 +1138,10 @@ export function ReaderAudioPlayerSheet({
                             key={mins}
                             type="button"
                             onClick={() => onChangeSleepTimer(mins)}
-                            className={`flex h-12 items-center justify-center rounded-xl text-sm font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                            className={`flex h-12 items-center justify-center rounded-xl text-sm font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                               active
-                                ? "bg-[#9a743b] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
-                                : "bg-[#f3efe8] dark:bg-[#201e1a] text-[#352f29] dark:text-[#e2dbd0] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
+                                ? "bg-[#5948ca] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                                : "bg-[#eef2ff] dark:bg-[#201e1a] text-[#352f29] dark:text-[#e2dbd0] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
                             }`}
                           >
                             {formatSleepTimerLabel(mins, locale)}
@@ -1158,9 +1158,9 @@ export function ReaderAudioPlayerSheet({
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {playbackMode === "repeat-chapter" ? (
-                        <Repeat1 className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                        <Repeat1 className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#b7b0ff]" aria-hidden="true" />
                       ) : (
-                        <Repeat className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                        <Repeat className="h-4 w-4 shrink-0 text-[#8a652d] dark:text-[#b7b0ff]" aria-hidden="true" />
                       )}
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold leading-tight">
@@ -1192,7 +1192,7 @@ export function ReaderAudioPlayerSheet({
                       <div
                         role="group"
                         aria-label={locale === "ml" ? "അധ്യായത്തിന് ശേഷം" : "After chapter playback mode"}
-                        className="inline-flex shrink-0 items-center rounded-xl bg-[#f3efe8] dark:bg-[#1e1c19] p-0.5"
+                        className="inline-flex shrink-0 items-center rounded-xl bg-[#eef2ff] dark:bg-[#1e1c19] p-0.5"
                       >
                         {(
                           [
@@ -1222,8 +1222,8 @@ export function ReaderAudioPlayerSheet({
                               onClick={() => onChangePlaybackMode(opt.id)}
                               className={`h-8 rounded-[10px] px-2.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                                 active
-                                  ? "bg-white dark:bg-[#312c25] text-[#1b1815] dark:text-[#f7f2ea] shadow-[0_1px_4px_rgba(18,16,14,0.14)]"
-                                  : "text-[#6d6459] dark:text-[#aba296] hover:text-[#1b1815] dark:hover:text-[#ece5da]"
+                                  ? "bg-white dark:bg-[#312c25] text-[#19223c] dark:text-[#f7f2ea] shadow-[0_1px_4px_rgba(18,16,14,0.14)]"
+                                  : "text-[#6d6459] dark:text-[#aba296] hover:text-[#19223c] dark:hover:text-[#ece5da]"
                               }`}
                             >
                               {opt.label}
@@ -1238,14 +1238,14 @@ export function ReaderAudioPlayerSheet({
                         aria-checked={autoNextChapter}
                         data-testid="reader-audio-autonext-toggle"
                         onClick={onToggleAutoNext}
-                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a743b] ${
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
                           autoNextChapter
-                            ? "bg-[#9a743b] dark:bg-[#d4b47b]"
+                            ? "bg-[#5948ca] dark:bg-[#b7b0ff]"
                             : "bg-black/16 dark:bg-white/20"
                         }`}
                       >
                         <span
-                          className={`inline-block h-5 w-5 rounded-full bg-white dark:bg-[#141210] shadow-sm transition-transform duration-200 ${
+                          className={`inline-block h-5 w-5 rounded-full bg-white dark:bg-[#090e1d] shadow-sm transition-transform duration-200 ${
                             autoNextChapter ? "translate-x-[24px]" : "translate-x-[4px]"
                           }`}
                         />
@@ -1259,7 +1259,7 @@ export function ReaderAudioPlayerSheet({
                       {usingDeviceFallback ? (
                         <Smartphone className="h-3.5 w-3.5 shrink-0 text-[#b45309] dark:text-[#f59e0b]" aria-hidden="true" />
                       ) : (
-                        <Headphones className="h-3.5 w-3.5 shrink-0 opacity-80 text-[#8a652d] dark:text-[#d4b47b]" aria-hidden="true" />
+                        <Headphones className="h-3.5 w-3.5 shrink-0 opacity-80 text-[#8a652d] dark:text-[#b7b0ff]" aria-hidden="true" />
                       )}
                       <span className={usingDeviceFallback ? "text-[#92400e] dark:text-[#fcd34d]" : ""}>
                         {usingDeviceFallback
@@ -1279,8 +1279,8 @@ export function ReaderAudioPlayerSheet({
                         onClick={onOpenPocketMode}
                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                           usingDeviceFallback
-                            ? "bg-[#1b1815] text-white dark:bg-[#d4b47b] dark:text-[#141210]"
-                            : "bg-[#f3efe8] dark:bg-[#1e1c19] text-[#352f29] dark:text-[#e2dbd0] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
+                            ? "bg-[#19223c] text-white dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                            : "bg-[#eef2ff] dark:bg-[#1e1c19] text-[#352f29] dark:text-[#e2dbd0] hover:bg-[#e8e0d2] dark:hover:bg-[#2b2722]"
                         }`}
                       >
                         <Moon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1387,7 +1387,7 @@ export function ReaderPocketModeOverlay({
             <div>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white/90 tabular-nums">
                 {bookName} {chapter}
-                {speakingVerse ? <span className="text-[#d4b47b]">:{speakingVerse}</span> : null}
+                {speakingVerse ? <span className="text-[#b7b0ff]">:{speakingVerse}</span> : null}
               </h2>
               <p className="mt-2 text-xs text-white/45">
                 {audioLoading

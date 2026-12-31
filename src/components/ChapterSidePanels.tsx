@@ -12,14 +12,14 @@ import {
   ArrowUpRight,
   BookMarked,
   Compass,
-  GitBranch,
+  Waypoints,
   Languages,
-  ListChecks,
+  ListTree,
   MapPin,
   Navigation,
   Scale,
   Sparkles,
-  User,
+  UsersRound,
 } from "lucide-react";
 
 interface LeftMarginProps {
@@ -67,7 +67,7 @@ const RELATION_LABEL_MAP: Record<string, { en: string; ml: string; badgeClass: s
   word_link: {
     en: "Shared Word",
     ml: "പദ ബന്ധം",
-    badgeClass: "text-[#7d5721] dark:text-[#e2c287]",
+    badgeClass: "text-[#43399d] dark:text-[#b7b0ff]",
   },
 };
 
@@ -77,26 +77,15 @@ function SectionHeading({
   title,
   accentClass,
 }: {
-  icon: typeof ListChecks;
+  icon: typeof ListTree;
   eyebrow: string;
   title: string;
   accentClass: string;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <span
-        className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-current/15 bg-current/[0.06] ${accentClass}`}
-      >
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <p className={`text-[10px] font-semibold uppercase tracking-[0.16em] ${accentClass}`}>
-          {eyebrow}
-        </p>
-        <h3 className="font-display text-sm font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
-          {title}
-        </h3>
-      </div>
+    <div className="reader-heading">
+      <span><Icon size={18} aria-hidden="true"/></span>
+      <h3>{title}</h3>
     </div>
   );
 }
@@ -127,18 +116,14 @@ export function ChapterLeftMarginPanel({
   return (
     <aside
       aria-label={locale === "ml" ? "അധ്യായത്തിന്റെ പ്രധാന ആശയങ്ങളും പശ്ചാത്തലവും" : "Chapter Outline & Context"}
-      className="space-y-3"
+      className="reader-companion space-y-3"
     >
       {/* 1. Main Points & Chapter Structure */}
-      <section className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/92 dark:bg-[#191613]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2.5">
+      <section className="rounded-[18px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/92 dark:bg-[#141c31]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2.5">
         <SectionHeading
-          icon={ListChecks}
+          icon={ListTree}
           eyebrow={locale === "ml" ? "പ്രധാന ആശയങ്ങൾ" : "Main Points"}
-          title={
-            locale === "ml"
-              ? `${book.nameMl} ${chapter} — ഘടന`
-              : `${book.nameEn} ${chapter} — Key Flow`
-          }
+          title={locale === "ml" ? "അധ്യായ രൂപരേഖ" : "Chapter outline"}
           accentClass={bookTheme.eyebrowTextClass}
         />
 
@@ -164,7 +149,7 @@ export function ChapterLeftMarginPanel({
                   <button
                     type="button"
                     onClick={() => onJumpToVerse(pt.verse)}
-                    className="group w-full text-left rounded-xl border border-[#1b1815]/8 dark:border-white/8 bg-[#f3efe8]/70 dark:bg-white/[0.03] hover:border-[#9a743b]/45 dark:hover:border-[#d4b47b]/45 hover:bg-[#f7f1e5] dark:hover:bg-white/[0.06] px-2.5 py-2 cursor-pointer transition-all"
+                    className="group w-full text-left rounded-xl border border-[#19223c]/8 dark:border-white/8 bg-[#eef2ff]/70 dark:bg-white/[0.03] hover:border-[#5948ca]/45 dark:hover:border-[#b7b0ff]/45 hover:bg-[#eeecff] dark:hover:bg-white/[0.06] px-2.5 py-2 cursor-pointer transition-all"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <motion.span
@@ -173,14 +158,14 @@ export function ChapterLeftMarginPanel({
                         transition={badgeMotion.transition}
                         className={`inline-block origin-left font-mono-tabular text-[11px] font-bold ${bookTheme.verseNumClass}`}
                       >
-                        {String(idx + 1).padStart(2, "0")} · {locale === "ml" ? `വാ. ${pt.verse}` : `v.${pt.verse}`}
+                        {locale === "ml" ? "വാക്യം " : "Verse "}{pt.verse}
                       </motion.span>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-[#8e8477] group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b] transition-colors shrink-0" />
+                      <ArrowUpRight className="h-3.5 w-3.5 text-[#56647e] group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff] transition-colors shrink-0" />
                     </div>
-                    <p className="mt-0.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                    <p className="mt-0.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] leading-snug">
                       {pt.heading}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#574f46] dark:text-[#b5aba0] leading-relaxed line-clamp-2">
+                    <p className="mt-1 text-[11px] text-[#56647e] dark:text-[#b0bed8] leading-relaxed line-clamp-2">
                       {pt.excerpt}
                     </p>
                   </button>
@@ -189,7 +174,7 @@ export function ChapterLeftMarginPanel({
             })}
           </ol>
         ) : (
-          <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+          <p className="text-xs text-[#56647e] dark:text-[#b0bed8]">
             {locale === "ml"
               ? "അധ്യായത്തിന്റെ പ്രധാന വാക്യങ്ങൾ വായനയിൽ തെരഞ്ഞെടുക്കാം."
               : "Tap any verse to highlight and inspect its context."}
@@ -198,22 +183,23 @@ export function ChapterLeftMarginPanel({
       </section>
 
       {/* 2. Book Historical Context & Themes */}
-      <section className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/92 dark:bg-[#191613]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
+      <section className="rounded-[18px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/92 dark:bg-[#141c31]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
         <SectionHeading
           icon={BookMarked}
           eyebrow={locale === "ml" ? "പുസ്തക പശ്ചാത്തലം" : "Book Context"}
-          title={companion.bookOverview.originalTitle}
-          accentClass="text-[#7d5721] dark:text-[#e2c287]"
+          title={locale === "ml" ? "പുസ്തക പശ്ചാത്തലം" : "Book context"}
+          accentClass="text-[#43399d] dark:text-[#b7b0ff]"
         />
 
-        <div className="text-xs text-[#574f46] dark:text-[#c7bfb4] space-y-1.5">
+        <div className="text-xs text-[#56647e] dark:text-[#b0bed8] space-y-1.5">
+          <p className="font-semibold">{companion.bookOverview.originalTitle}</p>
           <p className="leading-relaxed">
-            <span className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+            <span className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
               {locale === "ml" ? "എഴുത്തുകാരൻ: " : "Author: "}
             </span>
             {locale === "ml" ? companion.bookOverview.authorMl : companion.bookOverview.authorEn}
           </p>
-          <p className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+          <p className="font-mono-tabular text-[11px] text-[#56647e] dark:text-[#b0bed8]">
             {companion.bookOverview.eraLabel}
           </p>
           {synopsis && (
@@ -225,7 +211,7 @@ export function ChapterLeftMarginPanel({
                 <button
                   type="button"
                   onClick={() => setShowFullSynopsis((s) => !s)}
-                  className="mt-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+                  className="mt-1 text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
                 >
                   {showFullSynopsis
                     ? locale === "ml"
@@ -239,7 +225,7 @@ export function ChapterLeftMarginPanel({
             </div>
           )}
           {themes.length > 0 && (
-            <p className="pt-1 text-[11px] font-medium text-[#7d5721] dark:text-[#e2c287]">
+            <p className="pt-1 text-[11px] font-medium text-[#43399d] dark:text-[#b7b0ff]">
               {themes.join(" · ")}
             </p>
           )}
@@ -248,7 +234,7 @@ export function ChapterLeftMarginPanel({
 
       {/* 3. Original Hebrew / Greek Words */}
       {companion.originalWords.length > 0 && (
-        <section className="rounded-[18px] border border-[#9a4a31]/16 dark:border-[#e08d72]/18 bg-[#fbf6f3]/92 dark:bg-[#1e1715]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
+        <section className="rounded-[18px] border border-[#9a4a31]/16 dark:border-[#e08d72]/18 bg-[#f6f7fc]/92 dark:bg-[#141c31]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
           <SectionHeading
             icon={Languages}
             eyebrow={locale === "ml" ? "മൂലപദ പഠനം" : "Root Words"}
@@ -303,14 +289,14 @@ export function ChapterLeftMarginPanel({
                         {locale === "ml" ? `വാക്യം ${vNum}` : `Jump to v.${vNum}`}
                       </button>
                     ) : (
-                      <span className="text-[11px] font-mono-tabular text-[#6b6257] dark:text-[#a99f92]">
+                      <span className="text-[11px] font-mono-tabular text-[#56647e] dark:text-[#b0bed8]">
                         {word.verseKey}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => onOpenOriginalLang(word.verseKey)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <span>{locale === "ml" ? "വിശദമായി" : "See Meaning"}</span>
                       <ArrowUpRight className="h-3 w-3" />
@@ -325,7 +311,7 @@ export function ChapterLeftMarginPanel({
 
       {/* 4. Measurements & Related Pattern Studies */}
       {(companion.measurements.length > 0 || companion.relatedPatterns.length > 0) && (
-        <section className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/92 dark:bg-[#191613]/92 p-3 space-y-2.5">
+        <section className="rounded-[18px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/92 dark:bg-[#141c31]/92 p-3 space-y-2.5">
           {companion.measurements.length > 0 && (
             <div className="space-y-2">
               <SectionHeading
@@ -343,14 +329,14 @@ export function ChapterLeftMarginPanel({
                     className="w-full text-left rounded-xl border border-[#0d9488]/18 bg-[#eef7f6]/75 dark:bg-[#142322]/70 px-3 py-2 hover:border-[#0d9488]/50 cursor-pointer transition-colors"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      <span className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                         {locale === "ml" ? m.nameMl : m.nameEn}
                       </span>
                       <span className="font-mono-tabular text-[11px] text-[#0f766e] dark:text-[#2dd4bf]">
                         {m.originalScript}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#574f46] dark:text-[#b5aba0]">
+                    <p className="text-[11px] text-[#56647e] dark:text-[#b0bed8]">
                       {locale === "ml" ? m.shortEquivalentMl : m.shortEquivalentEn}
                     </p>
                   </button>
@@ -375,7 +361,7 @@ export function ChapterLeftMarginPanel({
                     onClick={() => onOpenPatterns?.()}
                     className="w-full text-left rounded-xl border border-[#5c488a]/15 dark:border-[#baa9ea]/18 bg-[#f5f3fa]/75 dark:bg-[#1e1b27]/70 px-3 py-2 hover:border-[#5c488a]/45 cursor-pointer transition-colors"
                   >
-                    <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                    <p className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] leading-snug">
                       {locale === "ml" ? pat.titleMl : pat.titleEn}
                     </p>
                     <p className="mt-0.5 font-mono-tabular text-[11px] text-[#5c488a] dark:text-[#baa9ea]">
@@ -449,7 +435,7 @@ function ChapterMiniMap({
             {/* Levant Landmass east of Mediterranean coast */}
             <path
               d="M 38 0 C 37 16, 33 28, 28 45 C 21 63, 14 78, 8 100 L 100 100 L 100 0 Z"
-              className="fill-[#efe6d4] dark:fill-[#26231d] stroke-[#8f7958]/40 dark:stroke-[#c7a46b]/35"
+              className="fill-[#efe6d4] dark:fill-[#26231d] stroke-[#8f7958]/40 dark:stroke-[#b7b0ff]/35"
               strokeWidth="0.6"
             />
             {/* Judean & Samaritan Central Ridge contour */}
@@ -618,7 +604,7 @@ function ChapterMiniMap({
                     cx={pin.x}
                     cy={pin.y}
                     r="5.2"
-                    className="fill-[#9a4a31]/25 dark:fill-[#e2c287]/25"
+                    className="fill-[#9a4a31]/25 dark:fill-[#b7b0ff]/25"
                   />
                 )}
                 <circle
@@ -627,8 +613,8 @@ function ChapterMiniMap({
                   r={isSelected ? "2.8" : "2.1"}
                   className={
                     isSelected
-                      ? "fill-[#9a4a31] dark:fill-[#e2c287] stroke-[#faf7f2] dark:stroke-[#191613]"
-                      : "fill-[#2e5a44] dark:fill-[#7ec49f] stroke-[#faf7f2] dark:stroke-[#191613]"
+                      ? "fill-[#9a4a31] dark:fill-[#b7b0ff] stroke-[#f6f7fc] dark:stroke-[#141c31]"
+                      : "fill-[#2e5a44] dark:fill-[#7ec49f] stroke-[#f6f7fc] dark:stroke-[#141c31]"
                   }
                   strokeWidth="0.8"
                 />
@@ -644,8 +630,8 @@ function ChapterMiniMap({
                     strokeLinejoin="round"
                     className={
                       isSelected
-                        ? "fill-[#1b1815] stroke-[#faf7f2] dark:fill-[#f4efe6] dark:stroke-[#191613]"
-                        : "fill-[#362f28] stroke-[#efe6d4]/90 dark:fill-[#d6cec2] dark:stroke-[#1f1c17]/90"
+                        ? "fill-[#19223c] stroke-[#f6f7fc] dark:fill-[#eef2ff] dark:stroke-[#141c31]"
+                        : "fill-[#362f28] stroke-[#efe6d4]/90 dark:fill-[#b0bed8] dark:stroke-[#1f1c17]/90"
                     }
                   >
                     {shortLabel}
@@ -657,7 +643,7 @@ function ChapterMiniMap({
         })()}
       </svg>
 
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#faf7f2]/85 dark:bg-[#191613]/85 border-t border-[#1b1815]/8 dark:border-white/8 text-[10px] font-medium text-[#574f46] dark:text-[#a99f92]">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-[#f6f7fc]/85 dark:bg-[#141c31]/85 border-t border-[#19223c]/8 dark:border-white/8 text-[10px] font-medium text-[#56647e] dark:text-[#b0bed8]">
         <span className="inline-flex items-center gap-1">
           <Compass className="h-3 w-3 text-[#2e5a44] dark:text-[#7ec49f]" aria-hidden="true" />
           <span>
@@ -721,20 +707,20 @@ export function ChapterRightMarginPanel({
           ? "പേരുകളുടെ അർത്ഥം, സ്ഥലങ്ങൾ, ഭൂപടം, ബന്ധപ്പെട്ട വാക്യങ്ങൾ"
           : "People, Name Meanings, Maps & Linking Verses"
       }
-      className="space-y-3"
+      className="reader-companion space-y-3"
     >
       {/* 1. Name Details & People in This Chapter */}
       {companion.characters.length > 0 && activeCharMention && (
-        <section className="rounded-[18px] border border-[#9a743b]/18 dark:border-[#d4b47b]/18 bg-[#faf7f2]/92 dark:bg-[#191613]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
+        <section className="rounded-[18px] border border-[#5948ca]/18 dark:border-[#b7b0ff]/18 bg-[#f6f7fc]/92 dark:bg-[#141c31]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
           <SectionHeading
-            icon={User}
+            icon={UsersRound}
             eyebrow={
               locale === "ml"
                 ? `പേരുകളുടെ വിവരം (${companion.characters.length})`
                 : `Name Details (${companion.characters.length})`
             }
-            title={locale === "ml" ? "വ്യക്തികളും പേരിന്റെ അർത്ഥവും" : "People & Name Meanings"}
-            accentClass="text-[#7d5721] dark:text-[#e2c287]"
+            title={locale === "ml" ? "വ്യക്തികളും പേരിന്റെ അർത്ഥവും" : "People"}
+            accentClass="text-[#43399d] dark:text-[#b7b0ff]"
           />
 
           {/* Compact Person Selector Tabs */}
@@ -746,11 +732,12 @@ export function ChapterRightMarginPanel({
                   <button
                     key={profile.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedCharId(profile.id)}
                     className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                       isSelected
-                        ? "bg-[#9a743b] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#161310]"
-                        : "border border-[#9a743b]/18 dark:border-white/12 bg-[#f3ede2] dark:bg-white/[0.04] text-[#574f46] dark:text-[#d6cec2] hover:border-[#9a743b]/45"
+                        ? "bg-[#5948ca] text-[#f6f7fc] dark:bg-[#b7b0ff] dark:text-[#090e1d]"
+                        : "border border-[#5948ca]/18 dark:border-white/12 bg-[#eeecff] dark:bg-white/[0.04] text-[#56647e] dark:text-[#b0bed8] hover:border-[#5948ca]/45"
                     }`}
                   >
                     {locale === "ml" ? profile.nameMl : profile.nameEn}
@@ -761,24 +748,24 @@ export function ChapterRightMarginPanel({
           )}
 
           {/* Active Character Spotlight */}
-          <div className="rounded-xl border border-[#1b1815]/8 dark:border-white/8 bg-[#f4efe7]/80 dark:bg-white/[0.03] p-2.5 space-y-1.5">
+          <div className="reader-person rounded-xl border border-[#19223c]/8 dark:border-white/8 bg-[#eeecff]/80 dark:bg-white/[0.03] p-2.5 space-y-1.5">
             <div className="flex items-start gap-2.5">
               <img
                 src={activeCharMention.profile.imageUrl}
                 alt={activeCharMention.profile.imageAltEn}
                 referrerPolicy="no-referrer"
-                className="h-12 w-12 shrink-0 rounded-xl object-cover border border-[#1b1815]/10 dark:border-white/12 bg-[#eae3d7] dark:bg-[#26221d]"
+                className="h-12 w-12 shrink-0 rounded-xl object-cover border border-[#19223c]/10 dark:border-white/12 bg-[#eef2ff] dark:bg-[#1c2740]"
               />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <h4 className="font-display text-sm font-bold text-[#1b1815] dark:text-[#f4efe6] leading-snug">
+                <h4 className="font-display text-sm font-bold text-[#19223c] dark:text-[#eef2ff] leading-snug">
                   {locale === "ml"
                     ? activeCharMention.profile.nameMl
                     : activeCharMention.profile.nameEn}
                 </h4>
-                <p className="text-[11px] font-medium text-[#7d5721] dark:text-[#e2c287] break-words leading-snug">
+                <p className="text-[11px] font-medium text-[#43399d] dark:text-[#b7b0ff] break-words leading-snug">
                   {activeCharMention.profile.originalName}
                 </p>
-                <p className="text-[11px] text-[#574f46] dark:text-[#b5aba0] leading-snug">
+                <p className="text-[11px] text-[#56647e] dark:text-[#b0bed8] leading-snug">
                   {locale === "ml"
                     ? activeCharMention.profile.titleRoleMl
                     : activeCharMention.profile.titleRoleEn}
@@ -787,7 +774,7 @@ export function ChapterRightMarginPanel({
             </div>
 
             <p className="text-xs text-[#2d2721] dark:text-[#e6dfd4] leading-relaxed">
-              <span className="font-semibold text-[#7d5721] dark:text-[#e2c287]">
+              <span className="font-semibold text-[#43399d] dark:text-[#b7b0ff]">
                 {locale === "ml" ? "പേരിന്റെ അർത്ഥം: " : "Name Meaning: "}
               </span>
               {locale === "ml"
@@ -811,14 +798,14 @@ export function ChapterRightMarginPanel({
                         animate={chipMotion.animate}
                         transition={chipMotion.transition}
                         onClick={() => onJumpToVerse(vNum)}
-                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold border border-[#9a743b]/22 bg-[#faf4e8] dark:bg-[#262018] hover:border-[#9a743b] cursor-pointer ${bookTheme.verseNumClass}`}
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold border border-[#5948ca]/22 bg-[#eeecff] dark:bg-[#2a2851] hover:border-[#5948ca] cursor-pointer ${bookTheme.verseNumClass}`}
                       >
                         v.{vNum}
                       </motion.button>
                     );
                   })
                 ) : activeCharMention.isBookContext ? (
-                  <span className="text-[10px] text-[#6b6257] dark:text-[#a99f92]">
+                  <span className="text-[10px] text-[#56647e] dark:text-[#b0bed8]">
                     {locale === "ml" ? "പുസ്തകത്തിലെ പ്രധാന വ്യക്തി" : "Key Book Figure"}
                   </span>
                 ) : null}
@@ -826,7 +813,7 @@ export function ChapterRightMarginPanel({
               <button
                 type="button"
                 onClick={() => onOpenCharacterProfile(activeCharMention.profile.id)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>{locale === "ml" ? "പ്രൊഫൈൽ" : "Open Profile"}</span>
                 <ArrowUpRight className="h-3 w-3" />
@@ -842,7 +829,7 @@ export function ChapterRightMarginPanel({
           <SectionHeading
             icon={MapPin}
             eyebrow={locale === "ml" ? "സ്ഥലങ്ങളും ഭൂപടവും" : "Places & Map"}
-            title={locale === "ml" ? "ഭൂമിശാസ്ത്ര പശ്ചാത്തലം" : "Biblical Geography"}
+            title={locale === "ml" ? "ഭൂമിശാസ്ത്ര പശ്ചാത്തലം" : "Places"}
             accentClass="text-[#26513c] dark:text-[#88cca8]"
           />
 
@@ -863,10 +850,11 @@ export function ChapterRightMarginPanel({
                   <button
                     key={place.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedPlaceId(place.id)}
                     className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? "bg-[#26513c] text-[#faf7f2] dark:bg-[#7ec49f] dark:text-[#111915]"
+                        ? "bg-[#26513c] text-[#f6f7fc] dark:bg-[#7ec49f] dark:text-[#111915]"
                         : "border border-[#2e5a44]/18 dark:border-white/12 bg-white/60 dark:bg-white/[0.04] text-[#26513c] dark:text-[#a3c9a8] hover:border-[#2e5a44]/45"
                     }`}
                   >
@@ -881,7 +869,7 @@ export function ChapterRightMarginPanel({
           <div className="rounded-xl border border-[#2e5a44]/14 dark:border-[#7ec49f]/14 bg-white/75 dark:bg-white/[0.03] p-2.5 space-y-1.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="font-display text-sm font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                <h4 className="font-display text-sm font-bold text-[#19223c] dark:text-[#eef2ff]">
                   {locale === "ml"
                     ? activePlaceMention.place.ancientNameMl
                     : activePlaceMention.place.ancientNameEn}
@@ -911,13 +899,13 @@ export function ChapterRightMarginPanel({
               })()}
             </div>
 
-            <p className="text-xs text-[#3b342d] dark:text-[#d6cec2] leading-relaxed">
+            <p className="text-xs text-[#3b342d] dark:text-[#b0bed8] leading-relaxed">
               {locale === "ml"
                 ? activePlaceMention.place.contextMl
                 : activePlaceMention.place.contextEn}
             </p>
-            <p className="text-[11px] text-[#574f46] dark:text-[#a99f92] leading-relaxed line-clamp-2">
-              <span className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+            <p className="text-[11px] text-[#56647e] dark:text-[#b0bed8] leading-relaxed line-clamp-2">
+              <span className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
                 {locale === "ml" ? "പുരാവസ്തു: " : "Archaeology: "}
               </span>
               {locale === "ml"
@@ -937,7 +925,7 @@ export function ChapterRightMarginPanel({
                 <button
                   type="button"
                   onClick={() => onOpenAtlasPlace(activePlaceMention.place.id)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#26513c] dark:bg-[#7ec49f] px-3 py-1 text-[11px] font-semibold text-[#faf7f2] dark:text-[#111915] hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#26513c] dark:bg-[#7ec49f] px-3 py-1 text-[11px] font-semibold text-[#f6f7fc] dark:text-[#111915] hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Navigation className="h-3 w-3" aria-hidden="true" />
                   <span>{locale === "ml" ? "അറ്റ്ലസിൽ തുറക്കുക" : "Open Atlas"}</span>
@@ -952,9 +940,9 @@ export function ChapterRightMarginPanel({
       <section className="rounded-[18px] border border-[#295173]/18 dark:border-[#85b2d9]/18 bg-[#f3f6fa]/92 dark:bg-[#141a21]/92 p-3 shadow-[0_12px_28px_-22px_rgba(27,24,21,0.2)] space-y-2">
         <div className="flex items-start justify-between gap-2">
           <SectionHeading
-            icon={GitBranch}
+            icon={Waypoints}
             eyebrow={locale === "ml" ? "ബന്ധപ്പെട്ട വാക്യങ്ങൾ" : "Linking Verses"}
-            title={locale === "ml" ? "തിരുവെഴുത്ത് ബന്ധങ്ങൾ" : "Cross-References"}
+            title={locale === "ml" ? "തിരുവെഴുത്ത് ബന്ധങ്ങൾ" : "Cross-references"}
             accentClass="text-[#224869] dark:text-[#8ebae0]"
           />
           <button
@@ -1004,7 +992,7 @@ export function ChapterRightMarginPanel({
                         animate={badgeMotion.animate}
                         transition={badgeMotion.transition}
                         onClick={() => onJumpToVerse(link.sourceVerse!)}
-                        className="font-mono-tabular text-[10px] font-semibold text-[#574f46] dark:text-[#b5aba0] hover:text-[#224869] dark:hover:text-[#8ebae0] cursor-pointer"
+                        className="font-mono-tabular text-[10px] font-semibold text-[#56647e] dark:text-[#b0bed8] hover:text-[#224869] dark:hover:text-[#8ebae0] cursor-pointer"
                       >
                         {locale === "ml" ? `വാ. ${link.sourceVerse}` : `v.${link.sourceVerse}`}
                       </motion.button>
@@ -1028,7 +1016,7 @@ export function ChapterRightMarginPanel({
                     <ArrowUpRight className="h-3.5 w-3.5 text-[#224869] dark:text-[#8ebae0] shrink-0" />
                   </button>
 
-                  <p className="text-[11px] text-[#4d453d] dark:text-[#c7bfb4] leading-relaxed">
+                  <p className="text-[11px] text-[#4d453d] dark:text-[#b0bed8] leading-relaxed">
                     {locale === "ml" ? link.explanationMl : link.explanationEn}
                   </p>
                 </motion.div>
@@ -1036,7 +1024,7 @@ export function ChapterRightMarginPanel({
             })}
           </div>
         ) : (
-          <p className="text-xs text-[#574f46] dark:text-[#a99f92] leading-relaxed">
+          <p className="text-xs text-[#56647e] dark:text-[#b0bed8] leading-relaxed">
             {locale === "ml"
               ? "മറ്റ് പുസ്തകങ്ങളുമായുള്ള വാക്യബന്ധങ്ങൾ കാണാൻ ‘എല്ലാം’ ക്ലിക്ക് ചെയ്യുക."
               : "Open Explore All to trace thematic and Old/New Testament links across Scripture."}

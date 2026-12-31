@@ -1,3 +1,4 @@
+import { Monitor as DisplayIcon, Piano as StageIcon, LibraryBig as LibraryIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -269,7 +270,7 @@ export function SongsSettingsDrawer({
             animate={{ x: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex h-full w-full max-w-md flex-col overflow-hidden border-l border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-2xl"
+            className="song-settings relative z-10 flex h-full w-full max-w-md flex-col overflow-hidden border-l border-[#1E3A5F]/14 dark:border-[#93C5FD]/14 bg-[#FAFBFD] dark:bg-[#0D1829] shadow-2xl"
           >
             {/* Fixed Drawer Header + Sub-Tab Navigation */}
             <div className="shrink-0 z-20 border-b border-[#1E3A5F]/10 dark:border-[#93C5FD]/12 bg-[#FAFBFD] dark:bg-[#0D1829] px-5 pt-4 pb-3 space-y-3">
@@ -315,7 +316,7 @@ export function SongsSettingsDrawer({
                           : "text-[#445D7E] dark:text-[#9DB6D8] hover:text-[#0F213A] dark:hover:text-white"
                       }`}
                     >
-                      {isMl ? tab.labelMl : tab.labelEn}
+                      {tab.id === "display" ? <DisplayIcon/> : tab.id === "stage" ? <StageIcon/> : <LibraryIcon/>} {isMl ? tab.labelMl : tab.labelEn}
                     </button>
                   );
                 })}

@@ -1,3 +1,8 @@
+import { ChapterNotebook } from "./reader/ChapterNotebook";
+
+import "./reader/reader.css";
+import galilee from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
+import hills from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { CanonBook, Locale, ThemeMode, VerseEntry } from "../types/bible";
@@ -126,22 +131,32 @@ import {
   ChevronRight,
   Columns2,
   Copy,
-  GitBranch,
+  Waypoints,
+  Globe,
   GraduationCap,
   Image as ImageIcon,
   Languages,
   Layers,
   Loader2,
   MapPin,
-  Monitor,
+  BookOpenText, Headphones, Type, NotebookPen, ArrowUpRight, Square,
+  Plus, Minus, StretchHorizontal, PanelRightOpen, AudioLines, Ellipsis,
+  Projector,
+  Moon,
+  Palette,
+  Printer,
   Scale,
-  StickyNote,
+  Search,
+  SlidersHorizontal,
+  NotebookText,
+  Sun,
   Upload,
   User,
   Volume2,
   X,
 } from "lucide-react";
-import { BibleReaderHeader } from "./reader/BibleReaderHeader";
+import { BibleVerseSearchPanel } from "./BibleVerseSearchPanel";
+import { ReaderColorControls } from "./reader/ReaderColorControls";
 import { buildChapterCompanion } from "../lib/chapter-companion";
 import { ChapterLeftMarginPanel, ChapterRightMarginPanel } from "./ChapterSidePanels";
 import {
@@ -319,6 +334,11 @@ export function BibleReaderView({
   const [showVerseSearch, setShowVerseSearch] = useState(false);
   const [verseSearchQuery, setVerseSearchQuery] = useState("");
   const [distractionFree, setDistractionFree] = useState(true);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [showColorPanel, setShowColorPanel] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(() => new URLSearchParams(window.location.search).get("panel") === "notes");
+  const notesRef = useRef<HTMLDialogElement>(null);
+  const [wideScreen, setWideScreen] = useState(() => window.matchMedia("(min-width: 1200px)").matches);
   const [showSideNotes, setShowSideNotes] = useState(true);
   const [showPassageVisuals, setShowPassageVisuals] = useState(true);
   const [activeSceneModal, setActiveSceneModal] = useState<PassageScene | null>(null);
@@ -485,7 +505,15 @@ export function BibleReaderView({
   }, []);
 
   const resolvedReaderColors = useMemo(
-    () => resolveReaderColors(readerAppearance, theme),
+    () => {
+      const colors = resolveReaderColors(readerAppearance, theme);
+      if (readerAppearance.presetId !== "auto") return colors;
+      return {...colors,
+        backgroundColor: theme === "dark" ? "#141c31" : "#ffffff",
+        textColor: theme === "dark" ? "#eef2ff" : "#19223c",
+        borderColor: theme === "dark" ? "#28324c" : "#e1e6f2",
+      };
+    },
     [readerAppearance, theme]
   );
   const hasCustomReaderColors = readerAppearance.presetId !== "auto";
@@ -516,6 +544,7 @@ export function BibleReaderView({
   );
 
   const overlayOpen =
+    studyOpen || quickOpen || showColorPanel ||
     showBookPicker ||
     showVersionsSheet ||
     showAudioSheet ||
@@ -602,7 +631,7 @@ export function BibleReaderView({
       ) {
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.key === "ArrowLeft" && prevChapterTarget) {
         e.preventDefault();
         onChangeLocation(prevChapterTarget.book.slug, prevChapterTarget.chapter);
@@ -1459,8 +1488,8 @@ export function BibleReaderView({
           className={`inline cursor-pointer rounded-[3px] px-0.5 -mx-0.5 text-inherit underline decoration-dotted decoration-current/35 underline-offset-[4px] transition-colors hover:decoration-solid focus-visible:outline-none focus-visible:decoration-solid ${
             isChar
               ? resolvedReaderColors.isDarkSurface
-                ? "hover:decoration-[#e0be80] hover:text-[#e0be80] hover:bg-[#d4b47b]/14 focus-visible:text-[#e0be80] focus-visible:bg-[#d4b47b]/14"
-                : "hover:decoration-[#9a743b] hover:text-[#7a5422] hover:bg-[#9a743b]/10 focus-visible:text-[#7a5422] focus-visible:bg-[#9a743b]/10"
+                ? "hover:decoration-[#e0be80] hover:text-[#e0be80] hover:bg-[#b7b0ff]/14 focus-visible:text-[#e0be80] focus-visible:bg-[#b7b0ff]/14"
+                : "hover:decoration-[#5948ca] hover:text-[#7a5422] hover:bg-[#5948ca]/10 focus-visible:text-[#7a5422] focus-visible:bg-[#5948ca]/10"
               : resolvedReaderColors.isDarkSurface
                 ? "hover:decoration-[#a3c9a8] hover:text-[#a3c9a8] hover:bg-[#a3c9a8]/14 focus-visible:text-[#a3c9a8] focus-visible:bg-[#a3c9a8]/14"
                 : "hover:decoration-[#4f6f52] hover:text-[#3a5a40] hover:bg-[#4f6f52]/10 focus-visible:text-[#3a5a40] focus-visible:bg-[#4f6f52]/10"
@@ -2554,125 +2583,69 @@ export function BibleReaderView({
 
   const nativeBookDisplayName = useNativeMl ? currentBook.nameMl : currentBook.nameEn;
 
-  return (
-    <div
-      className="transition-colors duration-300"
-      style={
-        hasCustomReaderColors
-          ? { backgroundColor: resolvedReaderColors.backgroundColor }
-          : undefined
-      }
-    >
-      {/* Unified Sticky Bible Header (Chapter Folio Identity + Reader Workspace Controls) */}
-      <BibleReaderHeader
-        locale={locale}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
-        chromeHidden={chromeHidden}
-        currentBook={currentBook}
-        chapter={chapter}
-        nativeBookDisplayName={nativeBookDisplayName}
-        bookTheme={bookTheme}
-        chapterHeaderStyle={readerSettings.chapterHeaderStyle}
-        showChapterProgress={readerSettings.showChapterProgress}
-        verseCount={verseNumbers.length}
-        hasPrevChapter={Boolean(prevChapterTarget)}
-        hasNextChapter={Boolean(nextChapterTarget)}
-        onNavigateAdjacent={handleNavigateAdjacent}
-        onOpenBookPicker={() => openPickerAt("book")}
-        showVerseSearch={showVerseSearch}
-        verseSearchQuery={verseSearchQuery}
-        onVerseSearchQueryChange={setVerseSearchQuery}
-        onToggleVerseSearch={() => {
-          setShowVerseSearch((s) => !s);
-          setShowSettings(false);
-          setShowBookPicker(false);
-          setShowVersionsSheet(false);
-        }}
-        onOpenBibleRefFromSearch={(slug, ch, v) => {
-          onChangeLocation(slug, ch, v);
-          setShowVerseSearch(false);
-        }}
-        onOpenStudyMentor={(vKeys, transId) => {
-          onOpenStudyMentor(vKeys, transId);
-          setShowVerseSearch(false);
-        }}
-        primaryId={primaryId}
-        primaryMeta={primaryMeta}
-        onSelectPrimaryId={(nextId) => {
-          setPrimaryId(nextId);
-          if (compareId === nextId) setCompareId(null);
-        }}
-        compareId={compareId}
-        onToggleCompare={() =>
-          setCompareId((c) => (c ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal"))
-        }
-        onSelectCompareId={(id) => setCompareId(id)}
-        compareLabel={copy.compare}
-        stopCompareLabel={copy.stopCompare}
-        showSettings={showSettings}
-        fontSize={fontSize}
-        hasCustomReaderColors={hasCustomReaderColors}
-        blueLightWarmth={readerSettings.blueLightWarmth}
-        onToggleSettings={() => {
-          setSettingsTab("appearance");
-          setShowSettings((s) => !s);
-          setShowVerseSearch(false);
-          setShowBookPicker(false);
-          setShowVersionsSheet(false);
-        }}
-        onOpenVersionsSheet={() => {
-          setShowVersionsSheet(true);
-          setShowSettings(false);
-          setShowVerseSearch(false);
-          setShowBookPicker(false);
-        }}
-        distractionFree={distractionFree}
-        onToggleDistractionFree={() => setDistractionFree((d) => !d)}
-        distractionFreeLabel={copy.distractionFree}
-        exitFullscreenLabel={copy.exitFullscreen}
-        showSideNotes={showSideNotes}
-        onToggleSideNotes={() => setShowSideNotes((s) => !s)}
-        onJumpToStudyNotes={() => {
-          document.getElementById("chapter-study-margins")?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }}
-        studyMentorLabel={copy.studyMentor}
-        oldTestamentLabel={copy.oldTestament}
-        newTestamentLabel={copy.newTestament}
-      />
+  const ml = locale === "ml";
+  const secondaryCode = TRANSLATIONS.find(t => t.id === compareId)?.code;
+  const [recentHits,setRecentHits]=useState<{slug:string,ch:number,v?:number,query:string}[]>(()=>JSON.parse(localStorage.getItem("reader.recentHits")||"[]"));
+  const [pinnedChapters,setPinnedChapters]=useState<string[]>(()=>JSON.parse(localStorage.getItem("reader.chapterPins") || "[]"));
+  const notesLabel = ml ? "പഠന കുറിപ്പുകൾ" : "Study notes";
+  const moreLabel = ml ? "കൂടുതൽ ഓപ്ഷനുകൾ" : "More reading options";
+  const hasRails = showSideNotes && distractionFree && !compareId && wideScreen;
+  const minimalHeader = readerSettings.chapterHeaderStyle === "minimal";
 
-      {/* Main Scripture Reading Canvas + Flanking Study Margins */}
-      <article
-        onTouchStart={handleTouchStartSwipe}
-        onTouchEnd={handleTouchEndSwipe}
-        className={`mx-auto px-3 sm:px-5 lg:px-6 pt-3 sm:pt-3.5 pb-36 md:pb-8 transition-all ${
-          showSideNotes && distractionFree && activeIds.length === 1
-            ? "max-w-[1440px]"
-            : distractionFree && activeIds.length === 1
-              ? typographyTokens.columnMaxWidthClass
-              : "max-w-[1360px]"
-        }`}
-      >
-        <div
-          className={
-            showSideNotes && distractionFree && activeIds.length === 1 && verseNumbers.length > 0
-              ? "grid grid-cols-1 xl:grid-cols-[264px_minmax(0,1fr)_288px] xl:items-start xl:gap-4"
-              : ""
-          }
-        >
-          {/* Left Margin Rail (Main Points, Book Context, Original Words, Measures & Patterns) */}
-          {showSideNotes && verseNumbers.length > 0 && distractionFree && activeIds.length === 1 && (
-            <div className="hidden xl:block xl:sticky xl:top-[128px] xl:max-h-[calc(100vh-140px)] xl:overflow-y-auto no-scrollbar pr-0.5">
-              <ChapterLeftMarginPanel
+  function closeNotebook() {
+    const draft = notesRef.current?.querySelector<HTMLTextAreaElement>(".chapter-journal textarea");
+    if (draft?.value.trim() && !window.confirm(ml ? "കരട് സൂക്ഷിച്ച് അടയ്ക്കണോ?" : "Close and keep your draft on this device?")) return;
+    setStudyOpen(false);
+  }
+
+  function clearTools() {
+    setShowColorPanel(false);
+    setQuickOpen(false);
+    setShowVerseSearch(false);
+  }
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1200px)");
+    const syncWidth = () => setWideScreen(query.matches);
+    query.addEventListener("change", syncWidth);
+    return () => query.removeEventListener("change", syncWidth);
+  }, []);
+
+  useEffect(() => {
+    if (!studyOpen) return;
+    const dialog = notesRef.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      document.body.style.overflow = overflow;
+    };
+  }, [studyOpen]);
+
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (quickOpen || showColorPanel || showVerseSearch) clearTools();
+      else if (!overlayOpen && !showImageStudio) setSelectedVerses([]);
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [quickOpen, showColorPanel, showVerseSearch, overlayOpen, showImageStudio]);
+
+  function selectWithKeyboard(event: React.KeyboardEvent, verse: number) {
+    if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    toggleVerse(verse);
+  }
+
+  const outline = (<ChapterLeftMarginPanel key={currentBook.slug + chapter}
                 locale={locale}
                 book={currentBook}
                 chapter={chapter}
                 bookTheme={bookTheme}
                 companion={companionData}
-                onJumpToVerse={jumpToChapterVerse}
+                onJumpToVerse={verse => {setStudyOpen(false);jumpToChapterVerse(verse);}}
                 onOpenOriginalLang={onOpenOriginalLang}
                 onOpenMeasurementProfile={(unitId) =>
                   onOpenMeasurementProfile?.(unitId, {
@@ -2682,18 +2655,204 @@ export function BibleReaderView({
                   })
                 }
                 onOpenPatterns={onOpenPatterns}
-              />
-            </div>
-          )}
+              />);
+  const context = (<ChapterRightMarginPanel
+                locale={locale}
+                book={currentBook}
+                chapter={chapter}
+                bookTheme={bookTheme}
+                companion={companionData}
+                onJumpToVerse={verse => {setStudyOpen(false);jumpToChapterVerse(verse);}}
+                onJumpToPassage={(targetSlug, targetCh, targetV) => {setStudyOpen(false);onChangeLocation(targetSlug, targetCh, targetV);}}
+                onOpenCharacterProfile={onOpenCharacterProfile}
+                onOpenPlaceProfile={onOpenPlaceProfile}
+                onOpenAtlasPlace={onOpenAtlasPlace}
+                onOpenCrossRefs={onOpenCrossRefs}
+              />);
 
-          {/* Center Reading Column */}
-          <div
-            className={`min-w-0 ${
-              showSideNotes && distractionFree && activeIds.length === 1
-                ? `${typographyTokens.columnMaxWidthClass} mx-auto w-full`
-                : ""
-            }`}
-          >
+  return (
+    <div className="ark-reader" lang={locale} data-custom={hasCustomReaderColors}>
+      <div data-testid="reader-top-toolbar" className="reader-toolbar no-print" data-hidden={chromeHidden}>
+        <div className="reader-row">
+          <button className="chapter-pin" title="Bookmark chapter" aria-pressed={pinnedChapters.includes(currentBook.id+"."+chapter)}
+            onClick={() => {
+              const key=currentBook.id+"."+chapter;
+              const next=pinnedChapters.includes(key)?pinnedChapters.filter(k=>k!==key):[...pinnedChapters,key];
+              localStorage.setItem("reader.chapterPins",JSON.stringify(next));
+              setPinnedChapters(next);
+            }}><NotebookText/>{chapter} / {currentBook.chapterCount}</button>
+          <div className="reader-location">
+            <button disabled={!prevChapterTarget} onClick={() => handleNavigateAdjacent(-1)}
+              aria-label={ml ? "മുൻ അധ്യായം" : "Previous chapter"}><ChevronLeft/></button>
+            <button onClick={() => openPickerAt("book")} aria-label={ml ? "പുസ്തകവും അധ്യായവും തിരഞ്ഞെടുക്കുക" : "Select Bible book and chapter"}>
+              <BookOpenText/><span>{nativeBookDisplayName} {chapter}</span><ChevronDown/>
+            </button>
+            <button disabled={!nextChapterTarget} onClick={() => handleNavigateAdjacent(1)}
+              aria-label={ml ? "അടുത്ത അധ്യായം" : "Next chapter"}><ChevronRight/></button>
+          </div>
+          <button className="reader-version" data-testid="reader-version-pill-btn" title={primaryMeta.fullName}
+            aria-label={ml ? "ബൈബിൾ പതിപ്പ് മാറ്റുക" : "Change Bible version"}
+            onClick={() => {clearTools(); setShowVersionsSheet(true);}}>
+            <Languages/><strong>{primaryMeta.code}{secondaryCode && " + " + secondaryCode}</strong><ChevronDown/>
+          </button>
+          <div className="reader-tools">
+            <button aria-pressed={!compareId && !showVerseSearch && !studyOpen && !quickOpen && !showSettings && !speaking}
+              onClick={()=>{clearTools();setCompareId(null);setShowSideNotes(false);setDistractionFree(true)}}><BookOpenText/><span>{ml?"വായന":"Read"}</span></button>
+            <button data-testid="reader-header-audio-btn" aria-label={speaking ? (ml ? "നിർത്തുക" : "Stop reading") : copy.audioListen}
+              className="reader-listen" onClick={handleToggleSpeech} aria-pressed={speaking}>
+              {audioLoading ? <Loader2 className="animate-spin"/> : speaking ? <Square/> : <Headphones/>}
+              <span>{speaking ? (ml ? "നിർത്തുക" : "Stop") : ml ? "കേൾക്കുക" : "Listen"}</span>
+            </button>
+            <button data-testid="bible-reader-search-btn" aria-label={ml ? "വാക്യം തിരയുക" : "Search Bible verses"}
+              title={ml ? "തിരയുക" : "Search Bible verses"} aria-expanded={showVerseSearch}
+              onClick={() => {clearTools(); setShowVerseSearch(!showVerseSearch);}}>
+              {showVerseSearch ? <X/> : <Search/>}<span>{ml ? "തിരയുക" : "Search"}</span>
+            </button>
+            <button aria-pressed={!!compareId} aria-label={compareId ? copy.stopCompare : copy.compare}
+              title={compareId ? copy.stopCompare : copy.compare}
+              onClick={() => {clearTools(); setCompareId(compareId ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal");}}>
+              <Columns2/><span>{ml ? "താരതമ്യം" : "Compare"}</span>
+            </button>
+            <button className="reader-notes" title={notesLabel} aria-label={notesLabel} aria-haspopup="dialog"
+              onClick={() => {
+                clearTools();
+                setStudyOpen(true);
+              }}>
+              <NotebookPen/><span>{ml ? "കുറിപ്പുകൾ" : "Study notes"}</span>
+            </button>
+            <button data-testid="reader-display-settings-btn" aria-label={copy.settings} title={copy.settings}
+              onClick={() => {clearTools(); setSettingsTab("appearance"); setShowSettings(true);}}>
+              <Type/><span>{ml ? "ക്രമീകരണം" : "Display"}</span>
+            </button>
+            <button aria-expanded={quickOpen || showColorPanel} aria-label={moreLabel} title={moreLabel}
+              onClick={() => {clearTools();setQuickOpen(!quickOpen && !showColorPanel);}}><Ellipsis/><span>{ml ? "കൂടുതൽ" : "More"}</span></button>
+          </div>
+        </div>
+        {quickOpen && <div className="reader-quick">
+          <button onClick={()=>{clearTools();setSettingsTab("appearance");setShowSettings(true)}}><Type/>{ml?"ദൃശ്യം":"Display settings"}</button>
+          <button aria-pressed={showSideNotes} onClick={()=>setShowSideNotes(!showSideNotes)}><PanelRightOpen/>{ml?"സൈഡ് പാനലുകൾ":"Study rails"}</button>
+          {pinnedChapters.map(key=>{
+            const [id,c]=key.split(".");
+            const book=CANON_66.find(b=>b.id===id);
+            return book && <button key={key} onClick={()=>{clearTools();onChangeLocation(book.slug,Number(c))}}>★ {ml?book.nameMl:book.nameEn} {c}</button>
+          })}
+          <div>
+            <button aria-label={ml ? "അക്ഷരം ചെറുതാക്കുക" : "Smaller text"} disabled={fontSize <= 14}
+              onClick={() => updateReaderSettings({fontSize:fontSize-1})}><Minus/></button>
+            <output>{fontSize} px</output>
+            <button aria-label={ml ? "അക്ഷരം വലുതാക്കുക" : "Larger text"} disabled={fontSize >= 32}
+              onClick={() => updateReaderSettings({fontSize:fontSize+1})}><Plus/></button>
+          </div>
+          <button data-testid="reader-color-btn" onClick={() => {clearTools();setShowColorPanel(true);}}>
+            <Palette/>{ml ? "നിറങ്ങൾ" : "Colors"}
+          </button>
+          <button onClick={() => {clearTools();setShowAudioSheet(true);}}><AudioLines/>{ml ? "ഓഡിയോ" : "Audio player"}</button>
+          <button className="reader-wide" aria-pressed={!distractionFree} onClick={() => setDistractionFree(!distractionFree)}>
+            <StretchHorizontal/>{ml ? "വീതി കൂട്ടുക" : "Wide page"}
+          </button>
+          <button onClick={() => {clearTools();window.print();}}><Printer/>{ml ? "പ്രിന്റ്" : "Print"}</button>
+        </div>}
+        {/* Inline Full-Bible + Manglish Verse Search Drawer */}
+        <AnimatePresence>
+          {showVerseSearch && (
+            <motion.div
+              data-testid="bible-reader-search-drawer"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden border-t border-black/10 dark:border-white/12 bg-white/98 dark:bg-[#090e1d]/98 px-3 sm:px-5 lg:px-6"
+            >
+              <div className="mx-auto max-w-[1280px] py-3.5">
+                {!verseSearchQuery && recentHits.length>0 && <div className="reader-quick">{recentHits.map(hit=><div key={hit.slug+hit.ch+"."+hit.v}>
+                  <button onClick={()=>setVerseSearchQuery(hit.query)}><Search/>{hit.query}</button>
+                  <button onClick={()=>{clearTools();onChangeLocation(hit.slug,hit.ch,hit.v)}}>{hit.slug} {hit.ch}:{hit.v}</button>
+                </div>)}</div>}
+                <BibleVerseSearchPanel
+                  locale={locale}
+                  query={verseSearchQuery}
+                  onQueryChange={setVerseSearchQuery}
+                  onOpenBibleRef={(slug, ch, v) => {
+                    const hits=[{slug,ch,v,query:verseSearchQuery},...recentHits.filter(h=>h.slug!==slug||h.ch!==ch||h.v!==v)].slice(0,5);
+                    setRecentHits(hits);localStorage.setItem("reader.recentHits",JSON.stringify(hits));
+                    onChangeLocation(slug, ch, v);
+                    setShowVerseSearch(false);
+                  }}
+                  onOpenStudyMentor={(vKey) => {
+                    onOpenStudyMentor([vKey], primaryId);
+                    setShowVerseSearch(false);
+                  }}
+                  compact
+                  autoFocus
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Background & Font Color Quick Bar */}
+        <AnimatePresence>
+          {showColorPanel && (
+            <motion.div
+              data-testid="reader-color-drawer"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden border-t border-black/10 dark:border-white/12 bg-white/98 dark:bg-[#090e1d]/98 px-3 sm:px-5 lg:px-6"
+            >
+              <div className="mx-auto max-w-[1440px] py-3 space-y-2">
+                <ReaderColorControls
+                  locale={locale}
+                  deviceTheme={theme}
+                  value={readerAppearance}
+                  onChange={setReaderAppearance}
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowColorPanel(false);
+                      setSettingsTab("appearance");
+                      setShowSettings(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
+                  >
+                    <span>
+                      {locale === "ml"
+                        ? "കൂടുതൽ വായനാ ക്രമീകരണങ്ങൾ തുറക്കുക →"
+                        : "All reading settings →"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+      </div>
+
+      <article onTouchStart={handleTouchStartSwipe} onTouchEnd={handleTouchEndSwipe}
+        className="reader-workspace" data-rails={hasRails}>
+        {hasRails && <div className="reader-rail no-print">{outline}</div>}
+        <div className={"reader-page " + (distractionFree && !compareId && !hasRails ? typographyTokens.columnMaxWidthClass : "")}>
+            <header key={currentBook.id + "-" + chapter} className="reader-hero" data-minimal={minimalHeader}
+              data-testid={minimalHeader ? "bible-chapter-header-minimal" : "bible-chapter-header-rich"}>
+              {!minimalHeader && <img alt="" src={currentBook.testament === "OT" ? hills : galilee} fetchPriority="high"/>}
+              <div>
+                {!minimalHeader && <p>{currentBook.testament === "OT" ? copy.oldTestament : copy.newTestament} · {ml ? bookTheme.labelMl : bookTheme.labelEn}</p>}
+                <h1>{nativeBookDisplayName} {chapter}</h1>
+                {!minimalHeader && <div className="reader-meta">
+                  <span>{ml ? "അധ്യായം" : "Chapter"} {chapter} / {currentBook.chapterCount}</span>
+                  {verseNumbers.length > 0 && <span>{verseNumbers.length} {ml ? "വാക്യങ്ങൾ" : "verses"}</span>}
+                </div>}
+              </div>
+              <button className="no-print" onClick={() => onOpenStudyMentor([currentBook.id + "." + chapter + ".1"], primaryId)}>
+                <NotebookPen/>{ml ? "പഠിക്കുക" : "Study Mentor"}<ArrowUpRight/>
+              </button>
+              {!minimalHeader && readerSettings.showChapterProgress && <i aria-hidden="true" style={{width: (100*chapter/currentBook.chapterCount)+"%"}}/>}
+            </header>
+
         {verseNumbers.length > 0 && chapterScenes.length > 0 && (
           <ChapterVisualBanner
             locale={locale}
@@ -2723,21 +2882,21 @@ export function BibleReaderView({
           primaryMeta.requiresLicenseOrImport || metaByTrans[primaryId]?.requiresLicenseOrImport ? (
             <div
               data-testid="licensed-edition-notice"
-              className="rounded-[22px] border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-white dark:bg-[#141210] p-6 sm:p-8 text-center space-y-4 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.12)]"
+              className="rounded-[22px] border border-[#5948ca]/30 dark:border-[#b7b0ff]/30 bg-white dark:bg-[#090e1d] p-6 sm:p-8 text-center space-y-4 shadow-[0_14px_38px_-24px_rgba(0,0,0,0.12)]"
             >
-              <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#f5ecdc] dark:bg-[#261f16] text-[#9a743b] dark:text-[#d4b47b]">
+              <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#eeecff] dark:bg-[#2a2851] text-[#5948ca] dark:text-[#b7b0ff]">
                 <BookOpen className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="space-y-1.5 max-w-xl mx-auto">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#5948ca] dark:text-[#b7b0ff]">
                   {primaryMeta.code} · {primaryMeta.licenseType}
                 </p>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#19223c] dark:text-[#eef2ff]">
                   {locale === "ml"
                     ? "ബി.എസ്.ഐ. മലയാളം സ്റ്റാൻഡേർഡ് വേർഷൻ (BSI-MSV)"
                     : "Bible Society of India — Malayalam Standard Version"}
                 </h2>
-                <p className="text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                <p className="text-sm text-[#56647e] dark:text-[#b0bed8] leading-relaxed">
                   {locale === "ml"
                     ? "BSI മലയാളം സ്റ്റാൻഡേർഡ് വേർഷൻ ബൈബിൾ പകർപ്പവകാശ സംരക്ഷിതമായതിനാൽ (© The Bible Society of India) അതിന്റെ പാഠം അനുമതിയില്ലാതെ ഉൾപ്പെടുത്താൻ കഴിയില്ല. അംഗീകൃത API.Bible / BSI ലൈസൻസ് വഴിയോ നിങ്ങളുടെ സ്വന്തം JSON / USFM ഫയൽ ഇംപോർട്ട് ചെയ്തോ ഇത് വായിക്കാം."
                     : "The Bible Society of India's Malayalam Standard Version is copyrighted (© The Bible Society of India) and cannot be bundled without a BSI / API.Bible license. Connect a server-side API.Bible license key or import your own licensed JSON / USFM file to read it offline."}
@@ -2745,13 +2904,13 @@ export function BibleReaderView({
               </div>
 
               {importStatus && (
-                <p className="text-xs font-medium text-[#9a743b] dark:text-[#d4b47b]">
+                <p className="text-xs font-medium text-[#5948ca] dark:text-[#b7b0ff]">
                   {importStatus}
                 </p>
               )}
 
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                <label className="inline-flex items-center gap-2 rounded-full bg-[#1b1815] dark:bg-[#f4efe6] px-4 py-2 text-xs font-semibold text-[#faf7f2] dark:text-[#1b1815] hover:opacity-90 cursor-pointer transition-opacity">
+                <label className="inline-flex items-center gap-2 rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#f6f7fc] dark:text-[#19223c] hover:opacity-90 cursor-pointer transition-opacity">
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {locale === "ml"
@@ -2772,7 +2931,7 @@ export function BibleReaderView({
                     setPrimaryId("ml-sat");
                     if (compareId === "ml-sat") setCompareId(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#9a743b]/40 dark:border-[#d4b47b]/40 bg-[#f5ecdc]/70 dark:bg-[#241d15] px-4 py-2 text-xs font-semibold text-[#5b3f16] dark:text-[#e6c891] hover:border-[#9a743b] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#5948ca]/40 dark:border-[#b7b0ff]/40 bg-[#eeecff]/70 dark:bg-[#2a2851] px-4 py-2 text-xs font-semibold text-[#43399d] dark:text-[#b7b0ff] hover:border-[#5948ca] cursor-pointer transition-colors"
                 >
                   <span>
                     {locale === "ml"
@@ -2787,7 +2946,7 @@ export function BibleReaderView({
                     setPrimaryId("ml-irvmal");
                     if (compareId === "ml-irvmal") setCompareId(null);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#1b1815]/15 dark:border-white/15 px-4 py-2 text-xs font-semibold text-[#3f3830] dark:text-[#e2dad0] hover:bg-[#1b1815]/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#19223c]/15 dark:border-white/15 px-4 py-2 text-xs font-semibold text-[#3f3830] dark:text-[#e2dad0] hover:bg-[#19223c]/5 dark:hover:bg-white/10 cursor-pointer transition-colors"
                 >
                   <span>{locale === "ml" ? "IRVMAL വായിക്കുക" : "Read IRVMAL"}</span>
                 </button>
@@ -2835,7 +2994,7 @@ export function BibleReaderView({
 
             {/* Parallel Headers */}
             {activeIds.length > 1 && readerSettings.parallelLayout === "columns" && (
-              <div className="hidden md:grid grid-cols-2 gap-6 border-b border-[#1b1815]/10 dark:border-white/10 px-3 pb-2.5 mb-1.5 text-xs font-semibold uppercase tracking-[0.16em]">
+              <div className="hidden md:grid grid-cols-2 gap-6 border-b border-[#19223c]/10 dark:border-white/10 px-3 pb-2.5 mb-1.5 text-xs font-semibold uppercase tracking-[0.16em]">
                 {activeIds.map((tId, colIdx) => {
                   const meta = TRANSLATIONS.find((t) => t.id === tId);
                   return (
@@ -2843,7 +3002,7 @@ export function BibleReaderView({
                       key={tId}
                       className={
                         colIdx === 0
-                          ? "text-[#8a632b] dark:text-[#e2c287]"
+                          ? "text-[#5948ca] dark:text-[#b7b0ff]"
                           : "text-[#224869] dark:text-[#8ebae0]"
                       }
                     >
@@ -2857,8 +3016,8 @@ export function BibleReaderView({
             {compareId &&
               (versesByTrans[compareId]?.length || 0) === 0 &&
               TRANSLATIONS.find((t) => t.id === compareId)?.requiresLicenseOrImport && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#f5ecdc]/60 dark:bg-[#241d15] px-3.5 py-2.5 text-xs">
-                  <span className="text-[#5b3f16] dark:text-[#e6c891]">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#5948ca]/30 dark:border-[#b7b0ff]/30 bg-[#eeecff]/60 dark:bg-[#2a2851] px-3.5 py-2.5 text-xs">
+                  <span className="text-[#43399d] dark:text-[#b7b0ff]">
                     {locale === "ml"
                       ? "BSI-MSV പകർപ്പവകാശ സംരക്ഷിതമാണ് — ലൈസൻസ് ചെയ്ത JSON / USFM ഇംപോർട്ട് ചെയ്യുക അല്ലെങ്കിൽ ML-1910 താരതമ്യം ചെയ്യുക."
                       : "BSI-MSV requires a BSI/API.Bible license or local JSON/USFM import."}
@@ -2867,7 +3026,7 @@ export function BibleReaderView({
                     <button
                       type="button"
                       onClick={() => setCompareId("ml-sat")}
-                      className="font-semibold text-[#8a632b] dark:text-[#e2c287] underline cursor-pointer"
+                      className="font-semibold text-[#5948ca] dark:text-[#b7b0ff] underline cursor-pointer"
                     >
                       {locale === "ml" ? "ML-1910 താരതമ്യം" : "Compare ML-1910"}
                     </button>
@@ -2951,14 +3110,16 @@ export function BibleReaderView({
                           <span
                             key={vNum}
                             id={`v${vNum}`}
+                            data-verse={vNum} data-selected={isSelected} tabIndex={0}
+                            onKeyDown={event => selectWithKeyboard(event, vNum)}
                             onClick={() => toggleVerse(vNum)}
                             className={`cursor-pointer rounded px-0.5 py-0.5 transition-colors ${
                               hl ? VERSE_HIGHLIGHT_CLASS_MAP[hl] : ""
                             } ${
                               isSpoken
-                                ? "ring-2 ring-[#c7a46b]/90 bg-[#c7a46b]/18"
+                                ? "ring-2 ring-[#b7b0ff]/90 bg-[#b7b0ff]/18"
                                 : isSelected
-                                  ? "ring-1 ring-[#9a743b]/60 bg-[#9a743b]/12 dark:bg-[#c7a46b]/20"
+                                  ? "ring-1 ring-[#5948ca]/60 bg-[#5948ca]/12 dark:bg-[#b7b0ff]/20"
                                   : "hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                             }`}
                           >
@@ -2981,7 +3142,7 @@ export function BibleReaderView({
                             {showVerseNumbers && entry && !(readerSettings.showDropCap && vNum === 1) && (
                               readerSettings.verseNumbersStyle === "badge" ? (
                                 <span
-                                  className={`mr-1.5 inline-flex items-center gap-0.5 rounded border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none ${
+                                  className={`mr-1.5 inline-flex items-center gap-0.5 rounded border border-[#5948ca]/30 dark:border-[#b7b0ff]/30 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none ${
                                     surfaceMatchesDevice ? bookTheme.verseNumClass : "opacity-85"
                                   }`}
                                 >
@@ -3007,7 +3168,7 @@ export function BibleReaderView({
                               )
                             ) : null}
                             {isBookmarked && (
-                              <Bookmark className="ml-1 inline h-3.5 w-3.5 fill-[#c7a46b] text-[#9a743b] dark:text-[#d4b47b]" />
+                              <Bookmark className="ml-1 inline h-3.5 w-3.5 fill-[#b7b0ff] text-[#5948ca] dark:text-[#b7b0ff]" />
                             )}{" "}
                           </span>
                         );
@@ -3041,14 +3202,16 @@ export function BibleReaderView({
                   )}
                   <div
                     id={`v${vNum}`}
-                    onClick={() => toggleVerse(vNum)}
+                    data-verse={vNum} data-selected={isSelected} tabIndex={0}
+                            onKeyDown={event => selectWithKeyboard(event, vNum)}
+                            onClick={() => toggleVerse(vNum)}
                     className={`cursor-pointer rounded-xl px-2.5 sm:px-3.5 ${typographyTokens.verseRowPaddingClass} transition-all ${
                       hl ? VERSE_HIGHLIGHT_CLASS_MAP[hl] : ""
                     } ${
                       isSpoken
-                        ? "ring-2 ring-[#c7a46b]/90 bg-[#c7a46b]/14 dark:bg-[#d4b47b]/16 shadow-[0_8px_24px_-10px_rgba(154,116,59,0.35)]"
+                        ? "ring-2 ring-[#b7b0ff]/90 bg-[#b7b0ff]/14 dark:bg-[#b7b0ff]/16 shadow-[0_8px_24px_-10px_rgba(154,116,59,0.35)]"
                         : isSelected
-                          ? "ring-1 ring-[#9a743b]/60 bg-[#9a743b]/10 dark:bg-[#c7a46b]/18"
+                          ? "ring-1 ring-[#5948ca]/60 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/18"
                           : "hover:bg-black/[0.035] dark:hover:bg-white/[0.06]"
                     }`}
                   >
@@ -3087,11 +3250,11 @@ export function BibleReaderView({
                                 {entry.sectionHeading}
                               </h2>
                             )}
-                            {activeIds.length > 1 && readerSettings.parallelLayout === "interleaved" && (
+                            {activeIds.length > 1 && (readerSettings.parallelLayout === "interleaved" || isMobileView) && (
                               <span
                                 className={`mb-0.5 block font-mono-tabular text-[10px] font-bold uppercase tracking-[0.12em] ${
                                   colIdx === 0
-                                    ? "text-[#8a632b] dark:text-[#e2c287]"
+                                    ? "text-[#5948ca] dark:text-[#b7b0ff]"
                                     : "text-[#224869] dark:text-[#8ebae0]"
                                 }`}
                               >
@@ -3128,7 +3291,7 @@ export function BibleReaderView({
                               {showVerseNumbers && entry && (
                                 readerSettings.verseNumbersStyle === "badge" ? (
                                   <span
-                                    className={`mr-1.5 rounded border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none items-center gap-1 ${
+                                    className={`mr-1.5 rounded border border-[#5948ca]/30 dark:border-[#b7b0ff]/30 bg-[#5948ca]/10 dark:bg-[#b7b0ff]/14 px-1.5 py-0.2 font-mono-tabular text-[11px] font-bold select-none items-center gap-1 ${
                                       readerSettings.showDropCap && vNum === 1 && activeIds.length === 1
                                         ? "hidden md:inline-flex"
                                         : "inline-flex"
@@ -3160,7 +3323,7 @@ export function BibleReaderView({
                                 )
                               )}
                               {showVerseNumbers && readerSettings.showDropCap && entry && vNum === 1 && activeIds.length === 1 && isSpoken && tId === primaryId && (
-                                <Volume2 className="md:hidden mr-1 inline h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                                <Volume2 className="md:hidden mr-1 inline h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
                               )}
                               {entry ? (
                                 renderInteractiveVerseText(
@@ -3176,7 +3339,7 @@ export function BibleReaderView({
                                 </span>
                               )}
                               {isBookmarked && tId === primaryId && (
-                                <Bookmark className="ml-1.5 inline h-3.5 w-3.5 fill-[#c7a46b] text-[#9a743b] dark:text-[#d4b47b]" />
+                                <Bookmark className="ml-1.5 inline h-3.5 w-3.5 fill-[#b7b0ff] text-[#5948ca] dark:text-[#b7b0ff]" />
                               )}
                             </p>
                           </div>
@@ -3192,12 +3355,12 @@ export function BibleReaderView({
         )}
 
         {/* Chapter Page Turn Bar (supports cross-book navigation) */}
-        <div className="no-print mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="reader-turn no-print">
             <button
               type="button"
               disabled={!prevChapterTarget}
               onClick={() => handleNavigateAdjacent(-1)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/15 dark:border-white/18 bg-white dark:bg-[#0d0d0d] px-3.5 py-1.5 text-xs font-semibold text-black dark:text-white hover:border-[#9a743b] dark:hover:border-[#d4b47b] disabled:opacity-40 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/15 dark:border-white/18 bg-white dark:bg-[#090e1d] px-3.5 py-1.5 text-xs font-semibold text-black dark:text-white hover:border-[#5948ca] dark:hover:border-[#b7b0ff] disabled:opacity-40 cursor-pointer transition-colors"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -3245,71 +3408,30 @@ export function BibleReaderView({
             </footer>
           </div>
 
-          {/* Right Margin Rail on xl Desktop Single-View (Name Details, Places & Mini-Map, Linking Verses) */}
-          {showSideNotes && verseNumbers.length > 0 && distractionFree && activeIds.length === 1 && (
-            <div className="hidden xl:block xl:sticky xl:top-[128px] xl:max-h-[calc(100vh-140px)] xl:overflow-y-auto no-scrollbar pl-0.5">
-              <ChapterRightMarginPanel
-                locale={locale}
-                book={currentBook}
-                chapter={chapter}
-                bookTheme={bookTheme}
-                companion={companionData}
-                onJumpToVerse={jumpToChapterVerse}
-                onJumpToPassage={(targetSlug, targetCh, targetV) =>
-                  onChangeLocation(targetSlug, targetCh, targetV)
-                }
-                onOpenCharacterProfile={onOpenCharacterProfile}
-                onOpenPlaceProfile={onOpenPlaceProfile}
-                onOpenAtlasPlace={onOpenAtlasPlace}
-                onOpenCrossRefs={onOpenCrossRefs}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Tablet/Mobile & Enlarged/Compare Fallback Side Study Grid */}
-        {showSideNotes && verseNumbers.length > 0 && (
-          <div
-            id="chapter-study-margins"
-            className={`${
-              distractionFree && activeIds.length === 1 ? "xl:hidden" : ""
-            } mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start`}
-          >
-            <ChapterLeftMarginPanel
-              locale={locale}
-              book={currentBook}
-              chapter={chapter}
-              bookTheme={bookTheme}
-              companion={companionData}
-              onJumpToVerse={jumpToChapterVerse}
-              onOpenOriginalLang={onOpenOriginalLang}
-              onOpenMeasurementProfile={(unitId) =>
-                onOpenMeasurementProfile?.(unitId, {
-                  bookSlug: currentBook.slug,
-                  chapter,
-                  label: `${bookDisplayName} ${chapter}`,
-                })
-              }
-              onOpenPatterns={onOpenPatterns}
-            />
-            <ChapterRightMarginPanel
-              locale={locale}
-              book={currentBook}
-              chapter={chapter}
-              bookTheme={bookTheme}
-              companion={companionData}
-              onJumpToVerse={jumpToChapterVerse}
-              onJumpToPassage={(targetSlug, targetCh, targetV) =>
-                onChangeLocation(targetSlug, targetCh, targetV)
-              }
-              onOpenCharacterProfile={onOpenCharacterProfile}
-              onOpenPlaceProfile={onOpenPlaceProfile}
-              onOpenAtlasPlace={onOpenAtlasPlace}
-              onOpenCrossRefs={onOpenCrossRefs}
-            />
-          </div>
-        )}
+        {hasRails && <div className="reader-rail no-print">{context}</div>}
       </article>
+
+      {studyOpen && <dialog ref={notesRef} className="reader-study" aria-label={notesLabel}
+        onCancel={event => {event.preventDefault(); closeNotebook();}}
+        onClick={event => {if(event.target === notesRef.current) closeNotebook();}}>
+        <div>
+          <div className="reader-study-head">
+            <h2>{notesLabel} · {selectedRefLabel || nativeBookDisplayName+" "+chapter}</h2>
+            <button aria-label={ml ? "അടയ്ക്കുക" : "Close study notes"} onClick={closeNotebook}><X/></button>
+          </div>
+          <ChapterNotebook ml={ml} chapterKey={currentBook.id + "." + chapter}
+            title={nativeBookDisplayName + " " + chapter}
+            verses={(versesByTrans[primaryId] ?? []).map(v => v.verse)}
+            selected={selectedVerses} entries={versesByTrans[primaryId] ?? []} data={companionData}
+            openPassage={(slug,c,v)=>{setStudyOpen(false);onChangeLocation(slug,c,v)}}
+            mentor={key=>{setStudyOpen(false);onOpenStudyMentor([key],primaryId)}}
+            words={key=>{setStudyOpen(false);onOpenOriginalLang(key)}}
+            compare={()=>{setStudyOpen(false);setCompareId(primaryId.startsWith("ml-")?"en-web":"ml-irvmal")}}
+            listen={()=>{setStudyOpen(false);handleToggleSpeech()}}
+            outline={outline} context={context}
+            jump={v => {setStudyOpen(false); jumpToChapterVerse(v);}} />
+        </div>
+      </dialog>}
 
       {/* Unified Verse Bookmark, Actions & Integrated People/Places Sheet (All Viewports) */}
       <AnimatePresence>
@@ -3319,7 +3441,7 @@ export function BibleReaderView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="no-print fixed bottom-[calc(66px+env(safe-area-inset-bottom))] md:bottom-4 inset-x-0 z-40 mx-auto max-w-[460px] px-2.5 sm:px-3 flex flex-col gap-1.5 pointer-events-none"
+            className="no-print fixed bottom-[calc(10px+env(safe-area-inset-bottom))] md:bottom-4 inset-x-0 z-40 mx-auto max-w-[520px] px-2.5 sm:px-3 flex flex-col gap-1.5 pointer-events-none"
           >
             {/* Unified Bookmark & Verse Actions Sheet */}
             {(() => {
@@ -3329,12 +3451,13 @@ export function BibleReaderView({
               return (
                 <div
                   data-testid="verse-actions-bar"
-                  className="pointer-events-auto rounded-[18px] border border-black/10 dark:border-white/14 bg-white/95 dark:bg-[#111111]/95 backdrop-blur-2xl backdrop-saturate-150 p-2 sm:p-2.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9)]"
+                  className="pointer-events-auto rounded-[18px] border border-black/10 dark:border-white/14 bg-white/95 dark:bg-[#090e1d]/95 backdrop-blur-2xl backdrop-saturate-150 p-2 sm:p-2.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.9)]"
                 >
                   {/* Band 1: Reference, Inline Highlight Dots & Dismiss */}
-                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black/8 dark:border-white/10">
+                  <button className="study-selection" onClick={()=>setStudyOpen(true)}><NotebookPen size={16}/>{ml?"പഠനം":"Study"} · {selectedVerses.length}</button>
+                  <div className="reader-selection flex items-center justify-between gap-2 pb-1.5 border-b border-black/8 dark:border-white/10">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-display text-xs sm:text-[13.5px] font-bold tracking-tight text-[#1b1815] dark:text-[#f4efe6] tabular-nums truncate">
+                      <span className="font-display text-xs sm:text-[13.5px] font-bold tracking-tight text-[#19223c] dark:text-[#eef2ff] tabular-nums truncate">
                         {selectedRefLabel}
                       </span>
                       {selectedVerses.length > 1 && (
@@ -3364,7 +3487,7 @@ export function BibleReaderView({
                               aria-pressed={isColorActive}
                               className={`h-4 w-4 rounded-full border border-black/15 dark:border-white/25 cursor-pointer transition-transform hover:scale-110 active:scale-95 ${swatch.swatchClass} ${
                                 isColorActive
-                                  ? "ring-2 ring-[#1b1815] dark:ring-white ring-offset-1 ring-offset-white dark:ring-offset-[#111111]"
+                                  ? "ring-2 ring-[#19223c] dark:ring-white ring-offset-1 ring-offset-white dark:ring-offset-[#090e1d]"
                                   : ""
                               }`}
                             />
@@ -3379,7 +3502,7 @@ export function BibleReaderView({
                           locale === "ml" ? "അടയ്ക്കുക" : "Close bookmarks & verse actions"
                         }
                         title={copy.clear}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-500 dark:text-neutral-400 hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#19223c] dark:hover:text-white cursor-pointer transition-colors"
                       >
                         <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -3388,22 +3511,22 @@ export function BibleReaderView({
 
                   {/* Band 2: Clean 4-Column Touch Action Grid + Study CTA (All Viewports) */}
                   <div className="mt-1.5 space-y-1.5">
-                    <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+                    <div className="reader-actions grid grid-cols-4 gap-1 sm:gap-1.5">
                       <button
                         type="button"
                         onClick={handleToggleBookmark}
                         aria-pressed={isSelectedBookmarked}
                         className={`inline-flex flex-col items-center justify-center gap-0.5 min-h-[38px] rounded-lg border px-1 py-1 text-[10px] font-medium cursor-pointer transition-colors ${
                           isSelectedBookmarked
-                            ? "border-[#9a743b]/45 dark:border-[#d4b47b]/45 bg-[#9a743b]/12 dark:bg-[#d4b47b]/16 text-[#7d5721] dark:text-[#e5c78f]"
-                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                            ? "border-[#5948ca]/45 dark:border-[#b7b0ff]/45 bg-[#5948ca]/12 dark:bg-[#b7b0ff]/16 text-[#43399d] dark:text-[#b7b0ff]"
+                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
                         }`}
                       >
                         <Bookmark
                           className={`h-3.5 w-3.5 shrink-0 ${
                             isSelectedBookmarked
-                              ? "fill-current text-[#9a743b] dark:text-[#d4b47b]"
-                              : "text-[#855e25] dark:text-[#d4b47b]"
+                              ? "fill-current text-[#5948ca] dark:text-[#b7b0ff]"
+                              : "text-[#5948ca] dark:text-[#b7b0ff]"
                           }`}
                         />
                         <span className="truncate max-w-full whitespace-nowrap">
@@ -3427,18 +3550,18 @@ export function BibleReaderView({
                         aria-pressed={showNoteEditor}
                         className={`inline-flex flex-col items-center justify-center gap-0.5 min-h-[38px] rounded-lg border px-1 py-1 text-[10px] font-medium cursor-pointer transition-colors ${
                           showNoteEditor
-                            ? "border-[#1b1815]/30 dark:border-white/30 bg-[#1b1815]/8 dark:bg-white/14 text-[#1b1815] dark:text-white"
-                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                            ? "border-[#19223c]/30 dark:border-white/30 bg-[#19223c]/8 dark:bg-white/14 text-[#19223c] dark:text-white"
+                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
                         }`}
                       >
-                        <StickyNote className="h-3.5 w-3.5 shrink-0 text-neutral-600 dark:text-neutral-300" />
+                        <NotebookText className="h-3.5 w-3.5 shrink-0 text-neutral-600 dark:text-neutral-300" />
                         <span className="truncate max-w-full whitespace-nowrap">{copy.note}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleCopySelected}
-                        className="inline-flex flex-col items-center justify-center gap-0.5 min-h-[38px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1 py-1 text-[10px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
+                        className="inline-flex flex-col items-center justify-center gap-0.5 min-h-[38px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1 py-1 text-[10px] font-medium text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
                       >
                         {copied ? (
                           <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -3459,7 +3582,7 @@ export function BibleReaderView({
                         {projectedNotice ? (
                           <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         ) : (
-                          <Monitor className="h-3.5 w-3.5 shrink-0" />
+                          <Projector className="h-3.5 w-3.5 shrink-0" />
                         )}
                         <span className="truncate max-w-full whitespace-nowrap">
                           {projectedNotice
@@ -3474,7 +3597,7 @@ export function BibleReaderView({
                     </div>
 
                     {/* Row 2: Listen from here, Compare Versions, Share Image Studio, Related Verses */}
-                    <div className="grid grid-cols-4 gap-1 sm:gap-1.5">
+                    <div className="reader-actions grid grid-cols-4 gap-1 sm:gap-1.5">
                       <button
                         type="button"
                         data-testid="verse-listen-btn"
@@ -3485,9 +3608,9 @@ export function BibleReaderView({
                           setSelectedVerses([]);
                           startSpeechFromIndex(idx, speechRateRef.current, audioPrefsRef.current);
                         }}
-                        className="inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1.5 py-1 text-[10.5px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1.5 py-1 text-[10.5px] font-medium text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
                       >
-                        <Volume2 className="h-3 w-3 shrink-0 text-[#9a743b] dark:text-[#d4b47b]" />
+                        <Volume2 className="h-3 w-3 shrink-0 text-[#5948ca] dark:text-[#b7b0ff]" />
                         <span className="truncate whitespace-nowrap">
                           {locale === "ml" ? "കേൾക്കുക" : "Listen"}
                         </span>
@@ -3510,11 +3633,11 @@ export function BibleReaderView({
                         }}
                         className={`inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border px-1.5 py-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
                           showComparePanel
-                            ? "border-[#9a743b]/55 dark:border-[#d4b47b]/55 bg-[#9a743b]/14 dark:bg-[#d4b47b]/18 text-[#7d5721] dark:text-[#e5c78f]"
-                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                            ? "border-[#5948ca]/55 dark:border-[#b7b0ff]/55 bg-[#5948ca]/14 dark:bg-[#b7b0ff]/18 text-[#43399d] dark:text-[#b7b0ff]"
+                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
                         }`}
                       >
-                        <Columns2 className="h-3 w-3 shrink-0 text-[#855e25] dark:text-[#d4b47b]" />
+                        <Columns2 className="h-3 w-3 shrink-0 text-[#5948ca] dark:text-[#b7b0ff]" />
                         <span className="truncate whitespace-nowrap">
                           {locale === "ml" ? "താരതമ്യം" : "Compare"}
                         </span>
@@ -3524,7 +3647,7 @@ export function BibleReaderView({
                         type="button"
                         data-testid="verse-image-btn"
                         onClick={() => setShowImageStudio(true)}
-                        className="inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1.5 py-1 text-[10.5px] font-medium text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] px-1.5 py-1 text-[10.5px] font-medium text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
                       >
                         <ImageIcon className="h-3 w-3 shrink-0 text-[#94422a] dark:text-[#e79d84]" />
                         <span className="truncate whitespace-nowrap">
@@ -3550,10 +3673,10 @@ export function BibleReaderView({
                         className={`inline-flex items-center justify-center gap-1 min-h-[32px] rounded-lg border px-1.5 py-1 text-[10.5px] font-medium cursor-pointer transition-colors ${
                           showRelatedPanel
                             ? "border-[#2e5a44]/50 dark:border-[#7ec49f]/50 bg-[#2e5a44]/12 dark:bg-[#7ec49f]/16 text-[#26513c] dark:text-[#88cca8]"
-                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#1b1815] dark:text-[#f4efe6] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                            : "border-black/8 dark:border-white/10 bg-black/[0.025] dark:bg-white/[0.045] text-[#19223c] dark:text-[#eef2ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
                         }`}
                       >
-                        <GitBranch className="h-3 w-3 shrink-0 text-[#26513c] dark:text-[#88cca8]" />
+                        <Waypoints className="h-3 w-3 shrink-0 text-[#26513c] dark:text-[#88cca8]" />
                         <span className="truncate whitespace-nowrap">
                           {locale === "ml" ? "ബന്ധപ്പെട്ടവ" : "Related"}
                         </span>
@@ -3646,9 +3769,9 @@ export function BibleReaderView({
                       <button
                         type="button"
                         onClick={() => onOpenStudyMentor(selectedKeys, primaryId)}
-                        className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#1b1815] dark:bg-[#f3efe8] px-3 text-[11px] font-semibold text-[#faf7f2] dark:text-[#1b1815] shadow-sm hover:opacity-92 active:scale-[0.99] cursor-pointer transition-all whitespace-nowrap"
+                        className="flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#19223c] dark:bg-[#eef2ff] px-3 text-[11px] font-semibold text-[#f6f7fc] dark:text-[#19223c] shadow-sm hover:opacity-92 active:scale-[0.99] cursor-pointer transition-all whitespace-nowrap"
                       >
-                        <GraduationCap className="h-3.5 w-3.5 text-[#d4b47b] dark:text-[#9a743b]" />
+                        <GraduationCap className="h-3.5 w-3.5 text-[#b7b0ff] dark:text-[#5948ca]" />
                         <span>{copy.studyMentor}</span>
                         <ArrowRight className="h-3 w-3 opacity-70" />
                       </button>
@@ -3702,16 +3825,16 @@ export function BibleReaderView({
                                 isActive
                                   ? item.kind === "measurement"
                                     ? "border-[#0d9488] bg-[#0d9488] text-white shadow-xs"
-                                    : "border-[#1b1815] bg-[#1b1815] text-[#faf7f2] dark:border-[#f3efe8] dark:bg-[#f3efe8] dark:text-[#1b1815] shadow-xs"
-                                  : "border-black/10 dark:border-white/12 bg-black/[0.03] dark:bg-white/[0.06] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b]/60"
+                                    : "border-[#19223c] bg-[#19223c] text-[#f6f7fc] dark:border-[#eef2ff] dark:bg-[#eef2ff] dark:text-[#19223c] shadow-xs"
+                                  : "border-black/10 dark:border-white/12 bg-black/[0.03] dark:bg-white/[0.06] text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca]/60"
                               }`}
                             >
                               {item.kind === "character" ? (
                                 <User
                                   className={`h-3 w-3 shrink-0 ${
                                     isActive
-                                      ? "text-[#d4b47b] dark:text-[#9a743b]"
-                                      : "text-[#855e25] dark:text-[#d4b47b]"
+                                      ? "text-[#b7b0ff] dark:text-[#5948ca]"
+                                      : "text-[#5948ca] dark:text-[#b7b0ff]"
                                   }`}
                                   aria-hidden="true"
                                 />
@@ -3795,7 +3918,7 @@ export function BibleReaderView({
                             ? "പഠന കുറിപ്പ് എഴുതുക അല്ലെങ്കിൽ സംസാരിക്കുക..."
                             : "Write or dictate a private study note..."
                         }
-                        className="min-w-[140px] flex-1 rounded-lg border border-black/12 dark:border-white/15 bg-black/[0.025] dark:bg-[#0a0a0a] px-2.5 py-1.5 text-xs text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
+                        className="min-w-[140px] flex-1 rounded-lg border border-black/12 dark:border-white/15 bg-black/[0.025] dark:bg-[#090e1d] px-2.5 py-1.5 text-xs text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] focus:outline-none"
                       />
                       <VoiceMicButton
                         locale={locale}
@@ -3807,7 +3930,7 @@ export function BibleReaderView({
                       <button
                         type="button"
                         onClick={handleSaveNote}
-                        className="rounded-lg bg-[#1b1815] dark:bg-[#f3efe8] px-3 py-1.5 text-[11px] font-semibold text-[#faf7f2] dark:text-[#1b1815] cursor-pointer whitespace-nowrap"
+                        className="rounded-lg bg-[#19223c] dark:bg-[#eef2ff] px-3 py-1.5 text-[11px] font-semibold text-[#f6f7fc] dark:text-[#19223c] cursor-pointer whitespace-nowrap"
                       >
                         Save Note
                       </button>

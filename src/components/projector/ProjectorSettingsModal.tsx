@@ -17,6 +17,8 @@ import {
   LifeBuoy,
   Lock,
   Monitor,
+  Moon,
+  Music2,
   Palette,
   QrCode,
   Radio,
@@ -25,6 +27,7 @@ import {
   Sliders,
   Smartphone,
   Sparkles,
+  Sun,
   Tv,
   Type,
   Unlock,
@@ -42,12 +45,14 @@ import {
   parseProjectorSettingsImport,
   resetProjectorDisplayPreferences,
   type DisplayExtensionStatus,
+  type ProjectorBroadcastStyle,
   type ProjectorFooterStyle,
   type ProjectorFontFamily,
   type ProjectorLayoutPosition,
   type ProjectorLineSpacing,
   type ProjectorSafeMargin,
   type ProjectorScriptMode,
+  type ProjectorStageLayout,
   type ProjectorState,
   type ProjectorTextAlign,
   type ProjectorTextScale,
@@ -58,12 +63,21 @@ import {
 } from "../../lib/projector-sync";
 import { MALAYALAM_FONT_PRESETS, type MalayalamFontId } from "../../lib/malayalam-font";
 import type { ReadinessReport } from "../../lib/projector-studio";
+import { exportSongUsageCsv, loadSongUsageLog, saveSongUsageLog } from "../../lib/service-plan";
 
 export type ProjectorSettingsTabId = "display" | "effects" | "tools" | "screens" | "booth";
 
 interface ProjectorSettingsModalProps {
   open: boolean;
   locale: Locale;
+  studioTheme?: "light" | "dark";
+  onChangeStudioTheme?: (mode: "light" | "dark") => void;
+  showOutputDock?: boolean;
+  onChangeShowOutputDock?: (show: boolean) => void;
+  showBackdropStrip?: boolean;
+  onChangeShowBackdropStrip?: (show: boolean) => void;
+  showLiveScenesStrip?: boolean;
+  onChangeShowLiveScenesStrip?: (show: boolean) => void;
   activeTab: ProjectorSettingsTabId;
   onTabChange: (tab: ProjectorSettingsTabId) => void;
   onClose: () => void;
@@ -99,13 +113,14 @@ interface ProjectorSettingsModalProps {
   outputPath: string;
   stageOutputPath: string;
   broadcastOutputPath: string;
+  mdOutputPath: string;
   remoteControlPath: string;
   onOpenOutputView: (
-    view: "projector" | "stage" | "broadcast" | "remote",
+    view: "projector" | "stage" | "broadcast" | "md" | "remote",
     requestFs?: boolean
   ) => void;
-  setupQrTarget: "remote" | "output";
-  onSetupQrTargetChange: (target: "remote" | "output") => void;
+  setupQrTarget: "remote" | "output" | "stage" | "md";
+  onSetupQrTargetChange: (target: "remote" | "output" | "stage" | "md") => void;
   qrCodeDataUrl: string | null;
   copiedLink: boolean;
   onCopyOutputUrl: (path?: string) => void;
@@ -134,7 +149,7 @@ function ToggleRow({
         <p className="text-xs font-semibold text-zinc-100 leading-snug">{label}</p>
         {hint && <p className="text-[11px] text-zinc-400 leading-snug mt-0.5">{hint}</p>}
       </div>
-      <div className="relative shrink-0">
+      <div className="relative shrink-0 sbn-live-keep-dark">
         <input
           type="checkbox"
           data-testid={testId}
@@ -142,8 +157,18 @@ function ToggleRow({
           onChange={(e) => onChange(e.target.checked)}
           className="peer sr-only"
         />
-        <div className="h-5 w-9 rounded-full border border-white/15 bg-zinc-800 transition-colors peer-checked:border-[#d4b47b]/70 peer-checked:bg-[#d4b47b]" />
-        <div className="pointer-events-none absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4 peer-checked:bg-[#09090b]" />
+        <div
+          className={`h-5 w-9 rounded-full border transition-colors ${
+            checked
+              ? "border-[#c4a062] bg-[#d4b47b]"
+              : "border-zinc-500/40 bg-zinc-700"
+          }`}
+        />
+        <div
+          className={`pointer-events-none absolute top-0.5 left-0.5 h-4 w-4 rounded-full shadow-sm transition-transform ${
+            checked ? "translate-x-4 bg-[#09090b]" : "bg-white"
+          }`}
+        />
       </div>
     </label>
   );
@@ -152,6 +177,14 @@ function ToggleRow({
 export function ProjectorSettingsModal({
   open,
   locale,
+  studioTheme = "dark",
+  onChangeStudioTheme,
+  showOutputDock = true,
+  onChangeShowOutputDock,
+  showBackdropStrip = true,
+  onChangeShowBackdropStrip,
+  showLiveScenesStrip = true,
+  onChangeShowLiveScenesStrip,
   activeTab,
   onTabChange,
   onClose,
@@ -185,6 +218,7 @@ export function ProjectorSettingsModal({
   outputPath,
   stageOutputPath,
   broadcastOutputPath,
+  mdOutputPath,
   remoteControlPath,
   onOpenOutputView,
   setupQrTarget,
@@ -200,6 +234,7 @@ export function ProjectorSettingsModal({
   const importFileRef = useRef<HTMLInputElement | null>(null);
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
   const [previewSampleMode, setPreviewSampleMode] = useState<"live" | "logo">("live");
+  const [usageEntries, setUsageEntries] = useState(() => loadSongUsageLog());
 
   if (!open) return null;
 
@@ -248,6 +283,30 @@ export function ProjectorSettingsModal({
     } catch {
       flashNotice(isMl ? "എക്സ്പോർട്ട് പരാജയപ്പെട്ടു" : "Could not export settings file");
     }
+  };
+
+  const handleExportUsageCsv = () => {
+    try {
+      const latest = loadSongUsageLog();
+      setUsageEntries(latest);
+      const csv = exportSongUsageCsv(latest);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sbn-song-usage-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      flashNotice(isMl ? "പാട്ട് ഉപയോഗ റിപ്പോർട്ട് ഡൗൺലോഡ് ചെയ്തു" : "Song usage report exported (.csv)");
+    } catch {
+      flashNotice("Could not export song usage CSV");
+    }
+  };
+
+  const handleClearUsageLog = () => {
+    saveSongUsageLog([]);
+    setUsageEntries([]);
+    flashNotice("Cleared song usage history");
   };
 
   const handleImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -482,11 +541,61 @@ export function ProjectorSettingsModal({
                   </div>
                   <div
                     data-testid="settings-live-preview-stage"
-                    className="aspect-video w-full max-w-md mx-auto overflow-hidden rounded-xl border border-white/15 shadow-lg"
+                    className="sbn-live-keep-dark aspect-video w-full max-w-md mx-auto overflow-hidden rounded-xl border border-white/15 shadow-lg"
                   >
                     <ProjectorScreen state={previewState} embedded hideFullscreenControls />
                   </div>
                 </section>
+
+                {/* Console Color Mode (Dark / Light) */}
+                {onChangeStudioTheme && (
+                  <section className="rounded-xl border border-white/[0.08] bg-[#111521] p-3 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-white">
+                        {isMl ? "സ്റ്റുഡിയോ കളർ മോഡ്" : "SBN Live Color Mode"}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        {isMl
+                          ? "ഓപ്പറേറ്റർ കൺസോൾ ഡാർക്ക് അല്ലെങ്കിൽ ലൈറ്റ് തീമിൽ കാണുക (പ്രൊജക്ടർ സ്ക്രീൻ മാറില്ല)"
+                          : "Switch operator console between Dark and Light mode without altering the stage screen"}
+                      </p>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={isMl ? "കൺസോൾ കളർ മോഡ്" : "Studio console color mode"}
+                      className="inline-flex rounded-lg border border-white/[0.08] bg-[#090c14] p-1 gap-1"
+                    >
+                      <button
+                        type="button"
+                        data-testid="settings-console-theme-dark"
+                        aria-pressed={studioTheme === "dark"}
+                        onClick={() => onChangeStudioTheme("dark")}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                          studioTheme === "dark"
+                            ? "bg-[#d4b47b] text-[#09090b]"
+                            : "text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isMl ? "ഡാർക്ക്" : "Dark"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="settings-console-theme-light"
+                        aria-pressed={studioTheme === "light"}
+                        onClick={() => onChangeStudioTheme("light")}
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                          studioTheme === "light"
+                            ? "bg-[#d4b47b] text-[#09090b]"
+                            : "text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isMl ? "ലൈറ്റ്" : "Light"}</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
 
                 {/* Quick Style Profiles */}
                 <section className="space-y-2.5">
@@ -527,7 +636,7 @@ export function ProjectorSettingsModal({
                           }`}
                         >
                           <div
-                            className="relative h-9 w-12 shrink-0 rounded-lg border border-white/20 flex items-center justify-center overflow-hidden"
+                            className="sbn-live-keep-dark relative h-9 w-12 shrink-0 rounded-lg border border-white/20 flex items-center justify-center overflow-hidden"
                             style={{ background: preset.previewBg }}
                           >
                             <span
@@ -803,6 +912,45 @@ export function ProjectorSettingsModal({
             {/* ================= TAB 2: BACKDROP, FRAMING & OBS ================= */}
             {activeTab === "effects" && (
               <div className="space-y-5">
+                {(onChangeShowBackdropStrip || onChangeShowLiveScenesStrip) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {onChangeShowBackdropStrip && (
+                      <ToggleRow
+                        testId="settings-backdrop-strip-toggle"
+                        label={
+                          isMl
+                            ? "ബാക്ക്‌ഡ്രോപ്പ് ക്വിക്ക്-പിക്കർ കാണിക്കുക"
+                            : "Show Backdrop Quick-Picker"
+                        }
+                        hint={
+                          isMl
+                            ? "ലൈവ് പ്രിവ്യൂവിന് താഴെയുള്ള പശ്ചാത്തല ബട്ടണുകൾ"
+                            : "Show backdrop swatches below Live Output"
+                        }
+                        checked={showBackdropStrip}
+                        onChange={onChangeShowBackdropStrip}
+                      />
+                    )}
+                    {onChangeShowLiveScenesStrip && (
+                      <ToggleRow
+                        testId="settings-live-scenes-toggle"
+                        label={
+                          isMl
+                            ? "ലൈവ് സീൻസ് സ്ട്രിപ്പ് കാണിക്കുക"
+                            : "Show Live Scenes Strip"
+                        }
+                        hint={
+                          isMl
+                            ? "Worship, Scripture, Sermon പ്രീസെറ്റുകൾ കാണിക്കുക"
+                            : "Show quick scene presets below Live Output"
+                        }
+                        checked={showLiveScenesStrip}
+                        onChange={onChangeShowLiveScenesStrip}
+                      />
+                    )}
+                  </div>
+                )}
+
                 {/* Visual Backdrop Gallery */}
                 <section className="space-y-2.5">
                   <div className="flex items-center gap-1.5">
@@ -811,7 +959,7 @@ export function ProjectorSettingsModal({
                       {isMl ? "സങ്കേത പശ്ചാത്തലങ്ങൾ" : "Sanctuary Backdrops & Themes"}
                     </h3>
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  <div className="sbn-live-keep-dark grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {PROJECTOR_BACKDROPS.map((bg) => {
                       const active = projectorState.backdrop === bg.id;
                       return (
@@ -1145,6 +1293,34 @@ export function ProjectorSettingsModal({
                       );
                     })}
                   </div>
+                  <div className="pt-1 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                      {isMl ? "ലോവർ-തേർഡ് ശൈലി" : "Lower-Third Layout Style"}
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: "glass", en: "Glass Card" },
+                          { id: "strip", en: "Full Strip" },
+                          { id: "side-fade", en: "Side Fade" },
+                        ] as { id: ProjectorBroadcastStyle; en: string }[]
+                      ).map((bs) => (
+                        <button
+                          key={bs.id}
+                          type="button"
+                          data-testid={`broadcast-style-${bs.id}`}
+                          onClick={() => updateState((p) => ({ ...p, broadcastStyle: bs.id }))}
+                          className={`rounded-lg border py-1.5 px-2 text-[11px] font-semibold cursor-pointer transition-colors ${
+                            (projectorState.broadcastStyle || "glass") === bs.id
+                              ? "border-emerald-400 bg-emerald-500/15 text-emerald-200"
+                              : "border-white/[0.08] bg-[#0a0d14] text-zinc-300 hover:border-white/25"
+                          }`}
+                        >
+                          {bs.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </section>
               </div>
             )}
@@ -1353,7 +1529,46 @@ export function ProjectorSettingsModal({
                     <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-300">
                       {isMl ? "സ്റ്റേജ് മോണിറ്റർ വിവരങ്ങൾ" : "Stage Confidence Monitor"}
                     </p>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/[0.08] bg-[#090c14] p-1">
+                      {(
+                        [
+                          { id: "classic", en: "Classic" },
+                          { id: "focus", en: "Focus" },
+                          { id: "compact", en: "Split" },
+                        ] as { id: ProjectorStageLayout; en: string }[]
+                      ).map((sl) => (
+                        <button
+                          key={sl.id}
+                          type="button"
+                          data-testid={`stage-layout-${sl.id}`}
+                          onClick={() => updateState((p) => ({ ...p, stageLayout: sl.id }))}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                            (projectorState.stageLayout || "classic") === sl.id
+                              ? "bg-sky-500 text-white"
+                              : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {sl.en}
+                        </button>
+                      ))}
+                    </div>
                     <div className="space-y-2">
+                      <ToggleRow
+                        testId="stage-chords-toggle"
+                        label={isMl ? "സ്റ്റേജിൽ കോർഡുകൾ കാണിക്കുക" : "Show ChordPro Chords on Stage"}
+                        checked={projectorState.stageShowChords !== false}
+                        onChange={(checked) =>
+                          updateState((p) => ({ ...p, stageShowChords: checked }))
+                        }
+                      />
+                      <ToggleRow
+                        testId="stage-bpm-pulse-toggle"
+                        label={isMl ? "BPM ബീറ്റ് പൾസ്" : "Show Tap-Synced BPM Beat Pulse"}
+                        checked={projectorState.bpmPulseEnabled !== false}
+                        onChange={(checked) =>
+                          updateState((p) => ({ ...p, bpmPulseEnabled: checked }))
+                        }
+                      />
                       <ToggleRow
                         label={isMl ? "തത്സമയ ക്ലോക്ക് കാണിക്കുക" : "Show Live Stage Clock"}
                         checked={projectorState.stageShowClock !== false}
@@ -1460,6 +1675,24 @@ export function ProjectorSettingsModal({
                   </span>
                 </div>
 
+                {onChangeShowOutputDock && (
+                  <ToggleRow
+                    label={
+                      isMl
+                        ? "ഔട്ട്പുട്ട് ക്വിക്ക്-സ്വിച്ച് ഡോക്ക് കാണിക്കുക"
+                        : "Show Output Quick-Switch Dock"
+                    }
+                    hint={
+                      isMl
+                        ? "ലൈവ് പ്രിവ്യൂവിന് താഴെയുള്ള Hall, Stage, MD, OBS, Remote ബട്ടണുകൾ കാണിക്കുകയോ മറയ്ക്കുകയോ ചെയ്യുക."
+                        : "Show Hall, Stage, MD, OBS, and Remote buttons below Live Output"
+                    }
+                    checked={showOutputDock}
+                    onChange={onChangeShowOutputDock}
+                    testId="settings-output-dock-toggle"
+                  />
+                )}
+
                 {restrictedPreview && (
                   <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3 py-2.5 text-[11px] leading-snug text-amber-200/95">
                     {isMl
@@ -1559,6 +1792,29 @@ export function ProjectorSettingsModal({
                       <p className="text-[11px] text-zinc-300 truncate">Stage Mobile Controller</p>
                     </div>
                   </a>
+
+                  <a
+                    href={mdOutputPath}
+                    target={restrictedPreview ? undefined : "_blank"}
+                    rel={restrictedPreview ? undefined : "noopener noreferrer"}
+                    data-testid="open-md-output-link"
+                    onClick={(e) => {
+                      if (restrictedPreview) {
+                        e.preventDefault();
+                        onOpenOutputView("md", false);
+                        onClose();
+                      }
+                    }}
+                    className="sm:col-span-2 flex items-center gap-3 rounded-xl border border-amber-400/35 bg-amber-500/[0.08] p-3 hover:border-amber-400 transition-colors"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/20 text-[#f3cb74]">
+                      <Music2 className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#f5f2eb] truncate">5. Music Director (?view=md)</p>
+                      <p className="text-[11px] text-zinc-300 truncate">Live Chords, Key Transpose, Capo, BPM Tap &amp; Run Sheet</p>
+                    </div>
+                  </a>
                 </div>
 
                 {/* Remote Control Security Lock */}
@@ -1613,30 +1869,36 @@ export function ProjectorSettingsModal({
                     </div>
                   )}
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="inline-flex rounded-lg border border-white/[0.1] bg-[#0a0d14] p-0.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => onSetupQrTargetChange("remote")}
-                        className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                          setupQrTarget === "remote" ? "bg-[#d4b47b] text-[#14100b]" : "text-zinc-400"
-                        }`}
-                      >
-                        Phone Remote QR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSetupQrTargetChange("output")}
-                        className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                          setupQrTarget === "output" ? "bg-[#d4b47b] text-[#14100b]" : "text-zinc-400"
-                        }`}
-                      >
-                        Screen 2 QR
-                      </button>
+                    <div className="flex flex-wrap gap-1 rounded-lg border border-white/[0.1] bg-[#0a0d14] p-0.5 text-[11px]">
+                      {(
+                        [
+                          { id: "remote", label: "Phone Remote QR" },
+                          { id: "output", label: "Hall Screen QR" },
+                          { id: "stage", label: "Stage QR" },
+                          { id: "md", label: "Music Director QR" },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          data-testid={`qr-target-${t.id}`}
+                          onClick={() => onSetupQrTargetChange(t.id)}
+                          className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
+                            setupQrTarget === t.id ? "bg-[#d4b47b] text-[#14100b]" : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
                     <p className="text-xs text-zinc-400">
                       {setupQrTarget === "remote"
                         ? "Scan on any smartphone to control slides from the stage:"
-                        : "Scan on a 2nd projector laptop or tablet:"}
+                        : setupQrTarget === "stage"
+                          ? "Scan on stage iPad or monitor to open Stage Confidence view:"
+                          : setupQrTarget === "md"
+                            ? "Scan on musician iPad for chords, transposed keys & BPM:"
+                            : "Scan on a 2nd projector laptop or tablet:"}
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono-tabular text-sm font-bold tracking-[0.2em] text-[#d4b47b] pr-2">
@@ -1646,7 +1908,13 @@ export function ProjectorSettingsModal({
                         type="button"
                         onClick={() =>
                           onCopyOutputUrl(
-                            setupQrTarget === "remote" ? remoteControlPath : outputPath
+                            setupQrTarget === "remote"
+                              ? remoteControlPath
+                              : setupQrTarget === "stage"
+                                ? stageOutputPath
+                                : setupQrTarget === "md"
+                                  ? mdOutputPath
+                                  : outputPath
                           )
                         }
                         className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-[#d4b47b]/50 cursor-pointer"
@@ -1803,6 +2071,44 @@ export function ProjectorSettingsModal({
                   </div>
                 </section>
 
+                {/* Song Usage Log & CSV Export */}
+                <section
+                  data-testid="projector-song-usage-section"
+                  className="rounded-xl border border-white/[0.08] bg-[#111521] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Music2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-300">
+                        {isMl ? "പാട്ട് ഉപയോഗ റിപ്പോർട്ട് (CCLI CSV)" : `Worship Song Usage Report (${usageEntries.length})`}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="export-song-usage-csv-btn"
+                        onClick={handleExportUsageCsv}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/20 cursor-pointer"
+                      >
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        <span>Export CSV</span>
+                      </button>
+                      {usageEntries.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleClearUsageLog}
+                          className="text-[11px] text-zinc-400 hover:text-rose-300 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-zinc-400">
+                    Automatically records every worship song projected in live service for weekly CCLI / archive reporting.
+                  </p>
+                </section>
+
                 {/* Operator Keyboard Shortcuts Grid */}
                 <section className="rounded-xl border border-white/[0.08] bg-[#111521] p-3.5 space-y-2.5">
                   <div className="flex items-center gap-1.5">
@@ -1816,6 +2122,7 @@ export function ProjectorSettingsModal({
                       ["Space / →", isMl ? "അടുത്ത സ്ലൈഡ്" : "Next Slide"],
                       ["←", isMl ? "മുമ്പത്തെ സ്ലൈഡ്" : "Previous Slide"],
                       ["R / V", isMl ? "പല്ലവി / വാക്യം" : "Jump Chorus / Verse"],
+                      ["T", isMl ? "ടാപ്പ് ടെമ്പോ (BPM)" : "Tap Beat Tempo (BPM)"],
                       ["1 – 9", isMl ? "നേരിട്ട് സ്ലൈഡിലേക്ക്" : "Jump to Slide #"],
                       ["Ctrl+Z", isMl ? "പഴയപടിയാക്കുക" : "Undo Clear / Change"],
                       ["/", isMl ? "ഗാനം / ബൈബിൾ തിരയുക" : "Quick Find"],

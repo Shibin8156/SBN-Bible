@@ -10,6 +10,14 @@ import shepherdValleyImg from "../assets/images/verse_wallpaper_shepherd_valley_
 import sinaiHorizonImg from "../assets/images/place_sinai_wilderness_1794761051278.jpg";
 import sanctuaryPavilionImg from "../assets/images/hero_sanctuary_pavilion_1795017538054.jpg";
 import {
+  AuroraVisualizerCanvas,
+  type AuroraVisualizerPreset,
+} from "./projector/AuroraVisualizerCanvas";
+import { ChordProLyricsBlock, MusicDirectorOutput } from "./projector/MusicDirectorOutput";
+import { hasChordProMarkers, stripChordProChords } from "../lib/chordpro";
+import { summarizeActivePlanSection } from "../lib/service-plan";
+import { computeCapoShapeKey, transposeMusicalKey } from "../lib/songs-settings";
+import {
   CHURCH_LOGO_URL,
   CHURCH_NAME_DISPLAY,
   CHURCH_SUBTITLE_DEFAULT,
@@ -20,6 +28,7 @@ import {
   clampSlideIndex,
   formatCountdownRemaining,
   formatSpeakerTimer,
+  getActiveAlertBannerText,
   getOrCreateProjectorRoomId,
   getProjectorFooterTitle,
   getSlideCountFromState,
@@ -37,8 +46,14 @@ interface ProjectorScreenProps {
   standalone?: boolean;
   embedded?: boolean;
   hideFullscreenControls?: boolean;
-  viewMode?: "projector" | "stage" | "broadcast";
+  viewMode?: "projector" | "stage" | "broadcast" | "md";
   roomIdOverride?: string;
+  onMusicMetaUpdated?: (patch: {
+    transposeSteps?: number;
+    songCapo?: number;
+    bpm?: number | null;
+    bpmPulseEnabled?: boolean;
+  }) => void;
 }
 
 export const PROJECTOR_BACKDROPS: {
@@ -47,6 +62,7 @@ export const PROJECTOR_BACKDROPS: {
   labelMl: string;
   swatchClass: string;
   image?: string;
+  isVisualizer?: boolean;
 }[] = [
   {
     id: "obsidian",
@@ -71,6 +87,27 @@ export const PROJECTOR_BACKDROPS: {
     labelEn: "Daylight Hall",
     labelMl: "പകൽ വെളിച്ചം",
     swatchClass: "bg-[#faf6ee] border-[#1b1815]/30",
+  },
+  {
+    id: "visualizer-aurora",
+    labelEn: "Aurora Worship",
+    labelMl: "അറോറ പ്രകാശം",
+    swatchClass: "bg-[linear-gradient(135deg,#050b14,#0f4c5c,#e5b567)] border-emerald-400/50",
+    isVisualizer: true,
+  },
+  {
+    id: "visualizer-liquid",
+    labelEn: "Liquid Sanctuary",
+    labelMl: "ലിക്വിഡ് പ്രകാശം",
+    swatchClass: "bg-[linear-gradient(135deg,#060916,#1d4ed8,#0ea5e9)] border-sky-400/50",
+    isVisualizer: true,
+  },
+  {
+    id: "visualizer-nebula",
+    labelEn: "Celestial Nebula",
+    labelMl: "സെലസ്റ്റിയൽ നെബുല",
+    swatchClass: "bg-[linear-gradient(135deg,#0b0714,#6d28d9,#e5b567)] border-violet-400/50",
+    isVisualizer: true,
   },
   {
     id: "cross-sanctuary",
@@ -337,6 +374,7 @@ export function ProjectorScreen({
   hideFullscreenControls = false,
   viewMode,
   roomIdOverride,
+  onMusicMetaUpdated,
 }: ProjectorScreenProps) {
   const prefersReducedMotion = useReducedMotion();
   const viewParam =
@@ -346,6 +384,7 @@ export function ProjectorScreen({
       : null);
   const isStageView = viewParam === "stage";
   const isBroadcastView = viewParam === "broadcast";
+  const isMusicDirectorView = viewParam === "md";
   const [activeRoomId, setActiveRoomId] = useState<string>(() =>
     roomIdOverride || (standalone ? getOrCreateProjectorRoomId() : "default-room")
   );
@@ -461,7 +500,7 @@ export function ProjectorScreen({
             : "#070b11";
       document.documentElement.style.backgroundColor = bg;
       document.body.style.backgroundColor = bg;
-    } else if (isStageView) {
+    } else if (isStageView || isMusicDirectorView) {
       document.documentElement.style.backgroundColor = "#070b11";
       document.body.style.backgroundColor = "#070b11";
     } else {
@@ -472,17 +511,24 @@ export function ProjectorScreen({
       document.documentElement.style.backgroundColor = prevHtmlBg;
       document.body.style.backgroundColor = prevBodyBg;
     };
-  }, [standalone, isBroadcastView, isStageView, active.broadcastTheme]);
+  }, [standalone, isBroadcastView, isStageView, isMusicDirectorView, active.broadcastTheme]);
 
-  // Tick smoothly whenever a countdown/speaker timer is active or Stage Monitor clock is shown
+  // Tick smoothly whenever a countdown/speaker/alert timer is active or Stage/MD clock is shown
   useEffect(() => {
-    if (!active.countdownEndsAt && !active.speakerTimerEndsAt && !isStageView) return;
+    if (
+      !active.countdownEndsAt &&
+      !active.speakerTimerEndsAt &&
+      !active.alertExpiresAt &&
+      !isStageView &&
+      !isMusicDirectorView
+    )
+      return;
     setNowMs(Date.now());
     const id = window.setInterval(() => {
       setNowMs(Date.now());
-    }, active.countdownEndsAt || active.speakerTimerEndsAt ? 500 : 1000);
+    }, active.countdownEndsAt || active.speakerTimerEndsAt || active.alertExpiresAt ? 500 : 1000);
     return () => window.clearInterval(id);
-  }, [active.countdownEndsAt, active.speakerTimerEndsAt, isStageView]);
+  }, [active.countdownEndsAt, active.speakerTimerEndsAt, active.alertExpiresAt, isStageView, isMusicDirectorView]);
 
   const totalSlides = getSlideCountFromState(active);
   const safeIndex = clampSlideIndex(active.slideIndex, totalSlides);
@@ -492,10 +538,10 @@ export function ProjectorScreen({
   const isScripture = active.contentKind === "scripture";
   const primaryText = isScripture
     ? formatScriptureVerseNumbers(rawPrimary)
-    : stripProjectorStanzaNumbers(rawPrimary);
+    : stripChordProChords(stripProjectorStanzaNumbers(rawPrimary));
   const secondaryText = isScripture
     ? formatScriptureVerseNumbers(rawSecondary)
-    : stripProjectorStanzaNumbers(rawSecondary);
+    : stripChordProChords(stripProjectorStanzaNumbers(rawSecondary));
   const slideHasPrimary = primaryText.length > 0;
   const slideHasSecondary = secondaryText.length > 0;
 
@@ -521,6 +567,7 @@ export function ProjectorScreen({
   const isUpper = layoutPosition === "upper";
   const countdownText = formatCountdownRemaining(active.countdownEndsAt, nowMs);
   const speakerTimer = formatSpeakerTimer(active.speakerTimerEndsAt, nowMs);
+  const activeAlertText = getActiveAlertBannerText(active, nowMs);
 
   const baseTransitionSpeed =
     active.transitionSpeed === "fast"
@@ -649,7 +696,13 @@ export function ProjectorScreen({
         "",
         buildProjectorOutputPath(
           clean,
-          isStageView ? "stage" : isBroadcastView ? "broadcast" : "projector"
+          isMusicDirectorView
+            ? "md"
+            : isStageView
+              ? "stage"
+              : isBroadcastView
+                ? "broadcast"
+                : "projector"
         )
       );
     } catch {
@@ -661,16 +714,37 @@ export function ProjectorScreen({
   // Broadcast Stream Overlay Mode (?view=broadcast for OBS / vMix / Livestream Lower Third & Chroma Key)
   if (isBroadcastView) {
     const broadcastTheme = active.broadcastTheme || "lower-third-dark";
+    const broadcastStyle = active.broadcastStyle || "glass";
     const isChromaGreen = broadcastTheme === "chroma-green";
     const isTransparentKey = broadcastTheme === "transparent-key";
     const hideBroadcastText = active.mode !== "live" || totalSlides === 0;
+
+    const cardSurfaceCls = isChromaGreen
+      ? "bg-black/82 border border-white/15"
+      : isTransparentKey
+        ? "bg-black/72 border border-white/15 shadow-2xl backdrop-blur-md"
+        : "bg-[#0b111b]/94 border border-white/14 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-md";
+
+    const broadcastContainerStyleCls =
+      broadcastStyle === "strip"
+        ? `w-full max-w-none rounded-none border-x-0 border-b-0 px-6 py-3.5 sm:px-12 sm:py-4 text-left ${cardSurfaceCls}`
+        : broadcastStyle === "side-fade"
+          ? `w-full max-w-4xl mr-auto rounded-2xl border-l-4 border-l-[#e5b567] px-6 py-4 sm:px-8 sm:py-5 text-left ${
+              isChromaGreen
+                ? "bg-black/85"
+                : "bg-gradient-to-r from-[#090d16]/96 via-[#0b111b]/88 to-transparent border-y border-r border-white/10 backdrop-blur-md"
+            }`
+          : `w-full max-w-6xl mx-auto rounded-2xl px-6 py-4 sm:px-9 sm:py-5 text-center ${cardSurfaceCls}`;
 
     return (
       <div
         data-testid="projector-broadcast-screen"
         data-broadcast-theme={broadcastTheme}
+        data-broadcast-style={broadcastStyle}
         onDoubleClick={handleCanvasDoubleClick}
-        className={`relative ${hideFullscreenControls ? "h-full" : "h-dvh"} w-full flex flex-col justify-end p-5 sm:p-10 overflow-hidden select-none ${
+        className={`relative ${hideFullscreenControls ? "h-full" : "h-dvh"} w-full flex flex-col justify-end ${
+          broadcastStyle === "strip" ? "p-0" : "p-5 sm:p-10"
+        } overflow-hidden select-none ${
           isChromaGreen
             ? "bg-[#00b140]"
             : isTransparentKey
@@ -680,17 +754,11 @@ export function ProjectorScreen({
       >
         {!hideBroadcastText ? (
           <motion.div
-            key={`broadcast-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`}
+            key={`broadcast-${broadcastStyle}-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`}
             initial={transitionDuration === 0 ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: transitionDuration, ease: [0.16, 1, 0.3, 1] }}
-            className={`w-full max-w-6xl mx-auto rounded-2xl px-6 py-4 sm:px-9 sm:py-5 text-center ${
-              isChromaGreen
-                ? "bg-black/82 border border-white/15"
-                : isTransparentKey
-                  ? "bg-black/72 border border-white/15 shadow-2xl backdrop-blur-md"
-                  : "bg-[#0b111b]/94 border border-white/14 shadow-[0_24px_60px_rgba(0,0,0,0.65)] backdrop-blur-md"
-            }`}
+            className={broadcastContainerStyleCls}
           >
             {isScripture && (
               <p className="mb-1 text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-[#edd097]">
@@ -713,7 +781,7 @@ export function ProjectorScreen({
           !isChromaGreen &&
           !isTransparentKey &&
           active.mode === "live" && (
-            <div className="w-full max-w-2xl mx-auto rounded-2xl border border-white/12 bg-[#0b111b]/90 px-6 py-4 text-center">
+            <div className="w-full max-w-2xl mx-auto rounded-2xl border border-white/12 bg-[#0b111b]/90 px-6 py-4 text-center mb-6">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#d4b47b]">
                 {CHURCH_NAME_DISPLAY} · Broadcast Overlay
               </p>
@@ -743,13 +811,51 @@ export function ProjectorScreen({
     );
   }
 
+  // Dedicated Music Director Output (?view=md for Band Leader / Worship Musicians)
+  if (isMusicDirectorView) {
+    const nextIdx = safeIndex + 1;
+    const rawNextPrimary = nextIdx < totalSlides ? active.slides[nextIdx]?.trim() || "" : "";
+    const nextPrimaryText = isScripture
+      ? formatScriptureVerseNumbers(rawNextPrimary)
+      : stripChordProChords(stripProjectorStanzaNumbers(rawNextPrimary));
+    const liveClockStr = new Date(nowMs).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: !active.stageClock24h,
+    });
+
+    return (
+      <MusicDirectorOutput
+        active={active}
+        activeRoomId={activeRoomId}
+        standalone={standalone}
+        sseConnected={sseConnected}
+        hideFullscreenControls={hideFullscreenControls}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
+        onDoubleClickCanvas={handleCanvasDoubleClick}
+        safeIndex={safeIndex}
+        totalSlides={totalSlides}
+        primaryText={primaryText}
+        secondaryText={secondaryText}
+        nextPrimaryText={nextPrimaryText}
+        liveClockStr={liveClockStr}
+        fontClass={fontClass}
+        uppercaseClass={uppercaseClass}
+        prefersReducedMotion={prefersReducedMotion}
+        onMusicMetaUpdated={onMusicMetaUpdated}
+      />
+    );
+  }
+
   // Stage / Confidence Monitor Mode (for Worship Leader, Choir, or Pastor on Stage)
   if (isStageView) {
     const nextIdx = safeIndex + 1;
     const rawNextPrimary = nextIdx < totalSlides ? active.slides[nextIdx]?.trim() || "" : "";
     const nextPrimaryText = isScripture
       ? formatScriptureVerseNumbers(rawNextPrimary)
-      : stripProjectorStanzaNumbers(rawNextPrimary);
+      : stripChordProChords(stripProjectorStanzaNumbers(rawNextPrimary));
     const liveClockStr = new Date(nowMs).toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
@@ -758,16 +864,30 @@ export function ProjectorScreen({
     });
     const showNextPanel = active.stageShowNextSlide !== false;
     const showNotesPanel = active.stageShowNotes !== false;
+    const stageLayout = active.stageLayout || "classic";
+    const planSummary = summarizeActivePlanSection(active.serviceQueue || [], active.activeScheduleId);
+    const transposeSteps = active.transposeSteps || 0;
+    const effectiveKey = active.songKey?.trim()
+      ? transposeMusicalKey(active.songKey.trim(), transposeSteps)
+      : "";
+    const capo = active.songCapo || 0;
+    const capoShape = effectiveKey && capo > 0 ? computeCapoShapeKey(effectiveKey, capo) : "";
+    const showStageChords = active.stageShowChords !== false && !isScripture && hasChordProMarkers(rawPrimary);
+    const beatPulseSec =
+      active.bpm && active.bpm > 0 && active.bpmPulseEnabled !== false && !prefersReducedMotion
+        ? Math.max(0.28, 60 / active.bpm)
+        : null;
 
     return (
       <div
         data-testid="projector-stage-monitor"
+        data-stage-layout={stageLayout}
         onDoubleClick={handleCanvasDoubleClick}
-        className={`${hideFullscreenControls ? "h-full" : "h-dvh"} w-full bg-[#070b11] text-slate-100 flex flex-col justify-between p-4 sm:p-7 gap-4 overflow-hidden select-none`}
+        className={`${hideFullscreenControls ? "h-full" : "h-dvh"} w-full bg-[#070b11] text-slate-100 flex flex-col justify-between p-4 sm:p-6 gap-3.5 overflow-hidden select-none`}
       >
         {/* Top Confidence Bar */}
         <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3">
-          <div className="min-w-0 flex items-center gap-3">
+          <div className="min-w-0 flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-bold uppercase tracking-[0.16em] text-sky-400">
               {CHURCH_NAME_DISPLAY} · Stage Monitor
             </span>
@@ -784,12 +904,49 @@ export function ProjectorScreen({
             >
               Audience: {active.mode}
             </span>
+
+            {planSummary?.sectionLabel && (
+              <span
+                data-testid="stage-plan-section-badge"
+                className="rounded-md border border-sky-400/35 bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-200"
+              >
+                {planSummary.sectionLabel}
+              </span>
+            )}
+
             {totalSlides > 0 && (
               <span className="truncate text-sm font-semibold text-white">
                 {getProjectorFooterTitle(active)}
                 <span className="ml-2 font-mono-tabular text-amber-300">
                   ({String(safeIndex + 1).padStart(2, "0")}/{String(totalSlides).padStart(2, "0")})
                 </span>
+              </span>
+            )}
+
+            {(effectiveKey || active.bpm) && (
+              <span
+                data-testid="stage-music-badge"
+                className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-400/12 px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[#f3cb74]"
+              >
+                {effectiveKey && (
+                  <span>
+                    Key {effectiveKey}
+                    {capoShape ? ` (Capo ${capo}: ${capoShape})` : capo > 0 ? ` (Capo ${capo})` : ""}
+                  </span>
+                )}
+                {effectiveKey && active.bpm ? <span className="opacity-45">·</span> : null}
+                {active.bpm ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-300">
+                    {active.bpm} BPM
+                    {beatPulseSec && (
+                      <span
+                        aria-hidden="true"
+                        style={{ animation: `pulse ${beatPulseSec.toFixed(3)}s ease-in-out infinite` }}
+                        className="h-2 w-2 rounded-full bg-emerald-400"
+                      />
+                    )}
+                  </span>
+                ) : null}
               </span>
             )}
           </div>
@@ -833,86 +990,175 @@ export function ProjectorScreen({
           </div>
         </header>
 
-        {/* Center Current Slide (Huge, High-Contrast for Stage Readability) */}
-        <section className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/90 bg-[#0b111b] px-6 py-4 text-center overflow-y-auto">
-          <div className="m-auto w-full max-w-5xl space-y-2.5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">
-              Current Slide
-            </p>
-            {totalSlides === 0 ? (
-              <p className="text-xl sm:text-2xl text-slate-400">
-                Waiting for Console ({!standalone || sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {primaryText && (
-                  <p
-                    className={`whitespace-pre-line font-semibold text-white ${fontClass} ${uppercaseClass} ${
-                      secondaryText
-                        ? "text-[clamp(1.3rem,2.6vw,2.4rem)] leading-[1.35]"
-                        : "text-[clamp(1.6rem,3.6vw,3.3rem)] leading-[1.4]"
-                    }`}
-                  >
-                    {primaryText}
+        {/* Stage Body by Template Layout (classic | focus | compact) */}
+        {stageLayout === "compact" ? (
+          <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3.5 overflow-hidden">
+            <section className="md:col-span-7 min-h-0 flex flex-col rounded-2xl border border-slate-800/90 bg-[#0b111b] px-5 py-4 text-center overflow-y-auto">
+              <div className="m-auto w-full space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+                  Current Slide
+                </p>
+                {totalSlides === 0 ? (
+                  <p className="text-lg text-slate-400">
+                    Waiting for Console ({!standalone || sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
                   </p>
-                )}
-                {secondaryText && (
-                  <p className="whitespace-pre-line font-medium text-amber-300/90 text-[clamp(0.95rem,1.8vw,1.5rem)] leading-[1.38] font-[family-name:var(--font-sans-ml)]">
-                    {secondaryText}
-                  </p>
+                ) : showStageChords ? (
+                  <ChordProLyricsBlock
+                    text={rawPrimary}
+                    transposeSteps={transposeSteps}
+                    size="compact"
+                    fontClass={fontClass}
+                    uppercaseClass={uppercaseClass}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    {primaryText && (
+                      <p className={`whitespace-pre-line font-semibold text-white ${fontClass} ${uppercaseClass} text-[clamp(1.2rem,2.3vw,2.1rem)] leading-[1.38]`}>
+                        {primaryText}
+                      </p>
+                    )}
+                    {secondaryText && (
+                      <p className="whitespace-pre-line font-medium text-amber-300/90 text-[clamp(0.9rem,1.5vw,1.3rem)] leading-[1.38] font-[family-name:var(--font-sans-ml)]">
+                        {secondaryText}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        </section>
+            </section>
 
-        {/* Bottom Split: Next Slide Preview + Private Booth Whisper / Alert */}
-        {(showNextPanel || showNotesPanel) && (
-          <footer
-            className={`shrink-0 grid grid-cols-1 gap-3 ${
-              showNextPanel && showNotesPanel ? "md:grid-cols-3" : "md:grid-cols-1"
-            }`}
-          >
-            {showNextPanel && (
-              <div
-                className={`${
-                  showNotesPanel ? "md:col-span-2" : ""
-                } rounded-2xl border border-slate-800 bg-[#0d1420] px-5 py-3.5`}
-              >
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
-                  Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
-                </p>
-                <p className="whitespace-pre-line text-sm sm:text-lg font-medium text-slate-200 line-clamp-3 font-[family-name:var(--font-sans-ml)]">
-                  {nextPrimaryText || "End of current item — prepare next schedule item."}
-                </p>
-              </div>
-            )}
-
-            {showNotesPanel && (
-              <div
-                data-testid="stage-whisper-card"
-                className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
-                  active.stageNote?.trim()
-                    ? "border-amber-400/55 bg-amber-400/12"
-                    : "border-slate-800 bg-[#0d1420]"
-                }`}
-              >
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
-                    {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
+            <div className="md:col-span-5 min-h-0 flex flex-col gap-3">
+              {showNextPanel && (
+                <div className="flex-1 rounded-2xl border border-slate-800 bg-[#0d1420] px-4 py-3.5 overflow-y-auto">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1.5">
+                    Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
                   </p>
-                  <p className="text-sm sm:text-base font-semibold text-white">
-                    {active.stageNote?.trim() ||
-                      active.alertBanner?.trim() ||
-                      "No private booth cue right now."}
+                  <p className="whitespace-pre-line text-sm sm:text-base font-medium text-slate-200 font-[family-name:var(--font-sans-ml)]">
+                    {nextPrimaryText || "End of current item — prepare next schedule item."}
                   </p>
                 </div>
-                <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
-                  Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
+              )}
+              {showNotesPanel && (
+                <div
+                  data-testid="stage-whisper-card"
+                  className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
+                    active.stageNote?.trim()
+                      ? "border-amber-400/55 bg-amber-400/12"
+                      : "border-slate-800 bg-[#0d1420]"
+                  }`}
+                >
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                      {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
+                    </p>
+                    <p className="text-sm font-semibold text-white">
+                      {active.stageNote?.trim() || activeAlertText || "No private booth cue right now."}
+                    </p>
+                  </div>
+                  <p className="text-[11px] font-mono-tabular text-slate-400 pt-2">
+                    Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <section className="flex-1 min-h-0 flex flex-col rounded-2xl border border-slate-800/90 bg-[#0b111b] px-6 py-4 text-center overflow-y-auto">
+              <div className="m-auto w-full max-w-5xl space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">
+                  Current Slide
                 </p>
+                {totalSlides === 0 ? (
+                  <p className="text-xl sm:text-2xl text-slate-400">
+                    Waiting for Console ({!standalone || sseConnected ? `Room ${activeRoomId} Synced` : "Connecting..."})
+                  </p>
+                ) : showStageChords ? (
+                  <ChordProLyricsBlock
+                    text={rawPrimary}
+                    transposeSteps={transposeSteps}
+                    size="stage"
+                    fontClass={fontClass}
+                    uppercaseClass={uppercaseClass}
+                  />
+                ) : (
+                  <div className="space-y-2.5">
+                    {primaryText && (
+                      <p
+                        className={`whitespace-pre-line font-semibold text-white ${fontClass} ${uppercaseClass} ${
+                          stageLayout === "focus"
+                            ? "text-[clamp(1.85rem,4.1vw,3.75rem)] leading-[1.34]"
+                            : secondaryText
+                              ? "text-[clamp(1.3rem,2.6vw,2.4rem)] leading-[1.35]"
+                              : "text-[clamp(1.6rem,3.6vw,3.3rem)] leading-[1.4]"
+                        }`}
+                      >
+                        {primaryText}
+                      </p>
+                    )}
+                    {secondaryText && (
+                      <p className="whitespace-pre-line font-medium text-amber-300/90 text-[clamp(0.95rem,1.8vw,1.5rem)] leading-[1.38] font-[family-name:var(--font-sans-ml)]">
+                        {secondaryText}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+            </section>
+
+            {/* Bottom Split: Next Slide Preview + Private Booth Whisper / Alert */}
+            {(showNextPanel || showNotesPanel) && (
+              <footer
+                className={`shrink-0 grid grid-cols-1 gap-3 ${
+                  showNextPanel && showNotesPanel ? "md:grid-cols-3" : "md:grid-cols-1"
+                }`}
+              >
+                {showNextPanel && (
+                  <div
+                    className={`${
+                      showNotesPanel ? "md:col-span-2" : ""
+                    } rounded-2xl border border-slate-800 bg-[#0d1420] px-5 ${
+                      stageLayout === "focus" ? "py-2.5" : "py-3.5"
+                    }`}
+                  >
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                      Up Next {nextIdx < totalSlides ? `(Slide ${nextIdx + 1})` : ""}
+                    </p>
+                    <p className="whitespace-pre-line text-sm sm:text-lg font-medium text-slate-200 line-clamp-2 font-[family-name:var(--font-sans-ml)]">
+                      {nextPrimaryText || "End of current item — prepare next schedule item."}
+                    </p>
+                  </div>
+                )}
+
+                {showNotesPanel && (
+                  <div
+                    data-testid="stage-whisper-card"
+                    className={`rounded-2xl border px-4 ${
+                      stageLayout === "focus" ? "py-2.5" : "py-3.5"
+                    } flex flex-col justify-between ${
+                      active.stageNote?.trim()
+                        ? "border-amber-400/55 bg-amber-400/12"
+                        : "border-slate-800 bg-[#0d1420]"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">
+                        {active.stageNote?.trim() ? "Booth Whisper (Stage Only)" : "Stage Notice"}
+                      </p>
+                      <p className="text-sm sm:text-base font-semibold text-white">
+                        {active.stageNote?.trim() ||
+                          activeAlertText ||
+                          "No private booth cue right now."}
+                      </p>
+                    </div>
+                    <p className="text-[11px] font-mono-tabular text-slate-400 pt-1.5">
+                      Room: {activeRoomId} · {!standalone || sseConnected ? "Live Synced" : "Syncing..."}
+                    </p>
+                  </div>
+                )}
+              </footer>
             )}
-          </footer>
+          </>
         )}
       </div>
     );
@@ -948,6 +1194,10 @@ export function ProjectorScreen({
     matchedBackdrop?.image && matchedBackdrop.image !== failedBackdropUrl
       ? matchedBackdrop.image
       : null;
+  const isVisualizerBackdrop =
+    active.backdrop === "visualizer-aurora" ||
+    active.backdrop === "visualizer-liquid" ||
+    active.backdrop === "visualizer-nebula";
   const slideKey = `${active.mode}-${active.contentKind}-${active.songId ?? "x"}-${active.songTitle}-${safeIndex}`;
 
   return (
@@ -957,6 +1207,25 @@ export function ProjectorScreen({
       onDoubleClick={handleCanvasDoubleClick}
       className={`group relative w-full flex flex-col justify-between overflow-hidden select-none ${marginPaddingClass} ${backgroundClass}`}
     >
+      {/* Optional Generative Worship Visualizer */}
+      {isVisualizerBackdrop && (
+        <>
+          <AuroraVisualizerCanvas
+            preset={active.backdrop as AuroraVisualizerPreset}
+            bpm={active.bpm}
+            paused={active.backdropMotion === false || embedded}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundColor: "rgba(4, 7, 14, 1)",
+              opacity: Math.max(0.24, Math.min(0.72, effectiveDimOpacity * 0.65)),
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
+        </>
+      )}
+
       {/* Optional Scenic Backdrop + Configurable Contrast Scrim & Depth Blur */}
       {backdropImage && (
         <>
@@ -1162,6 +1431,46 @@ export function ProjectorScreen({
                 </div>
               )}
             </div>
+          ) : active.qrImageDataUrl ? (
+            <div
+              data-testid="projector-qr-slide-card"
+              className={`m-auto flex flex-col items-center justify-center text-center ${
+                embedded ? "gap-1.5" : "gap-5 sm:gap-6"
+              }`}
+            >
+              <div
+                className={`rounded-2xl bg-white shadow-[0_24px_70px_rgba(0,0,0,0.65)] ${
+                  embedded ? "p-1.5" : "p-4 sm:p-6"
+                }`}
+              >
+                <img
+                  src={active.qrImageDataUrl}
+                  alt={active.qrLabel || "QR Code"}
+                  data-testid="projector-qr-slide-img"
+                  className={
+                    embedded
+                      ? "h-[72px] w-[72px] object-contain"
+                      : "h-[clamp(14rem,42vh,26rem)] w-[clamp(14rem,42vh,26rem)] object-contain"
+                  }
+                />
+              </div>
+              <div className={embedded ? "space-y-0 px-2" : "space-y-1.5 max-w-3xl px-4"}>
+                <p
+                  className={`font-display font-bold ${shadowClass} ${
+                    embedded
+                      ? "text-[10px] leading-tight tracking-normal text-white/95"
+                      : "text-[clamp(1.6rem,3.4vw,3rem)] leading-tight tracking-tight"
+                  }`}
+                >
+                  {active.qrLabel || active.songTitle || "Scan QR Code"}
+                </p>
+                {active.songAuthor && !embedded && (
+                  <p className={`text-sm sm:text-lg font-mono-tabular ${subtleTextClass} truncate`}>
+                    {active.songAuthor}
+                  </p>
+                )}
+              </div>
+            </div>
           ) : (
             <div
               className={`w-full max-w-5xl mx-auto px-2 ${alignClass} ${
@@ -1216,8 +1525,22 @@ export function ProjectorScreen({
           )}
       </motion.div>
 
+      {/* Non-Destructive Quick Live Overlay (e.g. Choir cue, Pastor point, Call to Prayer) */}
+      {active.quickTextOverlay?.trim() && (
+        <div
+          data-testid="projector-quick-text-overlay"
+          className={`relative z-20 shrink-0 mt-1 mb-1.5 mx-auto max-w-4xl rounded-xl border px-4 py-2 text-center shadow-xl backdrop-blur-md ${
+            isLightPaper
+              ? "border-[#1b1815]/25 bg-white/95 text-[#1b1815]"
+              : "border-[#e5b567]/60 bg-[#070b14]/95 text-[#faf6ef]"
+          } ${embedded ? "text-[8px] px-2 py-0.5 leading-tight" : "text-sm sm:text-base font-semibold"}`}
+        >
+          <p className="whitespace-pre-line">{active.quickTextOverlay.trim()}</p>
+        </div>
+      )}
+
       {/* Optional Non-Intrusive Sanctuary Notice / Nursery Alert Strip */}
-      {active.alertBanner?.trim() && (
+      {activeAlertText && (
         <div
           data-testid="projector-alert-banner"
           className={`relative z-20 shrink-0 mb-1.5 mx-auto max-w-5xl flex items-center gap-2 rounded-xl border px-3.5 py-1.5 text-center shadow-lg ${
@@ -1227,7 +1550,7 @@ export function ProjectorScreen({
           } ${embedded ? "text-[8px] px-2 py-0.5" : "text-xs sm:text-sm font-bold"}`}
         >
           <Bell className={embedded ? "h-2.5 w-2.5 shrink-0" : "h-4 w-4 shrink-0"} aria-hidden="true" />
-          <span className="truncate">{active.alertBanner.trim()}</span>
+          <span className="truncate">{activeAlertText}</span>
         </div>
       )}
 

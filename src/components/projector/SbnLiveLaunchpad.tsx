@@ -71,6 +71,7 @@ export const QUICK_SCRIPTURE_STARTERS: QuickScriptureStarter[] = [
 
 interface SbnLiveLaunchpadProps {
   locale: Locale;
+  isLight?: boolean;
   loadingRef: string | null;
   onOpenBible: () => void;
   onOpenSongs: () => void;
@@ -80,6 +81,7 @@ interface SbnLiveLaunchpadProps {
 
 export function SbnLiveLaunchpad({
   locale,
+  isLight = false,
   loadingRef,
   onOpenBible,
   onOpenSongs,
@@ -101,12 +103,20 @@ export function SbnLiveLaunchpad({
       onClick: onOpenBible,
       image: sanctuaryStageImg,
       imageAlt: "Warm sunlit sanctuary stage ready for scripture projection",
-      ringClass: "border-[#d4b47b]/35 hover:border-[#d4b47b]/85",
-      iconWrapClass: "bg-[#d4b47b]/20 border-[#d4b47b]/45 text-[#f0d8a8]",
-      metaClass: "text-[#e9cd96]",
-      actionClass: "text-[#f0d8a8]",
-      scrimClass: "from-[#17120c]/95 via-[#14100b]/82 to-[#0d0b09]/55",
-      glowClass: "from-[#d4b47b]/20 via-transparent to-transparent",
+      ringClass: isLight
+        ? "border-amber-600/30 hover:border-amber-600/75 bg-white shadow-sm"
+        : "border-[#d4b47b]/35 hover:border-[#d4b47b]/85",
+      iconWrapClass: isLight
+        ? "bg-amber-500/15 border-amber-600/35 text-amber-800"
+        : "bg-[#d4b47b]/20 border-[#d4b47b]/45 text-[#f0d8a8]",
+      metaClass: isLight ? "text-amber-800" : "text-[#e9cd96]",
+      actionClass: isLight ? "text-amber-800" : "text-[#f0d8a8]",
+      scrimClass: isLight
+        ? "from-white/95 via-white/88 to-[#fffaf0]/75"
+        : "from-[#17120c]/95 via-[#14100b]/82 to-[#0d0b09]/55",
+      glowClass: isLight
+        ? "from-amber-400/15 via-transparent to-transparent"
+        : "from-[#d4b47b]/20 via-transparent to-transparent",
     },
     {
       id: "songs",
@@ -120,12 +130,20 @@ export function SbnLiveLaunchpad({
       onClick: onOpenSongs,
       image: songsBackdropImg,
       imageAlt: "Worship sanctuary lighting backdrop for song lyrics",
-      ringClass: "border-sky-400/30 hover:border-sky-400/80",
-      iconWrapClass: "bg-sky-500/20 border-sky-400/45 text-sky-300",
-      metaClass: "text-sky-300/95",
-      actionClass: "text-sky-200",
-      scrimClass: "from-[#09131f]/95 via-[#0a1421]/82 to-[#080f18]/55",
-      glowClass: "from-sky-400/20 via-transparent to-transparent",
+      ringClass: isLight
+        ? "border-sky-600/30 hover:border-sky-600/75 bg-white shadow-sm"
+        : "border-sky-400/30 hover:border-sky-400/80",
+      iconWrapClass: isLight
+        ? "bg-sky-500/15 border-sky-600/35 text-sky-800"
+        : "bg-sky-500/20 border-sky-400/45 text-sky-300",
+      metaClass: isLight ? "text-sky-700" : "text-sky-300/95",
+      actionClass: isLight ? "text-sky-700" : "text-sky-200",
+      scrimClass: isLight
+        ? "from-white/95 via-white/88 to-[#f0f7ff]/75"
+        : "from-[#09131f]/95 via-[#0a1421]/82 to-[#080f18]/55",
+      glowClass: isLight
+        ? "from-sky-400/15 via-transparent to-transparent"
+        : "from-sky-400/20 via-transparent to-transparent",
     },
     {
       id: "notes",
@@ -139,12 +157,20 @@ export function SbnLiveLaunchpad({
       onClick: onOpenNotes,
       image: boothConsoleImg,
       imageAlt: "Live broadcast booth control console illuminated in amber and violet",
-      ringClass: "border-amber-400/30 hover:border-amber-400/80",
-      iconWrapClass: "bg-amber-500/20 border-amber-400/45 text-amber-300",
-      metaClass: "text-amber-300/95",
-      actionClass: "text-amber-200",
-      scrimClass: "from-[#171109]/95 via-[#18120c]/82 to-[#100c08]/55",
-      glowClass: "from-amber-400/20 via-transparent to-transparent",
+      ringClass: isLight
+        ? "border-violet-600/25 hover:border-violet-600/70 bg-white shadow-sm"
+        : "border-amber-400/30 hover:border-amber-400/80",
+      iconWrapClass: isLight
+        ? "bg-violet-500/15 border-violet-600/35 text-violet-800"
+        : "bg-amber-500/20 border-amber-400/45 text-amber-300",
+      metaClass: isLight ? "text-violet-700" : "text-amber-300/95",
+      actionClass: isLight ? "text-violet-700" : "text-amber-200",
+      scrimClass: isLight
+        ? "from-white/95 via-white/88 to-[#f7f4ff]/75"
+        : "from-[#171109]/95 via-[#18120c]/82 to-[#100c08]/55",
+      glowClass: isLight
+        ? "from-violet-400/15 via-transparent to-transparent"
+        : "from-amber-400/20 via-transparent to-transparent",
     },
   ];
 
@@ -165,21 +191,35 @@ export function SbnLiveLaunchpad({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0b0e15] min-h-[146px] flex flex-col justify-between p-4 sm:p-6"
+        className={`relative overflow-hidden rounded-2xl border min-h-[146px] flex flex-col justify-between p-4 sm:p-6 ${
+          isLight
+            ? "border-slate-300/80 bg-white shadow-sm"
+            : "border-white/[0.12] bg-[#0b0e15]"
+        }`}
       >
         <img
           src={stageHorizonImg}
           alt="Wide worship sanctuary stage glowing with golden and sapphire beams"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover opacity-55 explore-ken-burns"
+          className={`absolute inset-0 h-full w-full object-cover explore-ken-burns ${
+            isLight ? "opacity-18" : "opacity-55"
+          }`}
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#07090e]/95 via-[#0a0f18]/80 to-[#0e1320]/45"
+          className={`absolute inset-0 bg-gradient-to-r ${
+            isLight
+              ? "from-white/95 via-[#F8FAFC]/88 to-[#EEF4FF]/70"
+              : "from-[#07090e]/95 via-[#0a0f18]/80 to-[#0e1320]/45"
+          }`}
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_85%_20%,rgba(56,189,248,0.22),transparent_55%),radial-gradient(ellipse_at_20%_85%,rgba(212,180,123,0.24),transparent_55%)]"
+          className={`absolute inset-0 ${
+            isLight
+              ? "bg-[radial-gradient(ellipse_at_85%_20%,rgba(59,130,246,0.14),transparent_55%),radial-gradient(ellipse_at_20%_85%,rgba(217,150,42,0.15),transparent_55%)]"
+              : "bg-[radial-gradient(ellipse_at_85%_20%,rgba(56,189,248,0.22),transparent_55%),radial-gradient(ellipse_at_20%_85%,rgba(212,180,123,0.24),transparent_55%)]"
+          }`}
         />
 
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
@@ -255,7 +295,9 @@ export function SbnLiveLaunchpad({
                 src={image}
                 alt={imageAlt}
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover opacity-40 transition-transform duration-500 ease-out group-hover:scale-105 group-hover:opacity-55"
+                className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
+                  isLight ? "opacity-16 group-hover:opacity-24" : "opacity-40 group-hover:opacity-55"
+                }`}
               />
               <div
                 aria-hidden="true"
@@ -273,7 +315,13 @@ export function SbnLiveLaunchpad({
                   >
                     <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                   </span>
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.15] bg-white/[0.06] text-white/80 transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-white/[0.14]">
+                  <span
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition-all duration-200 group-hover:translate-x-0.5 ${
+                      isLight
+                        ? "border-slate-300 bg-slate-100/90 text-slate-700 group-hover:bg-slate-200"
+                        : "border-white/[0.15] bg-white/[0.06] text-white/80 group-hover:bg-white/[0.14]"
+                    }`}
+                  >
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 </div>
