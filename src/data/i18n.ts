@@ -102,13 +102,13 @@ export const UI_COPY: Record<
   }
 > = {
   en: {
-    brand: "SBN BIBLE",
-    tagline: "Read. Understand. Explore. Grow.",
+    brand: "SBN Ark",
+    tagline: "Scripture. Worship. Live Projection.",
     nav: {
       home: "Home",
-      bible: "Bible",
+      bible: "SBN Bible",
       study: "Study",
-      songs: "Songs",
+      songs: "SBN Songs",
       explore: "Explore",
       atlas: "Atlas",
       measurements: "Biblical Measurements",
@@ -116,10 +116,10 @@ export const UI_COPY: Record<
       library: "Library",
     },
     home: {
-      eyebrow: "SBN BIBLE · English & Malayalam",
+      eyebrow: "SBN Ark · English & Malayalam",
       heroTitle: "Read the Living Word with clarity, depth, and grace.",
       heroSubtitle:
-        "Open all 66 books side by side in English and Malayalam, explore Hebrew and Greek word roots, and walk through illustrated profiles of biblical figures and sacred places.",
+        "Browse all 66 books on the interactive shelf, read English and Malayalam side by side, and listen with continuous chapter audio.",
       primaryCta: "Open Bible Reader",
       secondaryCta: "Launch Study Mentor",
       searchPlaceholder: "Search verses (love, sneham), John 4, King David, or മലയാളം...",
@@ -202,13 +202,13 @@ export const UI_COPY: Record<
     },
   },
   ml: {
-    brand: "SBN BIBLE",
-    tagline: "വായിക്കുക. മനസ്സിലാക്കുക. പര്യവേക്ഷണം ചെയ്യുക. വളരുക.",
+    brand: "SBN Ark",
+    tagline: "തിരുവെഴുത്ത്. ആരാധന. ലൈവ് പ്രൊജക്ഷൻ.",
     nav: {
       home: "ഹോം",
-      bible: "ബൈബിൾ",
+      bible: "SBN ബൈബിൾ",
       study: "പഠനം",
-      songs: "ഗാനങ്ങൾ",
+      songs: "SBN ഗാനങ്ങൾ",
       explore: "പര്യവേക്ഷണം",
       atlas: "ഭൂപടം",
       measurements: "ബൈബിൾ അളവുകൾ",
@@ -216,10 +216,10 @@ export const UI_COPY: Record<
       library: "ലൈബ്രറി",
     },
     home: {
-      eyebrow: "SBN BIBLE · മലയാളം & ഇംഗ്ലീഷ്",
+      eyebrow: "SBN Ark · മലയാളം & ഇംഗ്ലീഷ്",
       heroTitle: "ജീവനുള്ള തിരുവചനം തെളിമയോടെയും ആഴത്തോടെയും വായിക്കുക.",
       heroSubtitle:
-        "66 പുസ്തകങ്ങളും മലയാളത്തിലും ഇംഗ്ലീഷിലും സമാന്തരമായി വായിക്കാം. മൂലഭാഷാ പഠനവും ബൈബിൾ വ്യക്തികളുടെയും സ്ഥലങ്ങളുടെയും സമ്പൂർണ്ണ പ്രൊഫൈലുകളും ഒരുമിച്ച് പര്യവേക്ഷണം ചെയ്യുക.",
+        "66 പുസ്തകങ്ങളും മലയാളത്തിലും ഇംഗ്ലീഷിലും സമാന്തരമായി വായിക്കാം. തുടർച്ചയായ അദ്ധ്യായ ഓഡിയോ സഹിതം തിരുവചനം ശ്രവിക്കാം.",
       primaryCta: "ബൈബിൾ വായന തുടങ്ങുക",
       secondaryCta: "പഠന സഹായി തുറക്കുക",
       searchPlaceholder: "വാക്യങ്ങൾ, മംഗ്ലീഷ് (sneham), യോഹന്നാൻ 4, ദാവീദ് തിരയുക...",

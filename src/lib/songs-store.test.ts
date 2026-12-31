@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSongsIndex,
+  buildSongsIndexAsync,
   getSongDetailById,
   getSongsCatalogIndex,
+  getSongsCatalogIndexAsync,
   searchSongsIndex,
 } from "./songs-store.ts";
 import type { RawSongsCatalog } from "../types/songs.ts";
@@ -179,5 +181,19 @@ test("song index numbers (1, 13, 354) are assigned sequentially and searchable b
 
   const detail354 = getSongDetailById(realIndex, byNum354.items[0].id);
   assert.equal(detail354?.songNumber, 354);
+});
+
+test("buildSongsIndexAsync and getSongsCatalogIndexAsync match sync index output", async () => {
+  const syncIdx = buildSongsIndex(FIXTURE_CATALOG);
+  const asyncIdx = await buildSongsIndexAsync(FIXTURE_CATALOG, 1);
+  assert.equal(asyncIdx.totalSongs, syncIdx.totalSongs);
+  assert.deepEqual(asyncIdx.categories, syncIdx.categories);
+  assert.equal(
+    searchSongsIndex(asyncIdx, { query: "priyane" }).total,
+    searchSongsIndex(syncIdx, { query: "priyane" }).total
+  );
+
+  const realAsync = await getSongsCatalogIndexAsync(process.cwd());
+  assert.equal(realAsync.totalSongs, 4936);
 });
 

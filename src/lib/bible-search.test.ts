@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildBibleSearchIndex,
+  buildBibleSearchIndexAsync,
   findHighlightedParts,
   malayalamToPhonetic,
   normalizeMalayalamSearchText,
@@ -12,7 +13,7 @@ import {
   searchBibleVerses,
   type BibleCorpusRow,
 } from "./bible-search";
-import { loadBibleSearchIndex } from "./bible-search-store";
+import { loadBibleSearchIndex, loadBibleSearchIndexAsync } from "./bible-search-store";
 
 const SAMPLE_ROWS: BibleCorpusRow[] = [
   [
@@ -146,5 +147,20 @@ test("normalizeMalayalamSearchText unifies chillu-n+ra (ൻ്റ / ൻറ / ന
   assert.equal(normalizeMalayalamSearchText("എൻറെ"), "എന്റെ");
   assert.equal(normalizeMalayalamSearchText("എന്റെ"), "എന്റെ");
   assert.equal(malayalamToPhonetic("എൻറെ"), "ente");
+});
+
+test("buildBibleSearchIndexAsync and loadBibleSearchIndexAsync match sync indexing without blocking", async () => {
+  const syncIndex = buildBibleSearchIndex(SAMPLE_ROWS);
+  const asyncIndex = await buildBibleSearchIndexAsync(SAMPLE_ROWS, undefined, 2);
+  assert.equal(asyncIndex.verses.length, syncIndex.verses.length);
+  assert.deepEqual(
+    searchBibleVerses(asyncIndex, { query: "sneham" }).items.map((i) => i.verseKey),
+    searchBibleVerses(syncIndex, { query: "sneham" }).items.map((i) => i.verseKey)
+  );
+
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const baseDir = path.resolve(__dirname, "..", "..");
+  const realAsync = await loadBibleSearchIndexAsync(baseDir);
+  assert.ok(realAsync && realAsync.verses.length > 31000);
 });
 

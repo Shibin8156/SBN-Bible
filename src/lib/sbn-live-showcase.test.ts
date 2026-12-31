@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   SHOWCASE_SLIDES,
+  filterShowcaseSlides,
   formatShowcaseCounter,
+  getNextQueueSlide,
+  moveShowcaseQueueItem,
   resolveShowcaseLines,
   stepShowcaseSlide,
   stepShowcaseTextScale,
@@ -64,8 +67,47 @@ test("toggleShowcasePin adds and removes slide ids idempotently", () => {
 });
 
 test("formatShowcaseCounter pads values cleanly and matches deck size", () => {
-  assert.equal(formatShowcaseCounter(0, SHOWCASE_SLIDES.length), "01 / 04");
-  assert.equal(formatShowcaseCounter(3, SHOWCASE_SLIDES.length), "04 / 04");
+  const expectedTotal = String(SHOWCASE_SLIDES.length).padStart(2, "0");
+  assert.equal(formatShowcaseCounter(0, SHOWCASE_SLIDES.length), `01 / ${expectedTotal}`);
+  assert.equal(
+    formatShowcaseCounter(SHOWCASE_SLIDES.length - 1, SHOWCASE_SLIDES.length),
+    `${expectedTotal} / ${expectedTotal}`
+  );
   assert.equal(formatShowcaseCounter(9, 4), "04 / 04");
   assert.equal(formatShowcaseCounter(-2, 4), "01 / 04");
+});
+
+test("moveShowcaseQueueItem reorders items cleanly without mutating input", () => {
+  const originalIds = SHOWCASE_SLIDES.map((s) => s.id);
+  const movedUp = moveShowcaseQueueItem(SHOWCASE_SLIDES, "john-3-16", "up");
+  assert.equal(movedUp[0].id, "john-3-16");
+  assert.equal(movedUp[1].id, "psalm-23-1");
+  assert.deepEqual(SHOWCASE_SLIDES.map((s) => s.id), originalIds);
+
+  const movedEdge = moveShowcaseQueueItem(SHOWCASE_SLIDES, "psalm-23-1", "up");
+  assert.deepEqual(movedEdge.map((s) => s.id), originalIds);
+
+  const movedDown = moveShowcaseQueueItem(SHOWCASE_SLIDES, "psalm-23-1", "down");
+  assert.equal(movedDown[0].id, "john-3-16");
+  assert.equal(movedDown[1].id, "psalm-23-1");
+});
+
+test("filterShowcaseSlides filters scripture and worship entries accurately", () => {
+  assert.equal(filterShowcaseSlides(SHOWCASE_SLIDES, "all").length, SHOWCASE_SLIDES.length);
+  const scriptures = filterShowcaseSlides(SHOWCASE_SLIDES, "scripture");
+  assert.ok(scriptures.length >= 3);
+  assert.ok(scriptures.every((s) => s.kind === "scripture"));
+
+  const songs = filterShowcaseSlides(SHOWCASE_SLIDES, "song");
+  assert.ok(songs.length >= 2);
+  assert.ok(songs.every((s) => s.kind === "song"));
+});
+
+test("getNextQueueSlide wraps around to the first item after the end", () => {
+  assert.equal(getNextQueueSlide(SHOWCASE_SLIDES, 0)?.id, SHOWCASE_SLIDES[1].id);
+  assert.equal(
+    getNextQueueSlide(SHOWCASE_SLIDES, SHOWCASE_SLIDES.length - 1)?.id,
+    SHOWCASE_SLIDES[0].id
+  );
+  assert.equal(getNextQueueSlide([SHOWCASE_SLIDES[0]], 0), null);
 });

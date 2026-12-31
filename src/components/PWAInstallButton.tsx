@@ -209,7 +209,7 @@ export function PWAInstallButton({ locale, variant = "header" }: Props) {
   }
 
   const label = locale === "ml" ? "ഇൻസ്റ്റാൾ" : "Install";
-  const ariaLabel = locale === "ml" ? "ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക" : "Install SBN BIBLE app";
+  const ariaLabel = locale === "ml" ? "ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക" : "Install SBN Ark app";
   const isFooter = variant === "footer";
 
   return (
@@ -253,7 +253,7 @@ export function PWAInstallButton({ locale, variant = "header" }: Props) {
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold truncate">
-                  {locale === "ml" ? "SBN BIBLE ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക" : "Install SBN BIBLE App"}
+                  {locale === "ml" ? "SBN Ark ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക" : "Install SBN Ark App"}
                 </p>
                 <p className="text-[11px] text-[#c7bdb0] truncate">
                   {locale === "ml"

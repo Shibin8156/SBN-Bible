@@ -40,6 +40,6 @@ test("getThemeColorHex uses pure black/white on Bible tab and pillar tints elsew
   assert.equal(getThemeColorHex("light", "bible"), "#ffffff");
   assert.equal(getThemeColorHex("dark", "songs"), "#09111e");
   assert.equal(getThemeColorHex("light", "songs"), "#f2f6fc");
-  assert.equal(getThemeColorHex("dark", "home"), "#12100e");
-  assert.equal(getThemeColorHex("light", "home"), "#f3efe8");
+  assert.equal(getThemeColorHex("dark", "home"), "#060a14");
+  assert.equal(getThemeColorHex("light", "home"), "#f4f7fc");
 });

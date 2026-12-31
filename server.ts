@@ -39,7 +39,7 @@ import {
 } from "./src/lib/offline-helpers.ts";
 import {
   getSongDetailById,
-  getSongsCatalogIndex,
+  getSongsCatalogIndexAsync,
   searchSongsIndex,
 } from "./src/lib/songs-store.ts";
 import {
@@ -54,8 +54,8 @@ import {
   type BibleSearchScope,
 } from "./src/lib/bible-search.ts";
 import {
-  getLocalCorpusChapter,
-  loadBibleSearchIndex,
+  getLocalCorpusChapterAsync,
+  loadBibleSearchIndexAsync,
 } from "./src/lib/bible-search-store.ts";
 import { getGodlyMalayalamChapter } from "./src/lib/godly-bible-store.ts";
 import { getFbiChapter } from "./src/lib/fbi-bible-store.ts";
@@ -679,7 +679,7 @@ async function getChapterVerses(
     return { verses: chapterFetchCache.get(key)!, sourceNote: "Cached Chapter" };
   }
 
-  const localCorpusVerses = getLocalCorpusChapter(__dirname, translationId, book.id, chapter);
+  const localCorpusVerses = await getLocalCorpusChapterAsync(__dirname, translationId, book.id, chapter);
   if (localCorpusVerses && localCorpusVerses.length > 0) {
     chapterFetchCache.set(key, localCorpusVerses);
     return {
@@ -833,8 +833,8 @@ app.get("/api/bible/chapter", async (req, res) => {
 });
 
 // Endpoint: Full 66-book bilingual + Manglish Bible verse search (31,106 parallel verses)
-app.get("/api/bible/search", (req, res) => {
-  const index = loadBibleSearchIndex(__dirname);
+app.get("/api/bible/search", async (req, res) => {
+  const index = await loadBibleSearchIndexAsync(__dirname);
   if (!index) {
     res.status(503).json({ error: "Bible search index is unavailable." });
     return;
@@ -2412,8 +2412,8 @@ GUIDELINES:
 });
 
 // Endpoints: Imported VerseView Song Lyrics Database (4,936 songs across Malayalam, Sunday School, and English)
-app.get("/api/songs/categories", (_req, res) => {
-  const index = getSongsCatalogIndex(__dirname);
+app.get("/api/songs/categories", async (_req, res) => {
+  const index = await getSongsCatalogIndexAsync(__dirname);
   res.setHeader("Cache-Control", "no-store");
   res.json({
     source: index.source,
@@ -2422,8 +2422,8 @@ app.get("/api/songs/categories", (_req, res) => {
   });
 });
 
-app.get("/api/songs/search", (req, res) => {
-  const index = getSongsCatalogIndex(__dirname);
+app.get("/api/songs/search", async (req, res) => {
+  const index = await getSongsCatalogIndexAsync(__dirname);
   const category = String(req.query.category || "all");
   const query = String(req.query.q || "");
   const letter = String(req.query.letter || "");
@@ -2451,13 +2451,13 @@ app.get("/api/songs/search", (req, res) => {
   res.json(result);
 });
 
-app.get("/api/songs/:id", (req, res) => {
+app.get("/api/songs/:id", async (req, res) => {
   const id = parseInt(String(req.params.id || ""), 10);
   if (!Number.isFinite(id) || id <= 0) {
     res.status(400).json({ error: "Invalid song ID." });
     return;
   }
-  const index = getSongsCatalogIndex(__dirname);
+  const index = await getSongsCatalogIndexAsync(__dirname);
   const song = getSongDetailById(index, id);
   if (!song) {
     res.status(404).json({ error: "Song not found." });
@@ -2587,7 +2587,7 @@ app.post("/api/projector/state", (req, res) => {
   res.json({ ok: true, room: roomId, ...counts, updatedAt: room.state?.updatedAt ?? 0 });
 });
 
-app.post("/api/projector/command", (req, res) => {
+app.post("/api/projector/command", async (req, res) => {
   const body = req.body as { room?: unknown; command?: unknown } | undefined;
   const roomId = sanitizeProjectorRoomId(
     typeof body?.room === "string" ? body.room : null
@@ -2614,7 +2614,7 @@ app.post("/api/projector/command", (req, res) => {
   if (rawCmd.type === "project-schedule-item" && typeof rawCmd.itemId === "string") {
     const queueItem = (room.state.serviceQueue || []).find((entry) => entry.id === rawCmd.itemId);
     if (queueItem?.kind === "song" && !queueItem.slides?.length && queueItem.song.id > 0) {
-      resolvedSongDetail = getSongDetailById(getSongsCatalogIndex(__dirname), queueItem.song.id);
+      resolvedSongDetail = getSongDetailById(await getSongsCatalogIndexAsync(__dirname), queueItem.song.id);
     }
   }
   const result = applyRemoteProjectorCommand(
@@ -2977,12 +2977,12 @@ async function startServer() {
   httpServer.listen(PORT, HOST, () => {
     console.log(`SBN BIBLE server running at http://localhost:${PORT}`);
     setTimeout(() => {
-      try {
-        getSongsCatalogIndex(__dirname);
-      } catch {
-        // Ignore warm-up errors; request handlers retry cleanly
-      }
-    }, 150);
+      void getSongsCatalogIndexAsync(__dirname)
+        .then(() => loadBibleSearchIndexAsync(__dirname))
+        .catch(() => {
+          // Ignore warm-up errors; request handlers retry cleanly
+        });
+    }, 2500);
   });
 }
 

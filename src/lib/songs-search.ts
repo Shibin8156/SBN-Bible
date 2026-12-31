@@ -84,117 +84,111 @@ function stripSlideLineNumbers(slideText: string): string {
   return slideText.replace(/(?:^|\r?\n)\s*\d+[.):\-\s]+/g, " ").trim();
 }
 
-export function buildSongsIndex(rawCatalog: RawSongsCatalog): SongsCatalogIndex {
-  const catMetaMap = new Map<string, { labelEn: string; labelMl: string; count: number }>();
-  for (const c of rawCatalog.categories) {
-    catMetaMap.set(c.id, { labelEn: c.labelEn, labelMl: c.labelMl, count: 0 });
+function indexRawSong(
+  raw: RawSongRecord,
+  rawIdx: number,
+  catMetaMap: Map<string, { labelEn: string; labelMl: string; count: number }>,
+  categoryNumberMap: Map<string, number>
+): IndexedSong {
+  const existingMeta = catMetaMap.get(raw.c);
+  if (existingMeta) {
+    existingMeta.count += 1;
+  } else {
+    catMetaMap.set(raw.c, { labelEn: raw.c, labelMl: raw.c, count: 1 });
+  }
+  const meta = catMetaMap.get(raw.c)!;
+  const categorySeq = (categoryNumberMap.get(raw.c) ?? 0) + 1;
+  categoryNumberMap.set(raw.c, categorySeq);
+  const catalogNumber = rawIdx + 1;
+  const hasDualScript = Boolean(raw.s2 && raw.s2.some((line) => line.trim().length > 0));
+
+  const summary: SongSummary = {
+    id: raw.id,
+    songNumber: categorySeq,
+    catalogNumber,
+    title: raw.t || raw.t2 || `Song #${raw.id}`,
+    nativeTitle: raw.t2 || "",
+    category: raw.c,
+    categoryLabelEn: meta.labelEn,
+    categoryLabelMl: meta.labelMl,
+    key: raw.k,
+    author: raw.a,
+    hasDualScript,
+    hasYoutube: Boolean(raw.y && /^https?:\/\//i.test(raw.y)),
+    slideCount: Math.max(raw.s.length, raw.s2?.length || 0),
+    previewLine: getPreviewLine(raw),
+  };
+
+  const titleClean = cleanLatinSearchText(`${summary.title} ${summary.nativeTitle}`);
+  const nativeTitleNorm = normalizeMalayalamSearchText(`${summary.nativeTitle} ${summary.title}`);
+  const authorClean = cleanLatinSearchText(raw.a);
+  const titlePhonetic = [
+    hasMalayalamChars(summary.nativeTitle) ? malayalamToPhonetic(summary.nativeTitle) : "",
+    normalizePhoneticLatin(summary.title),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  const slideCount = Math.max(raw.s.length, raw.s2?.length || 0);
+  const allCleanChunks: string[] = [
+    titleClean,
+    authorClean,
+    cleanLatinSearchText(raw.g),
+    cleanLatinSearchText(raw.n),
+  ];
+  const allMlChunks: string[] = [nativeTitleNorm];
+  const allPhoneticChunks: string[] = [titlePhonetic];
+
+  for (let si = 0; si < slideCount; si++) {
+    const s1 = raw.s[si] ? stripSlideLineNumbers(raw.s[si]) : "";
+    const s2 = raw.s2?.[si] ? stripSlideLineNumbers(raw.s2[si]) : "";
+    if (!s1 && !s2) continue;
+
+    const combined = s1 && s2 ? `${s1} ${s2}` : s1 || s2;
+    const slideEnClean = cleanLatinSearchText(combined);
+    const slideMlNorm = hasMalayalamChars(combined) ? normalizeMalayalamSearchText(combined) : "";
+
+    const p1 = s1
+      ? hasMalayalamChars(s1)
+        ? malayalamToPhonetic(s1)
+        : normalizePhoneticLatin(s1)
+      : "";
+    const p2 = s2
+      ? hasMalayalamChars(s2)
+        ? malayalamToPhonetic(s2)
+        : normalizePhoneticLatin(s2)
+      : "";
+    const slidePhonetic = p1 && p2 ? `${p1} ${p2}` : p1 || p2;
+
+    if (slideEnClean) allCleanChunks.push(slideEnClean);
+    if (slideMlNorm) allMlChunks.push(slideMlNorm);
+    if (slidePhonetic) allPhoneticChunks.push(slidePhonetic);
   }
 
-  const songs: IndexedSong[] = [];
-  const byId = new Map<number, IndexedSong>();
-  const categoryNumberMap = new Map<string, number>();
+  const fullClean = allCleanChunks.filter(Boolean).join(" ").trim();
+  const fullMlNorm = allMlChunks.filter(Boolean).join(" ").trim();
+  const fullPhonetic = allPhoneticChunks.filter(Boolean).join(" ").trim();
 
-  for (let rawIdx = 0; rawIdx < rawCatalog.songs.length; rawIdx++) {
-    const raw = rawCatalog.songs[rawIdx];
-    const existingMeta = catMetaMap.get(raw.c);
-    if (existingMeta) {
-      existingMeta.count += 1;
-    } else {
-      catMetaMap.set(raw.c, { labelEn: raw.c, labelMl: raw.c, count: 1 });
-    }
-    const meta = catMetaMap.get(raw.c)!;
-    const categorySeq = (categoryNumberMap.get(raw.c) ?? 0) + 1;
-    categoryNumberMap.set(raw.c, categorySeq);
-    const catalogNumber = rawIdx + 1;
-    const hasDualScript = Boolean(raw.s2 && raw.s2.some((line) => line.trim().length > 0));
+  return {
+    raw,
+    catLabelEn: meta.labelEn,
+    catLabelMl: meta.labelMl,
+    firstLetter: normalizeFirstLetter(summary.title),
+    titleClean,
+    nativeTitleNorm,
+    authorClean,
+    titlePhonetic,
+    fullClean,
+    fullMlNorm,
+    fullPhonetic,
+    summary,
+  };
+}
 
-    const summary: SongSummary = {
-      id: raw.id,
-      songNumber: categorySeq,
-      catalogNumber,
-      title: raw.t || raw.t2 || `Song #${raw.id}`,
-      nativeTitle: raw.t2 || "",
-      category: raw.c,
-      categoryLabelEn: meta.labelEn,
-      categoryLabelMl: meta.labelMl,
-      key: raw.k,
-      author: raw.a,
-      hasDualScript,
-      hasYoutube: Boolean(raw.y && /^https?:\/\//i.test(raw.y)),
-      slideCount: Math.max(raw.s.length, raw.s2?.length || 0),
-      previewLine: getPreviewLine(raw),
-    };
-
-    const titleClean = cleanLatinSearchText(`${summary.title} ${summary.nativeTitle}`);
-    const nativeTitleNorm = normalizeMalayalamSearchText(`${summary.nativeTitle} ${summary.title}`);
-    const authorClean = cleanLatinSearchText(raw.a);
-    const titlePhonetic = [
-      hasMalayalamChars(summary.nativeTitle) ? malayalamToPhonetic(summary.nativeTitle) : "",
-      normalizePhoneticLatin(summary.title),
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-
-    const slideCount = Math.max(raw.s.length, raw.s2?.length || 0);
-    const allCleanChunks: string[] = [
-      titleClean,
-      authorClean,
-      cleanLatinSearchText(raw.g),
-      cleanLatinSearchText(raw.n),
-    ];
-    const allMlChunks: string[] = [nativeTitleNorm];
-    const allPhoneticChunks: string[] = [titlePhonetic];
-
-    for (let si = 0; si < slideCount; si++) {
-      const s1 = raw.s[si] ? stripSlideLineNumbers(raw.s[si]) : "";
-      const s2 = raw.s2?.[si] ? stripSlideLineNumbers(raw.s2[si]) : "";
-      if (!s1 && !s2) continue;
-
-      const combined = s1 && s2 ? `${s1} ${s2}` : s1 || s2;
-      const slideEnClean = cleanLatinSearchText(combined);
-      const slideMlNorm = hasMalayalamChars(combined) ? normalizeMalayalamSearchText(combined) : "";
-
-      const p1 = s1
-        ? hasMalayalamChars(s1)
-          ? malayalamToPhonetic(s1)
-          : normalizePhoneticLatin(s1)
-        : "";
-      const p2 = s2
-        ? hasMalayalamChars(s2)
-          ? malayalamToPhonetic(s2)
-          : normalizePhoneticLatin(s2)
-        : "";
-      const slidePhonetic = p1 && p2 ? `${p1} ${p2}` : p1 || p2;
-
-      if (slideEnClean) allCleanChunks.push(slideEnClean);
-      if (slideMlNorm) allMlChunks.push(slideMlNorm);
-      if (slidePhonetic) allPhoneticChunks.push(slidePhonetic);
-    }
-
-    const fullClean = allCleanChunks.filter(Boolean).join(" ").trim();
-    const fullMlNorm = allMlChunks.filter(Boolean).join(" ").trim();
-    const fullPhonetic = allPhoneticChunks.filter(Boolean).join(" ").trim();
-
-    const indexed: IndexedSong = {
-      raw,
-      catLabelEn: meta.labelEn,
-      catLabelMl: meta.labelMl,
-      firstLetter: normalizeFirstLetter(summary.title),
-      titleClean,
-      nativeTitleNorm,
-      authorClean,
-      titlePhonetic,
-      fullClean,
-      fullMlNorm,
-      fullPhonetic,
-      summary,
-    };
-
-    songs.push(indexed);
-    byId.set(raw.id, indexed);
-  }
-
+function finalizeSongsCategories(
+  catMetaMap: Map<string, { labelEn: string; labelMl: string; count: number }>
+): SongCategoryInfo[] {
   const categories: SongCategoryInfo[] = [];
   for (const [id, meta] of catMetaMap.entries()) {
     if (meta.count > 0) {
@@ -206,11 +200,61 @@ export function buildSongsIndex(rawCatalog: RawSongsCatalog): SongsCatalogIndex 
       });
     }
   }
+  return categories;
+}
+
+export function buildSongsIndex(rawCatalog: RawSongsCatalog): SongsCatalogIndex {
+  const catMetaMap = new Map<string, { labelEn: string; labelMl: string; count: number }>();
+  for (const c of rawCatalog.categories) {
+    catMetaMap.set(c.id, { labelEn: c.labelEn, labelMl: c.labelMl, count: 0 });
+  }
+
+  const songs: IndexedSong[] = [];
+  const byId = new Map<number, IndexedSong>();
+  const categoryNumberMap = new Map<string, number>();
+
+  for (let rawIdx = 0; rawIdx < rawCatalog.songs.length; rawIdx++) {
+    const indexed = indexRawSong(rawCatalog.songs[rawIdx], rawIdx, catMetaMap, categoryNumberMap);
+    songs.push(indexed);
+    byId.set(indexed.raw.id, indexed);
+  }
 
   return {
     source: rawCatalog.source,
     totalSongs: songs.length,
-    categories,
+    categories: finalizeSongsCategories(catMetaMap),
+    songs,
+    byId,
+  };
+}
+
+export async function buildSongsIndexAsync(
+  rawCatalog: RawSongsCatalog,
+  chunkSize = 30
+): Promise<SongsCatalogIndex> {
+  const catMetaMap = new Map<string, { labelEn: string; labelMl: string; count: number }>();
+  for (const c of rawCatalog.categories) {
+    catMetaMap.set(c.id, { labelEn: c.labelEn, labelMl: c.labelMl, count: 0 });
+  }
+
+  const songs: IndexedSong[] = [];
+  const byId = new Map<number, IndexedSong>();
+  const categoryNumberMap = new Map<string, number>();
+
+  for (let rawIdx = 0; rawIdx < rawCatalog.songs.length; rawIdx++) {
+    const indexed = indexRawSong(rawCatalog.songs[rawIdx], rawIdx, catMetaMap, categoryNumberMap);
+    songs.push(indexed);
+    byId.set(indexed.raw.id, indexed);
+
+    if ((rawIdx + 1) % chunkSize === 0 && rawIdx + 1 < rawCatalog.songs.length) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 2));
+    }
+  }
+
+  return {
+    source: rawCatalog.source,
+    totalSongs: songs.length,
+    categories: finalizeSongsCategories(catMetaMap),
     songs,
     byId,
   };

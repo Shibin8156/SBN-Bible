@@ -12,6 +12,7 @@ import {
   Minimize2,
   Moon,
   Printer,
+  Radio,
   Search,
   Settings,
   Sun,
@@ -68,6 +69,7 @@ interface BibleReaderHeaderProps {
   studyMentorLabel: string;
   oldTestamentLabel: string;
   newTestamentLabel: string;
+  onLaunchSbnLive?: () => void;
 }
 
 export function BibleReaderHeader({
@@ -116,6 +118,7 @@ export function BibleReaderHeader({
   studyMentorLabel,
   oldTestamentLabel,
   newTestamentLabel,
+  onLaunchSbnLive,
 }: BibleReaderHeaderProps) {
   const isRich = chapterHeaderStyle === "rich";
   const progressPct = Math.max(
@@ -130,13 +133,13 @@ export function BibleReaderHeader({
     <header
       data-testid="reader-top-toolbar"
       data-header-variant={chapterHeaderStyle}
-      className={`no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-30 border-b backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`no-print sticky top-[calc(3.25rem+env(safe-area-inset-top))] md:top-[58px] z-30 border-b backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_18px_-12px_rgba(0,0,0,0.14)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isRich
           ? `${bookTheme.headerBgClass} ${bookTheme.headerBorderClass}`
           : "border-black/10 dark:border-white/12 bg-white/95 dark:bg-black/95"
       } ${
         chromeHidden
-          ? "max-md:-translate-y-[calc(100%+3.5rem+env(safe-area-inset-top))] max-md:pointer-events-none"
+          ? "max-md:-translate-y-[calc(100%+3.25rem+env(safe-area-inset-top))] max-md:pointer-events-none"
           : "translate-y-0"
       }`}
     >
@@ -450,6 +453,19 @@ export function BibleReaderHeader({
               </button>
             )}
 
+            {onLaunchSbnLive && (
+              <button
+                type="button"
+                data-testid="reader-sbn-live-btn"
+                onClick={onLaunchSbnLive}
+                title={locale === "ml" ? "SBN ലൈവ് പ്രൊജക്ഷൻ തുറക്കുക" : "Launch SBN Live Projection"}
+                className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-[#1D4ED8]/30 dark:border-[#60A5FA]/35 bg-[#0A1224] dark:bg-[#172554] px-3 text-[11px] font-semibold text-white hover:bg-[#1D4ED8] dark:hover:bg-[#1D4ED8] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              >
+                <Radio className="h-3.5 w-3.5 text-[#93C5FD]" aria-hidden="true" />
+                <span>{locale === "ml" ? "SBN ലൈവ്" : "SBN Live"}</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="reader-header-mentor-btn"
@@ -474,6 +490,17 @@ export function BibleReaderHeader({
           </span>
 
           <div className="flex items-center gap-3 shrink-0">
+            {onLaunchSbnLive && (
+              <button
+                type="button"
+                data-testid="mobile-reader-sbn-live-btn"
+                onClick={onLaunchSbnLive}
+                className="inline-flex items-center gap-1 rounded-full bg-[#0A1224] dark:bg-[#1D4ED8] px-2.5 py-0.5 text-[10.5px] font-semibold text-white cursor-pointer whitespace-nowrap"
+              >
+                <Radio className="h-2.5 w-2.5 text-[#93C5FD]" aria-hidden="true" />
+                <span>{locale === "ml" ? "SBN ലൈവ്" : "SBN Live"}</span>
+              </button>
+            )}
             {showSideNotes && verseCount > 0 && (
               <button
                 type="button"
