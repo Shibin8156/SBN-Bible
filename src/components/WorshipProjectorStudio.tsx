@@ -79,6 +79,8 @@ import {
   type ProjectorSettingsTabId,
 } from "./projector/ProjectorSettingsModal";
 import { SbnLiveLaunchpad } from "./projector/SbnLiveLaunchpad";
+import { SbnLiveHome } from "./projector/SbnLiveHome";
+import { HomeServiceLibrary } from "./projector/HomeServiceLibrary";
 import { VoiceVerseListener } from "./projector/VoiceVerseListener";
 import { AmbientPadControlBar } from "./projector/AmbientPadControlBar";
 import { BoothTimersAndPagerPopover } from "./projector/BoothTimersAndPagerPopover";
@@ -447,9 +449,9 @@ export function WorshipProjectorStudio({
   const tapTempoRef = useRef<TapTempoState>({ taps: [], bpm: null });
   const [tapTempoState, setTapTempoState] = useState<TapTempoState>({ taps: [], bpm: null });
   const [quickTab, setQuickTab] = useState<QuickSwitcherTab>("songs");
-  const [leftTab, setLeftTab] = useState<"cues" | "songs" | "bible" | "notes">(() => {
-    if (initialTab) return initialTab;
-    return "cues";
+  const [leftTab, setLeftTab] = useState<"home" | "cues" | "songs" | "bible" | "notes">(() => {
+    if (initialTab && initialTab !== "cues") return initialTab;
+    return "home";
   });
   const [undoStack, setUndoStack] = useState<ProjectorState[]>([]);
   const lastRemoteAppliedAtRef = useRef<number>(0);
@@ -599,7 +601,7 @@ export function WorshipProjectorStudio({
 
   // Honor initialTab when changed externally
   useEffect(() => {
-    if (initialTab) {
+    if (initialTab && initialTab !== "cues") {
       setLeftTab(initialTab);
     }
   }, [initialTab]);
@@ -2482,7 +2484,7 @@ export function WorshipProjectorStudio({
       aria-modal="true"
       aria-label={isMl ? "SBN ലൈവ് പ്രൊജക്ടർ കൺസോൾ" : "SBN Live Projector Console"}
       data-testid="sbn-live-studio"
-      className={`fixed inset-0 z-50 h-dvh flex flex-col bg-[#07090e] text-[#f5f2eb] overflow-hidden ${
+      className={`sbn-live-console fixed inset-0 z-50 h-dvh flex flex-col bg-[#07090e] text-[#f5f2eb] overflow-hidden ${
         isLight ? "sbn-live-light" : ""
       }`}
     >
@@ -2516,7 +2518,7 @@ export function WorshipProjectorStudio({
       {/* 1. Unified Compact Sign & Icon Operator Toolbar */}
       <div
         ref={toolbarMenusRef}
-        className="relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-1 sm:gap-2 border-b border-white/[0.08] bg-[#0d111a]/95 px-2 py-1.5 sm:px-4 sm:py-2 text-xs"
+        className="sbn-live-toolbar relative z-20 shrink-0 flex flex-wrap items-center justify-between gap-1 sm:gap-2 border-b border-white/[0.08] bg-[#0d111a]/95 px-2 py-1.5 sm:px-4 sm:py-2 text-xs"
       >
         <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
           {/* Broadcast Mode & Output Connection Sign */}
@@ -2871,18 +2873,19 @@ export function WorshipProjectorStudio({
       </div>
 
       {/* 3. Balanced Two-Column Rich Broadcast Studio Workspace */}
-      <div className="relative z-10 flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_396px] gap-2.5 sm:gap-3 p-2 sm:p-3 overflow-y-auto lg:overflow-hidden">
+      <div className="sbn-live-workspace relative z-10 flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_396px] gap-2.5 sm:gap-3 p-2 sm:p-3 overflow-y-auto lg:overflow-hidden">
         {/* Left Pane: Color-Coded Animated Workspace Tabs */}
-        <div className="order-2 lg:order-none shrink-0 lg:shrink lg:min-h-0 flex flex-col rounded-2xl border border-white/[0.1] bg-[#0e121b]/95 shadow-[0_16px_42px_-16px_rgba(0,0,0,0.75)] lg:overflow-hidden">
+        <div className="sbn-live-content-panel order-2 lg:order-none shrink-0 lg:shrink lg:min-h-0 flex flex-col rounded-2xl border border-white/[0.1] bg-[#0e121b]/95 shadow-[0_16px_42px_-16px_rgba(0,0,0,0.75)] lg:overflow-hidden">
           {/* Underline Tab Bar + Inline Slide Tools */}
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0b0f17]/90 px-3 sm:px-4 pt-0.5 text-xs">
             <div
               role="tablist"
               aria-label="Projector workspace sources"
-              className="grid grid-cols-4 sm:flex sm:items-center gap-0.5 sm:gap-1 w-full sm:w-auto max-w-full"
+              className="sbn-live-source-tabs grid grid-cols-5 sm:flex sm:items-center gap-0.5 sm:gap-1 w-full sm:w-auto max-w-full"
             >
               {(
                 [
+                  { id: "home", en: "Home", enShort: "Home", ml: "ഹോം", mlShort: "ഹോം", Icon: Monitor, activeIcon: "text-sky-400", indicatorBg: "bg-sky-400" },
                   {
                     id: "cues",
                     en: `Live Cues (${totalSlides})`,
@@ -2934,7 +2937,7 @@ export function WorshipProjectorStudio({
                     aria-selected={active}
                     data-testid={`projector-source-tab-${id}`}
                     onClick={() => setLeftTab(id)}
-                    className={`relative inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
+                    className={`sbn-live-source-tab relative inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap min-w-0 cursor-pointer transition-colors ${
                       active ? "text-white" : "text-zinc-400 hover:text-zinc-100"
                     }`}
                   >
@@ -3222,6 +3225,28 @@ export function WorshipProjectorStudio({
 
           {/* Active Left Tab Body */}
           <div className="lg:flex-1 lg:min-h-0 flex flex-col p-3.5 gap-3 lg:overflow-hidden">
+            {leftTab === "home" && <div className="overflow-y-auto min-h-0 flex-1"><SbnLiveHome
+              locale={locale} room={roomId} connected={outputConnected} remotes={serverConnectedRemotes}
+              title={activeTitle} mode={projectorState.mode} slides={totalSlides} queueCount={schedule.length}
+              nextTitle={nextScheduleItem ? (nextScheduleItem.kind === "song" ? nextScheduleItem.song.title : nextScheduleItem.kind === "scripture" ? nextScheduleItem.reference : nextScheduleItem.title) : ""}
+              loadingRef={launchpadLoadingRef}
+              onBible={()=>setLeftTab("bible")} onSongs={()=>setLeftTab("songs")}
+              onCustom={()=>{setQuickTab("custom");setQuickFindOpen(true);}}
+              onQueue={()=>document.querySelector('[data-testid="projector-schedule-panel"]')?.scrollIntoView({behavior:"smooth",block:"nearest"})}
+              onResume={()=>setLeftTab("cues")} onSettings={()=>{setSettingsTab("screens");setDisplayMenuOpen(true);}}
+              onSunday={handleLoadSundayTemplate} onReference={ref=>void handleQuickProjectStarter(ref)}
+              onOutput={view=>handleOpenOutputView(view,view==="projector")}
+            ><HomeServiceLibrary ml={isMl} queue={schedule} recent={recentVerses}
+              onAppend={items=>setSchedule(prev=>{const ids=new Set(prev.map(v=>v.id));return [...prev,...items.filter(v=>!ids.has(v.id))];})}
+              onEmpty={()=>{if(!schedule.length||window.confirm("Start an empty service? The current queue will be cleared. Save it first if you want to keep it.")){setSchedule([]);setActiveScheduleId(null);}}}
+              onVerse={v=>void handleProjectRecentVerse(v)} onPin={handleTogglePinRecentVerse}
+              onSong={async id=>{const custom=customSongs.find(s=>s.id===id);const detail=custom?customSongToDetail(custom):await fetchSongDetailOfflineAware(id);setActiveScheduleId(`song-${id}`);setEditingSlides(false);setProjectorState(prev=>({...prev,...buildProjectorSongPatch(detail),mode:"live",updatedAt:nextMonotonicTimestamp(prev.updatedAt)}));saveSongUsageLog(appendSongUsageLog(loadSongUsageLog(),{songId:id,title:detail.title,nativeTitle:detail.nativeTitle||"",key:detail.key||""}));setLeftTab("cues");}}
+              scenes={<LiveScenesStrip isMl={isMl} builtInScenes={BUILT_IN_LIVE_SCENES} customScenes={customScenes} activeSceneId={activeSceneId}
+                onApplyScene={scene=>{setActiveSceneId(scene.id);updateState(prev=>applyLiveSceneMacro(prev,scene),true);}}
+                onSaveCurrentScene={label=>{const scene: LiveSceneMacro={id:crypto.randomUUID(),label,labelMl:label,patch:extractLiveScenePatch(projectorStateRef.current)};setCustomScenes(prev=>[...prev,scene]);setActiveSceneId(scene.id);}}
+                onDeleteCustomScene={id=>{setCustomScenes(prev=>prev.filter(s=>s.id!==id));setActiveSceneId(curr=>curr===id?null:curr);}}
+              />}
+            /></SbnLiveHome></div>}
             {leftTab === "cues" && (
               <>
                 {editingSlides ? (
@@ -4094,9 +4119,9 @@ export function WorshipProjectorStudio({
           {/* 2. Rich Multi-Accent Unified Worship Schedule Queue */}
           <div
             data-testid="projector-schedule-panel"
-            className="order-3 lg:order-none flex flex-col rounded-2xl border border-white/[0.1] bg-[#0e121b]/95 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.75)] overflow-hidden shrink-0 lg:flex-1 lg:min-h-[180px]"
+            className="sbn-live-queue-panel order-3 lg:order-none flex flex-col rounded-2xl border border-white/[0.1] bg-[#0e121b]/95 shadow-[0_14px_38px_-16px_rgba(0,0,0,0.75)] overflow-hidden shrink-0 lg:flex-1 lg:min-h-[180px]"
           >
-            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-gradient-to-r from-[#121724] via-[#0e121b] to-[#151320] px-3.5 py-2 text-xs">
+            <div className="sbn-live-queue-header shrink-0 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-gradient-to-r from-[#121724] via-[#0e121b] to-[#151320] px-3.5 py-2 text-xs">
               <div className="inline-flex items-center gap-2 min-w-0">
                 <ListPlus className="h-3.5 w-3.5 text-sky-400 shrink-0" aria-hidden="true" />
                 <span className="font-bold text-white truncate">
@@ -4240,7 +4265,7 @@ export function WorshipProjectorStudio({
                   return (
                     <div
                       key={item.id}
-                      className={`group flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs transition-colors ${
+                      className={`sbn-live-queue-item group flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs transition-colors ${
                         isCurrent
                           ? "bg-gradient-to-r from-emerald-500/[0.14] via-[#d4b47b]/[0.1] to-transparent"
                           : "hover:bg-white/[0.04]"
@@ -4785,7 +4810,7 @@ export function WorshipProjectorStudio({
           className="fixed inset-0 z-[70] h-dvh w-screen bg-[#070b11] flex flex-col overflow-hidden"
         >
           {/* Non-overlapping Top Stage Controls Bar */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#09090b] px-3 py-2 text-xs text-white">
+          <div className="sbn-live-output-toolbar shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#09090b] px-3 py-2 text-xs text-white">
             <div className="inline-flex items-center rounded-lg border border-white/10 bg-black/50 p-0.5 text-[11px]">
               {(
                 [

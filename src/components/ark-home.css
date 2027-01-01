@@ -279,10 +279,10 @@
   .ark-orbit:before,.ark-orbit:after {inset:19% 3% 27%}
   .ark-home .bible-archive-stage>[style*="perspective"] {width:100%;height:min(58vh,620px);overflow:clip;}
   .ark-summary {padding:26px clamp(28px,6vw,110px) 42px;min-width:0}
-  .ark-summary>div {text-align:left;align-items:flex-start;max-width:980px;margin-inline:0}
-  .ark-summary>div>div>div,.ark-summary .ark-book-actions {justify-content:flex-start}
-  .ark-summary .ark-archive-actions {grid-template-columns:1fr;width:min(100%,620px);gap:10px;margin:22px 0 0;}
-  .ark-summary .ark-archive-actions .ark-launch {min-width:0;min-height:82px;padding:14px 16px;}
+  .ark-summary>div {text-align:center;align-items:center;max-width:1100px;margin-inline:auto}
+  .ark-summary>div>div>div,.ark-summary .ark-book-actions {justify-content:center}
+  .ark-summary .ark-archive-actions {grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:10px;margin:22px auto 0;}
+  .ark-summary .ark-archive-actions .ark-launch {min-width:0;min-height:82px;padding:14px 12px;}
   .ark-summary .ark-archive-actions .ark-launch strong {font-size:1.08rem;}
   .ark-summary .ark-archive-actions .ark-launch small {font-size:.78rem;}
   .ark-summary p {line-height:1.65;-webkit-line-clamp:4}

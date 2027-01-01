@@ -267,12 +267,12 @@ export function RemoteControllerView({
   return (
     <div
       data-testid="projector-remote-view"
-      className={`${embeddedPreview ? "min-h-full" : "min-h-dvh"} w-full bg-[#070b11] text-slate-100 ${
+      className={`sbn-live-remote ${embeddedPreview ? "min-h-full" : "min-h-dvh"} w-full bg-[#070b11] text-slate-100 ${
         isLight ? "sbn-live-light" : ""
       }`}
     >
       <div
-        className={`${embeddedPreview ? "min-h-full" : "min-h-dvh"} flex flex-col justify-between p-4 sm:p-6 gap-3.5 max-w-xl mx-auto`}
+        className={`sbn-live-remote-shell ${embeddedPreview ? "min-h-full" : "min-h-dvh"} flex flex-col justify-between p-4 sm:p-6 gap-3.5 max-w-xl mx-auto`}
       >
         {/* Header + Room Status + Live / Service Queue Tab Bar */}
         <header className="rounded-2xl border border-slate-800 bg-[#0d1420] p-3.5 space-y-3">

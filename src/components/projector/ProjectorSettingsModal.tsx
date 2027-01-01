@@ -411,7 +411,7 @@ export function ProjectorSettingsModal({
         aria-modal="true"
         aria-label={isMl ? "SBN ലൈവ് ക്രമീകരണ സ്റ്റുഡിയോ" : "SBN Live Presentation Settings"}
         data-testid="projector-display-options-panel"
-        className="w-[min(96vw,920px)] h-[min(90dvh,760px)] flex flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0b0e16] text-[#f5f2eb] shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
+        className="sbn-live-settings-dialog w-[min(96vw,920px)] h-[min(90dvh,760px)] flex flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0b0e16] text-[#f5f2eb] shadow-[0_32px_90px_rgba(0,0,0,0.92)]"
       >
         {/* Top Studio Title Bar */}
         <header className="shrink-0 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0f131f] px-4 py-3 sm:px-5">
@@ -453,7 +453,7 @@ export function ProjectorSettingsModal({
           <nav
             role="tablist"
             aria-label={isMl ? "സെറ്റിംഗ്സ് വിഭാഗങ്ങൾ" : "Settings sections"}
-            className="shrink-0 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible md:w-56 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0e121c] p-2 sm:p-2.5"
+            className="sbn-live-settings-nav shrink-0 flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible md:w-56 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0e121c] p-2 sm:p-2.5"
           >
             {navItems.map(({ id, en, ml, subEn, Icon, accentClass }) => {
               const active = activeTab === id;
@@ -465,7 +465,7 @@ export function ProjectorSettingsModal({
                   aria-selected={active}
                   data-testid={`projector-settings-tab-${id}`}
                   onClick={() => onTabChange(id)}
-                  className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left whitespace-nowrap md:whitespace-normal shrink-0 cursor-pointer transition-all ${
+                  className={`sbn-live-settings-tab flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left whitespace-nowrap md:whitespace-normal shrink-0 cursor-pointer transition-all ${
                     active
                       ? "border border-[#d4b47b]/45 bg-gradient-to-r from-[#d4b47b]/18 to-[#d4b47b]/5 text-white shadow-sm"
                       : "border border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
@@ -494,7 +494,7 @@ export function ProjectorSettingsModal({
           </nav>
 
           {/* Right Scrollable Settings Canvas */}
-          <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 space-y-5">
+          <div className="sbn-live-settings-canvas flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 space-y-5">
             {settingsNotice && (
               <div className="sm:hidden flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300">
                 <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
