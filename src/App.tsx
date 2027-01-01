@@ -76,6 +76,7 @@ import {
   type SongsNavSection,
 } from "./lib/songs-nav";
 import type { SongSummary } from "./types/songs";
+import { resolveActiveArkMode, type ArkMode } from "./lib/ark-nav";
 import {
   addSongToSetlist,
   loadWorshipSetlist,
@@ -144,6 +145,8 @@ export default function App() {
   );
   const theme: ThemeMode = resolveEffectiveTheme(themePreference, systemPrefersDark);
   const [activeTab, setActiveTab] = useState<NavTab>(() => window.location.hash === "#songs" ? "songs" : window.location.hash === "#explore" ? "explore" : window.location.hash === "#study" ? "study" : window.location.hash === "#reader" ? "bible" : "home");
+  const [homeArkMode, setHomeArkMode] = useState<ArkMode>("ark");
+  const activeArkMode = resolveActiveArkMode(activeTab, homeArkMode);
   useEffect(() => {
     const followReaderLink = () => {
       if (window.location.hash === "#reader") setActiveTab("bible");
@@ -376,6 +379,14 @@ export default function App() {
     setActiveTab("bible");
   }
 
+  function handleSelectArkMode(mode: ArkMode) {
+    setHomeArkMode(mode);
+    if (mode === "songs") setActiveTab("songs");
+    else if (mode === "live") handleOpenSbnLive("cues");
+    else setActiveTab("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   useEffect(() => {
     if (isProjectorWindow || isRemoteWindow) return;
     const timer = window.setTimeout(() => {
@@ -555,7 +566,7 @@ export default function App() {
         activeArkMode={activeArkMode}
         onBrandClick={() => handleSelectArkMode("ark")}
         onSelectArkMode={handleSelectArkMode}
-        chromeHidden={activeTab === "bible" && readerChromeHidden}
+        chromeHidden={false}
       />}
 
       <main className="flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6">
