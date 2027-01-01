@@ -68,7 +68,7 @@ import projectorCrossLightImg from "../assets/images/projector_cross_light_17964
 import projectorNightSkyImg from "../assets/images/projector_night_sky_1796440009311.jpg";
 import wallpaperGalileeDawnImg from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
 import homeWorshipStageImg from "../assets/images/home_worship_concert_stage_1798517116155.jpg";
-import sbnBibleLogoImg from "../assets/sbn-ark-icon.png";
+import sbnBibleLogoImg from "../assets/sbn-ark-icon.webp";
 
 interface SbnLiveShowcaseSectionProps {
   locale: Locale;

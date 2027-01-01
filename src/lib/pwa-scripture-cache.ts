@@ -210,7 +210,7 @@ function scheduleOfflinePackSync(): void {
     } else {
       startSync();
     }
-  }, 8000);
+  }, 15000);
 }
 
 const DEV_SW_CLEANUP_RELOAD_KEY = "sbn_dev_sw_cleanup_reloaded";
@@ -489,6 +489,4 @@ export function initScriptureServiceWorker(): void {
       }
     }, import.meta.env.DEV ? DEV_UPDATE_INTERVAL_MS : PROD_UPDATE_INTERVAL_MS);
   }
-
-  scheduleOfflinePackSync();
 }

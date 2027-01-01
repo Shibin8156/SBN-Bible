@@ -26,10 +26,22 @@ console.error = (...args: unknown[]) => {
 };
 
 initPWAInstallListener();
-initScriptureServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <App />
   </ErrorBoundary>
 );
+
+const scheduleSwInit = () => {
+  if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => initScriptureServiceWorker(), { timeout: 4000 });
+  } else {
+    window.setTimeout(() => initScriptureServiceWorker(), 2500);
+  }
+};
+if (document.readyState === "complete") {
+  scheduleSwInit();
+} else {
+  window.addEventListener("load", scheduleSwInit, { once: true });
+}

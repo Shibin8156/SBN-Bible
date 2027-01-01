@@ -115,13 +115,46 @@ function getInitialSongsCounts(): SongsNavCounts {
 export default function App() {
   useMalayalamFont();
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g") {
+      return;
+    }
+    let cancelled = false;
+    let timerId: number | undefined;
+    let idleId: number | undefined;
+
+    const prefetch = () => {
+      if (cancelled) return;
       void retryDynamicImport(loadBibleReaderModule, {
         retryDelaysMs: [400],
         onPermanentDynamicError: () => false,
       }).catch(() => {});
-    }, 900);
-    return () => window.clearTimeout(timer);
+    };
+
+    const schedulePrefetch = () => {
+      timerId = window.setTimeout(() => {
+        if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {
+          idleId = window.requestIdleCallback(prefetch, { timeout: 4000 });
+        } else {
+          prefetch();
+        }
+      }, 3000);
+    };
+
+    if (document.readyState === "complete") {
+      schedulePrefetch();
+    } else {
+      window.addEventListener("load", schedulePrefetch, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", schedulePrefetch);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      if (idleId !== undefined && "cancelIdleCallback" in window && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+    };
   }, []);
   const isProjectorWindow =
     typeof window !== "undefined" &&

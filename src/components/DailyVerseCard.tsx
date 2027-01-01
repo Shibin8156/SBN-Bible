@@ -8,7 +8,7 @@ import { offlineDb } from "../lib/offline-db";
 import { fetchBibleChapterOfflineAware } from "../lib/local-api";
 import { getMalayalamFontPreset, readStoredMalayalamFontId } from "../lib/malayalam-font";
 
-import twilight from "../assets/images/ark-twilight.png";
+import twilight from "../assets/images/ark-twilight.webp";
 import wallpaperShepherdValley from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
 import wallpaperGalileeDawn from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
 import wallpaperJerusalemLight from "../assets/images/verse_wallpaper_jerusalem_light_1794923876350.jpg";
@@ -341,7 +341,7 @@ export function DailyVerseCard({
     <article className="ark-verse" onMouseMove={handleWallpaperPointerMove}
       onMouseLeave={() => setParallax({ x: 0, y: 0 })} aria-label={verseTitle}>
       <div className="ark-sky" style={{transform: "translate3d(" + parallax.x + "px," + parallax.y + "px,0)"}}>
-        <img key={activeWallpaper.id} src={activeWallpaper.src} alt="" fetchPriority="high"/>
+        <img key={activeWallpaper.id} src={activeWallpaper.src} alt="" fetchPriority="high" decoding="async"/>
         <div className="ark-lights" aria-hidden="true">
           {Array.from({length: 24}, (_, i) => <i key={i} style={{
             left: (42 + (i * 37) % 57) + "%", top: ((i * 23) % 97) + "%",
@@ -381,7 +381,7 @@ export function DailyVerseCard({
             {VERSE_WALLPAPERS.map((wp, idx) =>
               <button key={wp.id} title={ml ? wp.labelMl : wp.labelEn} aria-pressed={idx === wallpaperIdx}
                 onClick={() => {setWallpaperIdx(idx); setShowScenes(false);}}>
-                <img src={wp.src} alt={ml ? wp.labelMl : wp.labelEn}/>
+                <img src={wp.src} alt={ml ? wp.labelMl : wp.labelEn} loading="lazy" decoding="async"/>
               </button>
             )}
           </div>}

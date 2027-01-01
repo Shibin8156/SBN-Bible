@@ -17,7 +17,7 @@ interface Props {
   initialBookSlug?: string;
   onOpenBible: (bookSlug: string, chapter: number, verse?: number) => void;
   onOpenStudy: (refOrTopic: string) => void;
-  onNavigateTab?: (tab: "songs") => void;
+  onNavigateTab?: (tab: "songs" | "explore") => void;
   onOpenSbnLive?: () => void;
 }
 
@@ -130,17 +130,22 @@ export function CurvedBibleArchiveHero({
     const rect = shelf.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const isMobile = rect.width < 768;
-    const maxSafeH = Math.max(150, (rect.height - 42) / 1.22);
-    const H = isMobile
-      ? Math.min(235, maxSafeH, Math.max(170, rect.height * 0.68))
-      : Math.min(305, maxSafeH, Math.max(210, rect.height * 0.72));
-    const ws = isMobile ? H * 0.155 : H * 0.168;
-    const wc = isMobile ? H * 0.8 : H * 0.9; // Constant Big Bible width (zero snap on open!)
+    const isNarrow = rect.width < 640;
+    const isTablet = rect.width >= 640 && rect.width < 1050;
+    const maxSafeH = Math.max(150, (rect.height - 14) / 1.16);
+    const H = isNarrow
+      ? Math.min(220, maxSafeH, Math.max(166, rect.height * 0.8))
+      : isTablet
+      ? Math.min(255, maxSafeH, Math.max(190, rect.height * 0.82))
+      : Math.min(312, maxSafeH, Math.max(216, rect.height * 0.82));
+    const ws = isNarrow ? H * 0.155 : H * 0.168;
+    const wc = isNarrow ? H * 0.8 : H * 0.9; // Constant Big Bible width (zero snap on open!)
     const bigH = H * 1.15;
     const d = Math.max(2, ws * 0.25);
-    const gap = Math.max(22, wc * 0.57 + ws * 0.65);
-    const U = isMobile ? 4.4 : 6.2;
+    const gap = isNarrow
+      ? Math.max(16, wc * 0.54 + ws * 0.56)
+      : Math.max(22, wc * 0.57 + ws * 0.65);
+    const U = isNarrow ? 4.4 : isTablet ? 5.3 : 6.2;
     const P = 1400;
 
     const step = 0.1;
@@ -609,7 +614,7 @@ export function CurvedBibleArchiveHero({
       onPointerUp={handleStagePointerUp}
       onPointerLeave={handleStagePointerLeave}
       aria-label={locale === "ml" ? "66 ബൈബിൾ പുസ്തകങ്ങളുടെ ശേഖരം" : "66-Book Bible Archive"}
-      className={`bible-archive-stage relative flex w-full flex-col justify-between gap-5 sm:gap-6 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 py-5 sm:py-7 select-none ${
+      className={`bible-archive-stage relative flex w-full flex-col justify-center gap-2 sm:gap-3 overflow-hidden border-b border-[#1b1815]/10 dark:border-white/10 py-4 sm:py-5 select-none ${
         isDragging ? "cursor-grabbing" : ""
       }`}
       style={{
@@ -640,9 +645,8 @@ export function CurvedBibleArchiveHero({
       {/* 3. 3D Curved Shelf + Centered 4K Big Bible Hardcover Stage */}
       <div
         ref={shelfRef}
-        className="pointer-events-none relative z-10 mx-auto w-full flex items-center justify-center"
+        className="ark-shelf-viewport pointer-events-none relative z-10 mx-auto w-full flex items-center justify-center"
         style={{
-          height: "clamp(285px, 40vh, 380px)",
           perspective: "1450px",
           perspectiveOrigin: "50% 50%",
         }}
@@ -819,12 +823,13 @@ export function CurvedBibleArchiveHero({
 
           <div className="ark-archive-actions" aria-label={locale === "ml" ? "പ്രധാന പ്രവർത്തനങ്ങൾ" : "Main actions"}>
             {[
-              { label: locale === "ml" ? "തുടർന്ന് വായിക്കുക" : "Continue reading", detail: locale === "ml" ? "ബൈബിൾ വായന" : "Bible reading", action: () => onOpenBible(activeBook.slug, 1) },
-              { label: locale === "ml" ? "സ്റ്റഡി മെന്റർ" : "Study Mentor", detail: locale === "ml" ? "വാക്യങ്ങളും വിഷയങ്ങളും" : "Verses and topics", action: () => onOpenStudy(activeBook.keyVerseRef) },
-              { label: locale === "ml" ? "എസ്‌ബിഎൻ ഗാനങ്ങൾ" : "SBN Songs", detail: locale === "ml" ? "ആരാധനാ ഗാനങ്ങൾ" : "Worship songs", action: () => onNavigateTab?.("songs") },
-              { label: "SBN Live", detail: locale === "ml" ? "പ്രൊജക്ടർ സ്റ്റുഡിയോ" : "Projector studio", action: () => onOpenSbnLive?.() },
-            ].map(({label, detail, action}) => <button key={label} type="button" onClick={action} className="ark-launch ark-landing-card">
-              <span className="ark-object" aria-hidden="true"/><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={17}/>
+              { label: locale === "ml" ? "തുടർന്ന് വായിക്കുക" : "Continue reading", detail: locale === "ml" ? "ബൈബിൾ വായന" : "Bible reading", iconClass: "", action: () => onOpenBible(activeBook.slug, 1) },
+              { label: locale === "ml" ? "സ്റ്റഡി മെന്റർ" : "Study Mentor", detail: locale === "ml" ? "വാക്യങ്ങളും വിഷയങ്ങളും" : "Verses and topics", iconClass: "", action: () => onOpenStudy(activeBook.keyVerseRef) },
+              { label: locale === "ml" ? "എസ്‌ബിഎൻ ഗാനങ്ങൾ" : "SBN Songs", detail: locale === "ml" ? "ആരാധനാ ഗാനങ്ങൾ" : "Worship songs", iconClass: "", action: () => onNavigateTab?.("songs") },
+              { label: "SBN Live", detail: locale === "ml" ? "പ്രൊജക്ടർ സ്റ്റുഡിയോ" : "Projector studio", iconClass: "", action: () => onOpenSbnLive?.() },
+              { label: locale === "ml" ? "പര്യവേക്ഷണം" : "Explore", detail: locale === "ml" ? "ബൈബിൾ പര്യവേക്ഷണം" : "Explore Bible", iconClass: "ark-object-explore", action: () => onNavigateTab?.("explore") },
+            ].map(({label, detail, iconClass, action}) => <button key={label} type="button" onClick={action} className="ark-launch ark-landing-card">
+              <span className={iconClass ? `ark-object ${iconClass}` : "ark-object"} aria-hidden="true"/><span className="min-w-0 flex-1"><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={17}/>
             </button>)}
           </div>
 

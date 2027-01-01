@@ -1,5 +1,5 @@
 import "./ark-home.css";
-import { useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useState, useRef } from "react";
 import { PWAInstallButton } from "./PWAInstallButton";
 import type { ExploreSection, Locale, NavTab } from "../types/bible";
 import { UI_COPY } from "../data/i18n";
@@ -12,29 +12,29 @@ import {
   type LastReadingState,
 } from "../lib/reader-helpers";
 import {
-  CHARACTERS_DATA,
-  PLACES_DATA,
-  VISUAL_GALLERY,
-} from "../data/encyclopedia";
-import { ALL_PATTERN_STUDIES } from "../data/patterns-data";
+  HOME_FEATURED_CHARACTERS,
+  HOME_FEATURED_GALLERY,
+  HOME_FEATURED_PATTERNS,
+  HOME_FEATURED_PLACES,
+} from "../data/home-highlights";
 import { DailyVerseCard, getDailyVerseEntry } from "./DailyVerseCard";
 import { CurvedBibleArchiveHero } from "./CurvedBibleArchiveHero";
-import { SbnLiveShowcaseSection } from "./SbnLiveShowcaseSection";
+import { lazyWithRetry } from "../lib/lazy-import";
 import { getDateSeedKey } from "../data/daily-verses";
 import {
   BookOpenText, Box, ChevronDown, ChevronRight, ChevronUp, Compass, History, House,
-  Languages, LayoutGrid, LibraryBig, List, MapPinned, MonitorPlay, Moon, Music2,
+  Languages, LayoutGrid, LibraryBig, List, MapPinned, MonitorPlay, Moon, MoreVertical, Music2,
   NotebookPen, Radio, Ruler, ScrollText, Search, Sun, Waypoints, X,
 } from "lucide-react";
 import atlasImage from "../assets/images/explore_geography_compass_1798279227633.jpg";
 import languagesImage from "../assets/images/explore_languages_lexicon_1795367767810.jpg";
 import timelineImage from "../assets/images/explore_timeline_astrolabe_1798279225736.jpg";
-import patternScrollImg from "../assets/images/pattern_covenant_scroll_1794939188746.jpg";
-import placeSeaGalileeImg from "../assets/images/place_sea_galilee_1794761050377.jpg";
-import wallpaperOliveSanctuary from "../assets/images/verse_wallpaper_olive_sanctuary_1794923876521.jpg";
-
-
 import templeReconImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
+
+const SbnLiveShowcaseSection = lazyWithRetry(
+  () => import("./SbnLiveShowcaseSection"),
+  (m) => m.SbnLiveShowcaseSection
+);
 
 
 interface Props {
@@ -76,9 +76,45 @@ export function HomeNavigation({
 }: NavigationProps) {
   const ml = locale === "ml";
   const [panel, setPanel] = useState<"search" | "menu">("search");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
   const nav = UI_COPY[locale].nav;
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [active]);
+
+  useEffect(() => {
+    if (active !== "home") {
+      setScrolled(false);
+      return;
+    }
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [active]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (controlsRef.current && !controlsRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreOpen]);
   const items = [
     { id: "home", label: nav.home, Icon: House },
     { id: "bible", label: nav.bible, Icon: BookOpenText },
@@ -103,28 +139,77 @@ export function HomeNavigation({
   }
   const searchTitle = ml ? "തിരയുക" : "Search";
   const menuTitle = ml ? "ഉപകരണങ്ങൾ" : "Tools";
+  const moreTitle = ml ? "കൂടുതൽ" : "More options";
   return (
-    <header className="ark-top" data-active={active} data-hidden={hidden}>
+    <header className="ark-top" data-active={active} data-hidden={hidden} data-scrolled={scrolled}>
       <div className="ark-wrap ark-bar">
         <button className="ark-wordmark" onClick={() => onNavigate("home")}>
           <span><BookOpenText size={25} strokeWidth={1.8}/></span>SBN Bible
         </button>
-        <nav aria-label={ml ? "പ്രധാന മെനു" : "Main navigation"}>
-          {items.map(({ id, label, Icon }) =>
-            <button key={id} aria-current={id === active ? "page" : undefined} onClick={() => onNavigate(id)}>
-              <Icon size={18}/>{label}
-            </button>
+        <div className="ark-controls" ref={controlsRef}>
+          <button
+            type="button"
+            className="ark-more-trigger"
+            aria-label={moreTitle}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((prev) => !prev)}
+          >
+            <MoreVertical/>
+          </button>
+          {moreOpen && (
+            <div className="ark-more-menu" role="menu" aria-label={moreTitle}>
+              {active === "home" && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    openPanel("search");
+                  }}
+                >
+                  <Search/>
+                  <span>{searchTitle}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="locale-toggle-btn"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onLanguage();
+                }}
+              >
+                <Languages/>
+                <span>{ml ? "English" : "മലയാളം"}</span>
+                <small>{ml ? "EN" : "മല"}</small>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="theme-toggle-btn"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onToggleTheme();
+                }}
+              >
+                {theme === "dark" ? <Sun/> : <Moon/>}
+                <span>{theme === "dark" ? (ml ? "ലൈറ്റ് മോഡ്" : "Light mode") : (ml ? "ഡാർക്ക് മോഡ്" : "Dark mode")}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreOpen(false);
+                  openPanel("menu");
+                }}
+              >
+                <LayoutGrid/>
+                <span>{menuTitle}</span>
+              </button>
+            </div>
           )}
-        </nav>
-        <div className="ark-controls">
-          {active === "home" && <button aria-label={searchTitle} onClick={() => openPanel("search")}><Search/></button>}
-          <button data-testid="locale-toggle-btn" onClick={onLanguage} aria-label={ml ? "English" : "മലയാളം"}>
-            {ml ? "EN" : "മല"}
-          </button>
-          <button data-testid="theme-toggle-btn" aria-label={theme === "dark" ? "Light mode" : "Dark mode"} onClick={onToggleTheme}>
-            {theme === "dark" ? <Sun/> : <Moon/>}
-          </button>
-          <button aria-label={menuTitle} onClick={() => openPanel("menu")}><LayoutGrid/></button>
         </div>
       </div>
       <dialog className="ark-panel" ref={dialog} aria-labelledby="ark-panel-title"
@@ -188,6 +273,7 @@ export function HomeView({
   const [dailyVerseOffset, setDailyVerseOffset] = useState(0);
   const [dateSeed, setDateSeed] = useState(() => getDateSeedKey());
   const [showcaseTab, setShowcaseTab] = useState<DarkShowcaseTab>("characters");
+  const [projectorDemoOpened, setProjectorDemoOpened] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,38 +329,6 @@ export function HomeView({
     : undefined;
   const activeDailyVerse = getDailyVerseEntry(new Date(`${dateSeed}T12:00:00`), dailyVerseOffset);
 
-  const featuredCharacters = ["david", "samaritan-woman", "paul", "moses"]
-    .map((id) => CHARACTERS_DATA.find((c) => c.id === id))
-    .filter((c): c is NonNullable<typeof c> => Boolean(c));
-
-  const featuredPlaces = ["jerusalem", "capernaum", "ephesus", "sinai"]
-    .map((id) => PLACES_DATA.find((p) => p.id === id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-  const featuredPatterns = [
-    {
-      study: ALL_PATTERN_STUDIES.find((s) => s.id === "num-40") || ALL_PATTERN_STUDIES[0],
-      imageUrl: patternScrollImg,
-    },
-    {
-      study: ALL_PATTERN_STUDIES.find((s) => s.id === "symbol-water") || ALL_PATTERN_STUDIES[1],
-      imageUrl: placeSeaGalileeImg,
-    },
-    {
-      study:
-        ALL_PATTERN_STUDIES.find((s) => s.id === "hidden-eden-new-jerusalem") ||
-        ALL_PATTERN_STUDIES[2],
-      imageUrl: wallpaperOliveSanctuary,
-    },
-    {
-      study:
-        ALL_PATTERN_STUDIES.find((s) => s.id === "hidden-bronze-serpent") ||
-        ALL_PATTERN_STUDIES[3] ||
-        ALL_PATTERN_STUDIES[0],
-      imageUrl: templeReconImg,
-    },
-  ];
-
   const ml = locale === "ml";
   const chapter = lastBook && lastReading
     ? (ml ? lastBook.nameMl : lastBook.nameEn) + " " + lastReading.chapter
@@ -312,19 +366,19 @@ export function HomeView({
     { label: ml ? "എന്റെ ശേഖരം" : "My library", Icon: LibraryBig, action: () => onNavigateTab("library") },
   ];
   const collections = {
-    characters: { label: ml ? "വ്യക്തികൾ" : "People", cards: featuredCharacters.map(person => ({
+    characters: { label: ml ? "വ്യക്തികൾ" : "People", cards: HOME_FEATURED_CHARACTERS.map(person => ({
       title: ml ? person.nameMl : person.nameEn, image: person.imageUrl,
       action: () => onOpenCharacter ? onOpenCharacter(person.id) : onOpenExplore("characters"),
     })) },
-    places: { label: ml ? "സ്ഥലങ്ങൾ" : "Places", cards: featuredPlaces.map(place => ({
+    places: { label: ml ? "സ്ഥലങ്ങൾ" : "Places", cards: HOME_FEATURED_PLACES.map(place => ({
       title: ml ? place.ancientNameMl : place.ancientNameEn, image: place.imageUrl,
       action: () => onOpenPlace ? onOpenPlace(place.id) : onNavigateTab("atlas"),
     })) },
-    patterns: { label: ml ? "മാതൃകകൾ" : "Patterns", cards: featuredPatterns.map(({study, imageUrl}) => ({
-      title: ml ? study.introduction.titleMl : study.introduction.titleEn, image: imageUrl,
+    patterns: { label: ml ? "മാതൃകകൾ" : "Patterns", cards: HOME_FEATURED_PATTERNS.map(pattern => ({
+      title: ml ? pattern.titleMl : pattern.titleEn, image: pattern.imageUrl,
       action: () => onOpenExplore("patterns"),
     })) },
-    gallery: { label: ml ? "ചിത്രങ്ങൾ" : "Gallery", cards: VISUAL_GALLERY.slice(0,4).map(plate => ({
+    gallery: { label: ml ? "ചിത്രങ്ങൾ" : "Gallery", cards: HOME_FEATURED_GALLERY.map(plate => ({
       title: ml ? plate.titleMl : plate.titleEn, image: plate.imageUrl,
       action: () => onOpenExplore("visuals"),
     })) },
@@ -361,7 +415,7 @@ export function HomeView({
           <div className="ark-grid">
             {tools.map(({label, action, image, Icon}) =>
               <button key={label} className={image ? "ark-tile" : "ark-link"} onClick={action}>
-                {image && <img alt="" src={image} loading="lazy"/>}
+                {image && <img alt="" src={image} loading="lazy" decoding="async"/>}
                 <Icon size={21}/><strong>{label}</strong>
               </button>
             )}
@@ -384,7 +438,7 @@ export function HomeView({
           <div className="ark-grid ark-exhibits" key={showcaseTab}>
             {collections[showcaseTab].cards.map(({title, action, image}) =>
               <button key={title} onClick={action}>
-                <div><img src={image} alt="" loading="lazy"/></div>
+                <div><img src={image} alt="" loading="lazy" decoding="async"/></div>
                 <strong>{title}</strong>
               </button>
             )}
@@ -405,9 +459,15 @@ export function HomeView({
                 <span>{ml ? "പ്രൊജക്ഷൻ സ്റ്റുഡിയോ" : "Open projection studio"}</span>
               </button>
             </div>
-            <details>
+            <details onToggle={(e) => {
+              if ((e.currentTarget as HTMLDetailsElement).open) setProjectorDemoOpened(true);
+            }}>
               <summary><MonitorPlay/>{ml ? "പ്രൊജക്ഷൻ പരീക്ഷിക്കുക" : "Try the projector controls"}<ChevronDown/></summary>
-              <SbnLiveShowcaseSection locale={locale} onOpenSbnLive={onOpenSbnLive}/>
+              {projectorDemoOpened && (
+                <Suspense fallback={<div className="py-10 text-center text-sm opacity-70">{ml ? "ലോഡ് ചെയ്യുന്നു..." : "Loading preview..."}</div>}>
+                  <SbnLiveShowcaseSection locale={locale} onOpenSbnLive={onOpenSbnLive}/>
+                </Suspense>
+              )}
             </details>
           </section>
         }

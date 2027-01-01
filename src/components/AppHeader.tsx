@@ -1,6 +1,6 @@
 import type { Locale, NavTab } from "../types/bible";
 import { ARK_MODE_ITEMS, type ArkMode } from "../lib/ark-nav";
-import sbnArkLogoUrl from "../assets/sbn-ark-icon.png";
+import sbnArkLogoUrl from "../assets/sbn-ark-icon.webp";
 import { ArrowLeft } from "lucide-react";
 
 interface Props {
