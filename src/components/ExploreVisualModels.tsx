@@ -25,11 +25,11 @@ export function ResilientPlateImage({
       <div
         role="img"
         aria-label={alt}
-        className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#eae3d7] via-[#dfd5c5] to-[#cbbba0] dark:from-[#26221d] dark:via-[#1c1916] dark:to-[#12100e] p-4 text-center"
+        className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#e9eff8] via-[#dce5f5] to-[#cbd7ed] dark:from-[#161f38] dark:via-[#10172b] dark:to-[#090e1d] p-4 text-center"
       >
-        <Layers className="h-6 w-6 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+        <Layers className="h-6 w-6 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
         {fallbackTitle && (
-          <p className="text-xs font-medium text-[#574f46] dark:text-[#c7bfb4] max-w-xs">
+          <p className="text-xs font-medium text-[#52607a] dark:text-[#b9c4dc] max-w-xs">
             {fallbackTitle}
           </p>
         )}
@@ -58,11 +58,11 @@ interface BookStructureModelProps {
 }
 
 const SEGMENT_TONES = [
-  "bg-[#9a743b] text-[#faf7f2] dark:bg-[#c7a46b] dark:text-[#12100e]",
-  "bg-[#4f6f52] text-[#faf7f2] dark:bg-[#7fa683] dark:text-[#12100e]",
-  "bg-[#7a5422] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#12100e]",
-  "bg-[#574f46] text-[#faf7f2] dark:bg-[#a99f92] dark:text-[#12100e]",
-  "bg-[#1b1815] text-[#f3efe8] dark:bg-[#f3efe8] dark:text-[#1b1815]",
+  "bg-[#5948ca] text-[#f6f7fc] dark:bg-[#9b91ff] dark:text-[#090e1d]",
+  "bg-[#2e6b58] text-[#f6f7fc] dark:bg-[#73c2a6] dark:text-[#090e1d]",
+  "bg-[#1e3a8a] text-[#f6f7fc] dark:bg-[#7ea6ff] dark:text-[#090e1d]",
+  "bg-[#52607a] text-[#f6f7fc] dark:bg-[#b0bed8] dark:text-[#090e1d]",
+  "bg-[#19223c] text-[#eef2ff] dark:bg-[#eef2ff] dark:text-[#141c31]",
 ];
 
 export function BookStructureModel({
@@ -74,25 +74,25 @@ export function BookStructureModel({
   onOpenChapter,
 }: BookStructureModelProps) {
   return (
-    <div className="rounded-[22px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/55 dark:bg-[#26221d]/65 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="border-t border-[#19223c]/10 dark:border-white/10 pt-5 space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
             {locale === "ml" ? "പുസ്തക ഘടനാ മാതൃക" : "Architectural Structure Model"}
           </p>
-          <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+          <p className="text-xs text-[#596680] dark:text-[#b0bed8] mt-0.5">
             {locale === "ml"
               ? `${bookName} — ഓരോ ഭാഗവും തുറക്കാൻ ക്ലിക്ക് ചെയ്യുക`
-              : `${bookName} · Click any structural division to jump to that chapter`}
+              : `${bookName} · Select a structural division to open that chapter`}
           </p>
         </div>
-        <span className="font-mono-tabular text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
+        <span className="font-mono-tabular tabular-nums text-xs font-semibold text-[#52607a] dark:text-[#b9c4dc]">
           {outline.length} {locale === "ml" ? "ഭാഗങ്ങൾ" : "Divisions"}
         </span>
       </div>
 
-      {/* Segmented Visual Proportion Ribbon */}
-      <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#1b1815]/10 dark:bg-white/10 gap-0.5 p-0.5">
+      {/* Segmented Visual Proportion Bar */}
+      <div className="flex h-2.5 w-full overflow-hidden rounded-md bg-[#19223c]/8 dark:bg-white/8 gap-0.5 p-0.5">
         {outline.map((line, i) => {
           const startCh = parseOutlineStartChapter(line);
           return (
@@ -101,7 +101,8 @@ export function BookStructureModel({
               type="button"
               onClick={() => onOpenChapter(bookSlug, startCh)}
               title={`${line} (Open Ch. ${startCh})`}
-              className={`h-full flex-1 rounded-full transition-opacity hover:opacity-85 cursor-pointer ${
+              aria-label={`${line} — Open chapter ${startCh}`}
+              className={`h-full flex-1 rounded-sm transition-opacity hover:opacity-85 cursor-pointer ${
                 SEGMENT_TONES[i % SEGMENT_TONES.length]
               }`}
             />
@@ -109,8 +110,8 @@ export function BookStructureModel({
         })}
       </div>
 
-      {/* Interactive Division Cards */}
-      <div className="grid gap-2 sm:grid-cols-2">
+      {/* Interactive Division Ledger Grid */}
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {outline.map((line, i) => {
           const startCh = parseOutlineStartChapter(line);
           const sepIdx = line.indexOf(": ");
@@ -123,25 +124,25 @@ export function BookStructureModel({
               key={i}
               type="button"
               onClick={() => onOpenChapter(bookSlug, startCh)}
-              className="group rounded-[16px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2] dark:bg-[#1c1916] px-3.5 py-2.5 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors flex items-start gap-2.5"
+              className="group rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#101931]/65 px-3.5 py-2.5 text-left hover:border-[#5948ca]/50 dark:hover:border-[#b7b0ff]/50 cursor-pointer transition-colors flex items-start gap-3"
             >
               <span
-                className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono-tabular text-[11px] font-bold ${
+                className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono-tabular tabular-nums text-[11px] font-bold ${
                   SEGMENT_TONES[i % SEGMENT_TONES.length]
                 }`}
               >
-                0{i + 1}
+                {String(i + 1).padStart(2, "0")}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                <p className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                   {rangePart}
                 </p>
-                <p className="text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] leading-snug group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b] transition-colors">
+                <p className="text-xs font-medium text-[#19223c] dark:text-[#eef2ff] leading-snug group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff] transition-colors">
                   {titlePart}
                 </p>
               </div>
               <BookOpen
-                className="h-3.5 w-3.5 text-[#6b6257] dark:text-[#a99f92] opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-1"
+                className="h-3.5 w-3.5 text-[#596680] dark:text-[#b0bed8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-1"
                 aria-hidden="true"
               />
             </button>
@@ -150,14 +151,14 @@ export function BookStructureModel({
       </div>
 
       {themes.length > 0 && (
-        <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 text-xs text-[#574f46] dark:text-[#c7bfb4]">
-          <span className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+        <div className="pt-2 text-xs text-[#56647e] dark:text-[#ccd4ec]">
+          <span className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
             {locale === "ml" ? "പ്രധാന ആശയങ്ങൾ: " : "Core Themes: "}
           </span>
           <span>{themes.join(" · ")}</span>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -184,14 +185,13 @@ export function CharacterConstellationSvg({
   return (
     <div className="space-y-4">
       {/* Radial SVG Graph Model */}
-      <div className="rounded-[18px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/85 dark:bg-[#161310]/85 p-3 overflow-x-auto">
+      <div className="rounded-xl bg-[#f6f7fc] dark:bg-[#0d1428] border border-[#19223c]/10 dark:border-white/10 p-3 overflow-x-auto">
         <svg
           viewBox="0 0 520 256"
           className="w-full min-w-[420px] h-52 select-none"
           role="img"
           aria-label={`Relationship network diagram for ${activeChar.nameEn}`}
         >
-          {/* Subtle architectural orbit ellipse */}
           <ellipse
             cx={cx}
             cy={cy}
@@ -199,12 +199,11 @@ export function CharacterConstellationSvg({
             ry={ry}
             fill="none"
             stroke="currentColor"
-            strokeOpacity="0.12"
+            strokeOpacity="0.16"
             strokeDasharray="4 4"
-            className="text-[#9a743b] dark:text-[#d4b47b]"
+            className="text-[#5948ca] dark:text-[#b7b0ff]"
           />
 
-          {/* Connecting Arcs & Outer Nodes */}
           {relations.map((rel, idx) => {
             const angle = (idx / count) * Math.PI * 2 - Math.PI / 2;
             const nx = cx + Math.cos(angle) * rx;
@@ -223,15 +222,16 @@ export function CharacterConstellationSvg({
                 <path
                   d={`M ${cx} ${cy} Q ${midX} ${midY} ${nx} ${ny}`}
                   fill="none"
-                  stroke="#9a743b"
-                  strokeOpacity="0.55"
+                  stroke="currentColor"
+                  strokeOpacity="0.45"
                   strokeWidth="1.6"
+                  className="text-[#5948ca] dark:text-[#b7b0ff]"
                 />
                 <circle
                   cx={nx}
                   cy={ny}
                   r="18"
-                  className="fill-[#eae3d7] dark:fill-[#26221d] stroke-[#9a743b] dark:stroke-[#d4b47b] transition-all"
+                  className="fill-[#eeecff] dark:fill-[#242c4a] stroke-[#5948ca] dark:stroke-[#b7b0ff] transition-all"
                   strokeWidth="1.5"
                 />
                 <text
@@ -240,7 +240,7 @@ export function CharacterConstellationSvg({
                   textAnchor="middle"
                   fontSize="10"
                   fontWeight="700"
-                  className="fill-[#9a743b] dark:fill-[#d4b47b]"
+                  className="fill-[#5948ca] dark:fill-[#b7b0ff]"
                 >
                   {shortLabel.slice(0, 2).toUpperCase()}
                 </text>
@@ -250,7 +250,7 @@ export function CharacterConstellationSvg({
                   textAnchor="middle"
                   fontSize="10.5"
                   fontWeight="600"
-                  className="fill-[#1b1815] dark:fill-[#f4efe6]"
+                  className="fill-[#19223c] dark:fill-[#eef2ff]"
                 >
                   {shortLabel}
                 </text>
@@ -258,12 +258,11 @@ export function CharacterConstellationSvg({
             );
           })}
 
-          {/* Central Figure Node */}
           <circle
             cx={cx}
             cy={cy}
             r="34"
-            className="fill-[#1b1815] dark:fill-[#f3efe8] stroke-[#c7a46b]"
+            className="fill-[#19223c] dark:fill-[#eef2ff] stroke-[#5948ca] dark:stroke-[#b7b0ff]"
             strokeWidth="2.5"
           />
           <text
@@ -272,15 +271,15 @@ export function CharacterConstellationSvg({
             textAnchor="middle"
             fontSize="11"
             fontWeight="700"
-            className="fill-[#f3efe8] dark:fill-[#1b1815]"
+            className="fill-[#eef2ff] dark:fill-[#141c31]"
           >
             {(locale === "ml" ? activeChar.nameMl : activeChar.nameEn).slice(0, 14)}
           </text>
         </svg>
       </div>
 
-      {/* Clickable Portrait Relation Cards */}
-      <div className="grid w-full gap-3 sm:grid-cols-2">
+      {/* Clickable Portrait Relation Ledger */}
+      <div className="grid w-full gap-2.5 sm:grid-cols-2">
         {activeChar.relations.map((rel, i) => {
           const targetChar = allCharacters.find((c) => c.id === rel.targetId);
           return (
@@ -288,25 +287,25 @@ export function CharacterConstellationSvg({
               key={i}
               type="button"
               onClick={() => onSelectChar(rel.targetId)}
-              className="rounded-[18px] border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#1c1916] p-3 text-left hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors flex items-center gap-3"
+              className="rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc]/75 dark:bg-[#101931]/65 p-3 text-left hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors flex items-center gap-3"
             >
               {targetChar ? (
                 <img
                   src={targetChar.imageUrl}
                   alt={targetChar.imageAltEn}
                   referrerPolicy="no-referrer"
-                  className="h-10 w-10 rounded-full object-cover shrink-0 border border-[#1b1815]/10 dark:border-white/15"
+                  className="h-10 w-10 rounded-lg object-cover shrink-0 border border-[#19223c]/10 dark:border-white/12"
                 />
               ) : (
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-[#26221d] text-xs font-bold text-[#9a743b] dark:text-[#d4b47b]">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#eeecff] dark:bg-[#242c4a] text-xs font-bold text-[#5948ca] dark:text-[#b7b0ff]">
                   {(locale === "ml" ? rel.targetNameMl : rel.targetNameEn).slice(0, 2)}
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#9a743b] dark:text-[#d4b47b] font-semibold truncate">
+                <p className="text-xs text-[#5948ca] dark:text-[#b7b0ff] font-semibold truncate">
                   {translateRelationType(rel.relationType, locale)}
                 </p>
-                <p className="font-semibold text-sm text-[#1b1815] dark:text-[#f4efe6] truncate">
+                <p className="font-semibold text-sm text-[#19223c] dark:text-[#eef2ff] truncate">
                   {locale === "ml" ? rel.targetNameMl : rel.targetNameEn} →
                 </p>
               </div>
@@ -332,7 +331,6 @@ export function ElevationProfileModel({
   const meters = parseElevationMeters(elevationText);
   if (meters === null) return null;
 
-  // Map elevation from -450m (Dead Sea basin) to +2400m (Sinai peaks)
   const minM = -450;
   const maxM = 2400;
   const clamped = Math.max(minM, Math.min(maxM, meters));
@@ -340,35 +338,32 @@ export function ElevationProfileModel({
   const seaLevelPct = ((0 - minM) / (maxM - minM)) * 100;
 
   return (
-    <div className="rounded-[20px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#1c1916]/75 p-4 space-y-2.5">
+    <div className="border-y border-[#19223c]/10 dark:border-white/10 py-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#6b6257] dark:text-[#a99f92] uppercase tracking-[0.14em] text-[11px]">
-          <Compass className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#596680] dark:text-[#b0bed8] uppercase tracking-[0.14em] text-[11px]">
+          <Compass className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
           {locale === "ml" ? "ഭൂപ്രകൃതി ഉയര മാതൃക" : "Topographic Elevation Profile"}
         </span>
-        <span className="font-mono-tabular tabular-nums font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+        <span className="font-mono-tabular tabular-nums font-semibold text-[#19223c] dark:text-[#eef2ff]">
           {placeName}: {meters >= 0 ? `+${meters}` : `${meters}`} {locale === "ml" ? "മീ." : "m"}
         </span>
       </div>
 
       <div className="relative h-6 flex items-center">
-        {/* Baseline Track */}
-        <div className="relative h-2 w-full rounded-full bg-gradient-to-r from-[#3a5a40]/30 via-[#c7a46b]/35 to-[#9a743b]/45">
-          {/* Sea level 0m reference tick */}
+        <div className="relative h-2 w-full rounded-md bg-gradient-to-r from-[#2e6b58]/35 via-[#5948ca]/30 to-[#5948ca]/60">
           <div
             style={{ left: `${seaLevelPct}%` }}
             title={locale === "ml" ? "സമുദ്രനിരപ്പ് (0 മീ.)" : "Sea Level (0 m)"}
-            className="absolute -top-1.5 h-5 w-px bg-[#1b1815]/40 dark:bg-white/40"
+            className="absolute -top-1.5 h-5 w-px bg-[#19223c]/40 dark:bg-white/40"
           />
-          {/* Current site marker */}
           <div
             style={{ left: `${pct}%` }}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-4 w-4 rounded-full border-2 border-[#faf7f2] dark:border-[#1c1916] bg-[#9a743b] dark:bg-[#d4b47b] shadow-sm"
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-4 w-4 rounded-md border-2 border-[#f6f7fc] dark:border-[#141c31] bg-[#5948ca] dark:bg-[#b7b0ff] shadow-sm"
           />
         </div>
       </div>
 
-      <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+      <div className="flex items-center justify-between font-mono-tabular tabular-nums text-[11px] text-[#596680] dark:text-[#b0bed8]">
         <span>{locale === "ml" ? "-430 മീ. (ചാവുകടൽ)" : "-430 m (Dead Sea)"}</span>
         <span>{locale === "ml" ? "0 മീ. (സമുദ്രനിരപ്പ്)" : "0 m (Sea Level)"}</span>
         <span>{locale === "ml" ? "+2,285 മീ. (സീനായി)" : "+2,285 m (Sinai)"}</span>
@@ -389,48 +384,49 @@ export function WordMorphologyDiagram({
   maxOccurrences,
 }: WordMorphologyDiagramProps) {
   const isRtl = word.language === "hebrew";
-  const pct = Math.min(100, Math.max(8, Math.round((Math.log10(word.occurrenceCount + 1) / Math.log10(maxOccurrences + 1)) * 100)));
+  const pct = Math.min(
+    100,
+    Math.max(8, Math.round((Math.log10(word.occurrenceCount + 1) / Math.log10(maxOccurrences + 1)) * 100))
+  );
 
   return (
-    <div className="space-y-2.5">
-      {/* 3-Step Visual Root -> Dictionary Form -> In This Verse Flow */}
-      <div className="grid grid-cols-3 gap-2 rounded-[16px] border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/85 dark:bg-[#1c1916]/85 p-2.5 text-center">
-        <div className="space-y-0.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
+    <div className="space-y-3">
+      <dl className="grid grid-cols-3 divide-x divide-[#19223c]/10 dark:divide-white/10 border-y border-[#19223c]/10 dark:border-white/10 py-3 text-center">
+        <div className="space-y-0.5 px-2">
+          <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#596680] dark:text-[#b0bed8]">
             {locale === "ml" ? "മൂലപദം" : "Root Idea"}
-          </p>
-          <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#9a743b] dark:text-[#d4b47b]">
+          </dt>
+          <dd dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#5948ca] dark:text-[#b7b0ff]">
             {word.root || word.lemma}
-          </p>
+          </dd>
         </div>
-        <div className="border-x border-[#1b1815]/10 dark:border-white/10 space-y-0.5 px-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
+        <div className="space-y-0.5 px-2">
+          <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#596680] dark:text-[#b0bed8]">
             {locale === "ml" ? "അടിസ്ഥാന രൂപം" : "Dictionary Form"}
-          </p>
-          <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#1b1815] dark:text-[#f4efe6]">
+          </dt>
+          <dd dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#19223c] dark:text-[#eef2ff]">
             {word.lemma}
-          </p>
+          </dd>
         </div>
-        <div className="space-y-0.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
+        <div className="space-y-0.5 px-2">
+          <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#596680] dark:text-[#b0bed8]">
             {locale === "ml" ? "വാക്യരൂപം" : "In This Verse"}
-          </p>
-          <p dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#3a5a40] dark:text-[#a3c9a8]">
+          </dt>
+          <dd dir={isRtl ? "rtl" : "ltr"} className="text-sm font-bold text-[#2e6b58] dark:text-[#73c2a6]">
             {word.surfaceForm}
-          </p>
+          </dd>
         </div>
-      </div>
+      </dl>
 
-      {/* Relative Frequency Scale Bar */}
-      <div className="flex items-center gap-2.5 text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+      <div className="flex items-center gap-2.5 text-[11px] text-[#596680] dark:text-[#b0bed8]">
         <span className="shrink-0">{locale === "ml" ? "ബൈബിൾ ആവർത്തനം" : "Scripture Frequency"}</span>
-        <div className="h-1.5 flex-1 rounded-full bg-[#1b1815]/10 dark:bg-white/10 overflow-hidden">
+        <div className="h-1.5 flex-1 rounded-sm bg-[#19223c]/10 dark:bg-white/10 overflow-hidden">
           <div
             style={{ width: `${pct}%` }}
-            className="h-full rounded-full bg-[#9a743b] dark:bg-[#d4b47b]"
+            className="h-full rounded-sm bg-[#5948ca] dark:bg-[#b7b0ff]"
           />
         </div>
-        <span className="font-mono-tabular tabular-nums font-semibold text-[#1b1815] dark:text-[#f4efe6] shrink-0">
+        <span className="font-mono-tabular tabular-nums font-semibold text-[#19223c] dark:text-[#eef2ff] shrink-0">
           {word.occurrenceCount.toLocaleString()}×
         </span>
       </div>

@@ -124,7 +124,6 @@ export function PhotoAnimateStudio({
   const [videoMimeType, setVideoMimeType] = useState<string>("video/mp4");
   const [generatedRatio, setGeneratedRatio] = useState<VideoAspectRatio>("16:9");
 
-  // Load curated gallery plate when triggered from Gallery card or Lightbox
   useEffect(() => {
     if (!externalPlate) return;
     let cancelled = false;
@@ -312,11 +311,11 @@ export function PhotoAnimateStudio({
     <section
       ref={studioRef}
       data-testid="video-studio"
-      className="surface-panel rounded-[28px] p-5 sm:p-7 space-y-6 shadow-sm border border-[#1b1815]/12 dark:border-white/12"
+      className="surface-panel rounded-2xl p-5 sm:p-7 space-y-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1b1815]/10 dark:border-white/10 pb-4">
-        <div className="space-y-1 max-w-2xl">
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#19223c]/10 dark:border-white/10 pb-5">
+        <div className="space-y-1.5 max-w-2xl">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5948ca] dark:text-[#b7b0ff]">
             <Film className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {locale === "ml"
@@ -324,12 +323,12 @@ export function PhotoAnimateStudio({
                 : "Image-to-Video Animation Studio · Gemini Omni Flash"}
             </span>
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1b1815] dark:text-[#f4efe6] text-balance">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
             {locale === "ml"
               ? "ചരിത്ര ചിത്രങ്ങൾക്ക് ചലനാത്മക ജീവൻ നൽകുക"
               : "Animate Any Photo Into Motion"}
           </h2>
-          <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#56647e] dark:text-[#b9c4dc] leading-relaxed max-w-prose">
             {locale === "ml"
               ? "നിങ്ങളുടെ ഉപകരണത്തിൽ നിന്നുള്ള ചിത്രമോ താഴെയുള്ള ഗാലറി ചിത്രമോ തിരഞ്ഞെടുത്ത് 16:9 ലാൻഡ്സ്കേപ്പ് അല്ലെങ്കിൽ 9:16 പോർട്രെയ്റ്റ് വീഡിയോയാക്കി മാറ്റുക."
               : "Upload a photo from your device or choose any historical plate below, set landscape (16:9) or portrait (9:16) framing, and animate it with gentle cinematic motion."}
@@ -338,23 +337,23 @@ export function PhotoAnimateStudio({
 
         {/* Aspect Ratio Toggle */}
         <div className="space-y-1.5">
-          <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-[#6b6257] dark:text-[#a99f92]">
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.15em] text-[#596680] dark:text-[#b0bed8]">
             {locale === "ml" ? "വീഡിയോ അനുപാതം" : "Aspect Ratio"}
           </span>
           <div
             role="group"
             aria-label={locale === "ml" ? "വീഡിയോ അനുപാതം" : "Video aspect ratio"}
-            className="inline-flex items-center gap-1 rounded-2xl border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/75 dark:bg-[#12100e]/80 p-1"
+            className="inline-flex items-center gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#eef1fa] dark:bg-[#0d1428] p-1"
           >
             <button
               type="button"
               data-testid="aspect-ratio-16-9"
               aria-pressed={aspectRatio === "16:9"}
               onClick={() => setAspectRatio("16:9")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                 aspectRatio === "16:9"
-                  ? "bg-[#1b1815] dark:bg-[#d4b47b] text-[#f4efe6] dark:text-[#12100e] shadow-sm"
-                  : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white"
+                  ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#141c31] shadow-xs"
+                  : "text-[#56647e] dark:text-[#b9c4dc] hover:text-[#19223c] dark:hover:text-white"
               }`}
             >
               <RectangleHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -365,10 +364,10 @@ export function PhotoAnimateStudio({
               data-testid="aspect-ratio-9-16"
               aria-pressed={aspectRatio === "9:16"}
               onClick={() => setAspectRatio("9:16")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                 aspectRatio === "9:16"
-                  ? "bg-[#1b1815] dark:bg-[#d4b47b] text-[#f4efe6] dark:text-[#12100e] shadow-sm"
-                  : "text-[#574f46] dark:text-[#c7bfb4] hover:text-[#1b1815] dark:hover:text-white"
+                  ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#141c31] shadow-xs"
+                  : "text-[#56647e] dark:text-[#b9c4dc] hover:text-[#19223c] dark:hover:text-white"
               }`}
             >
               <RectangleVertical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -384,7 +383,7 @@ export function PhotoAnimateStudio({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="video-studio-file"
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-[#574f46] dark:text-[#d6cec2]"
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-[#52607a] dark:text-[#b9c4dc]"
             >
               {locale === "ml" ? "1. പ്രാരംഭ ചിത്രം" : "1. Starting Photo"}
             </label>
@@ -411,9 +410,9 @@ export function PhotoAnimateStudio({
           />
 
           {imagePreviewUrl ? (
-            <div className="rounded-2xl border border-[#1b1815]/14 dark:border-white/14 bg-[#12100e] overflow-hidden space-y-0">
+            <div className="rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#090e1d] overflow-hidden">
               <div
-                className={`relative mx-auto overflow-hidden flex items-center justify-center bg-[#12100e] ${
+                className={`relative mx-auto overflow-hidden flex items-center justify-center bg-[#090e1d] ${
                   aspectRatio === "9:16" ? "aspect-[9/16] max-h-[300px]" : "aspect-video w-full"
                 }`}
               >
@@ -423,22 +422,22 @@ export function PhotoAnimateStudio({
                   className="h-full w-full object-cover"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#1c1916] text-xs text-[#e5ded3] border-t border-white/10">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#101931] text-xs text-[#eef2ff] border-t border-white/10">
                 <span className="truncate font-medium">
                   {sourceTitle || "Uploaded photo"} ({imageMimeType})
                 </span>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="shrink-0 font-semibold text-[#d4b47b] hover:underline cursor-pointer"
+                  className="shrink-0 font-semibold text-[#b7b0ff] hover:underline cursor-pointer"
                 >
                   {locale === "ml" ? "മാറ്റുക" : "Replace"}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-[#9a743b]/45 dark:border-[#d4b47b]/40 bg-[#faf7f2]/75 dark:bg-[#1c1916]/65 p-5 text-center space-y-3">
-              <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#eae3d7] dark:bg-white/10 text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="rounded-xl border border-dashed border-[#5948ca]/35 dark:border-[#b7b0ff]/35 bg-[#f6f7fc]/80 dark:bg-[#101931]/65 p-5 text-center space-y-3">
+              <div className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#eeecff] dark:bg-[#242c4a] text-[#5948ca] dark:text-[#b7b0ff]">
                 {loadingAsset ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 ) : (
@@ -446,12 +445,12 @@ export function PhotoAnimateStudio({
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                   {locale === "ml"
                     ? "ഒരു ചിത്രം അപ്‌ലോഡ് ചെയ്യുക (PNG / JPG / WebP)"
                     : "Upload a Photo (PNG, JPEG, or WebP)"}
                 </p>
-                <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                <p className="text-xs text-[#596680] dark:text-[#b0bed8]">
                   {locale === "ml"
                     ? "പരമാവധി 10 MB · അല്ലെങ്കിൽ താഴെ നിന്ന് മാതൃക തിരഞ്ഞെടുക്കുക"
                     : "Up to 10 MB · or pick a biblical plate below to preload"}
@@ -461,7 +460,7 @@ export function PhotoAnimateStudio({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] hover:opacity-90 cursor-pointer transition-opacity"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#141c31] hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
                 >
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{locale === "ml" ? "ചിത്രം തിരഞ്ഞെടുക്കുക" : "Choose Photo"}</span>
@@ -472,8 +471,8 @@ export function PhotoAnimateStudio({
 
           {/* Quick-Pick Curated Plate Strip */}
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6b6257] dark:text-[#a99f92]">
-              {locale === "ml" ? "ദ്രുത മാതൃകാ ചിത്രങ്ങൾ:" : "Quick-Load Historical Plates:"}
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
+              {locale === "ml" ? "ദ്രുത മാതൃകാ ചിത്രങ്ങൾ:" : "Quick-Load Historical Plates"}
             </p>
             <div className="grid grid-cols-4 gap-2">
               {VISUAL_GALLERY.slice(0, 4).map((plate) => (
@@ -484,7 +483,7 @@ export function PhotoAnimateStudio({
                   onClick={() => void loadSamplePlate(plate)}
                   title={locale === "ml" ? plate.titleMl : plate.titleEn}
                   aria-label={`Load ${plate.titleEn}`}
-                  className="group relative h-14 overflow-hidden rounded-xl border border-[#1b1815]/14 dark:border-white/14 cursor-pointer hover:border-[#9a743b] dark:hover:border-[#d4b47b] transition-colors disabled:opacity-60"
+                  className="group relative h-14 overflow-hidden rounded-lg border border-[#19223c]/14 dark:border-white/14 cursor-pointer hover:border-[#5948ca] dark:hover:border-[#b7b0ff] transition-colors disabled:opacity-60"
                 >
                   <img
                     src={plate.imageUrl}
@@ -504,7 +503,7 @@ export function PhotoAnimateStudio({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="video-studio-prompt"
-                className="text-xs font-semibold uppercase tracking-[0.14em] text-[#574f46] dark:text-[#d6cec2]"
+                className="text-xs font-semibold uppercase tracking-[0.14em] text-[#52607a] dark:text-[#b9c4dc]"
               >
                 {locale === "ml" ? "2. ചലന നിർദ്ദേശം" : "2. Motion Direction Prompt"}
               </label>
@@ -527,7 +526,7 @@ export function PhotoAnimateStudio({
                   ? "ചിത്രത്തിൽ എന്ത് ചലനമാണ് വേണ്ടതെന്ന് വിവരിക്കുക..."
                   : "Describe how the scene should gently move (camera glide, wind, flickering candlelight, rippling water)..."
               }
-              className="w-full rounded-2xl border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-4 py-3 text-sm text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] dark:placeholder:text-[#a99f92] focus:border-[#9a743b] dark:focus:border-[#d4b47b] focus:outline-none focus:ring-2 focus:ring-[#9a743b]/15"
+              className="w-full rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-4 py-3 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#94a3b8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none focus:ring-2 focus:ring-[#5948ca]/15"
             />
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -536,7 +535,7 @@ export function PhotoAnimateStudio({
                   key={preset.id}
                   type="button"
                   onClick={() => setPrompt(preset.promptEn)}
-                  className="rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2]/85 dark:bg-white/5 px-2.5 py-1 text-[11px] font-medium text-[#574f46] dark:text-[#d6cec2] hover:border-[#9a743b] dark:hover:border-[#d4b47b] hover:text-[#1b1815] dark:hover:text-white cursor-pointer transition-colors"
+                  className="rounded-lg border border-[#19223c]/12 dark:border-white/12 bg-[#f6f7fc] dark:bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-[#52607a] dark:text-[#b9c4dc] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] hover:text-[#19223c] dark:hover:text-white cursor-pointer transition-colors whitespace-nowrap"
                 >
                   {locale === "ml" ? preset.labelMl : preset.labelEn}
                 </button>
@@ -550,7 +549,7 @@ export function PhotoAnimateStudio({
               data-testid="generate-video-btn"
               disabled={generating || loadingAsset}
               onClick={() => void handleGenerateVideo()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#9a743b] dark:bg-[#d4b47b] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white dark:text-[#12100e] shadow-sm hover:brightness-110 disabled:opacity-60 cursor-pointer transition-all"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#5948ca] dark:bg-[#b7b0ff] px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#f6f7fc] dark:text-[#090e1d] shadow-sm hover:opacity-92 disabled:opacity-60 cursor-pointer transition-opacity whitespace-nowrap"
             >
               {generating ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -568,21 +567,21 @@ export function PhotoAnimateStudio({
               </span>
             </button>
 
-            <span className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+            <span className="font-mono-tabular tabular-nums text-[11px] text-[#596680] dark:text-[#b0bed8]">
               gemini-omni-1.2-flash · {aspectRatio}
             </span>
           </div>
 
           {generating && (
-            <div className="rounded-2xl border border-[#9a743b]/30 bg-[#9a743b]/8 dark:bg-[#d4b47b]/10 p-4 flex items-center gap-3 text-xs sm:text-sm text-[#574f46] dark:text-[#e5ded3]">
-              <Loader2 className="h-5 w-5 animate-spin text-[#9a743b] dark:text-[#d4b47b] shrink-0" />
+            <div className="rounded-xl border border-[#5948ca]/25 bg-[#5948ca]/8 dark:bg-[#b7b0ff]/10 p-4 flex items-center gap-3 text-xs sm:text-sm text-[#52607a] dark:text-[#e2e8f8]">
+              <Loader2 className="h-5 w-5 animate-spin text-[#5948ca] dark:text-[#b7b0ff] shrink-0" />
               <div>
-                <p className="font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                <p className="font-semibold text-[#19223c] dark:text-[#eef2ff]">
                   {locale === "ml"
                     ? "വീഡിയോ തയ്യാറാക്കുന്നു — ദയവായി കാത്തിരിക്കുക"
                     : "Rendering video clip — this typically takes 30 to 90 seconds"}
                 </p>
-                <p className="text-xs text-[#6b6257] dark:text-[#a99f92]">
+                <p className="text-xs text-[#596680] dark:text-[#b0bed8]">
                   {locale === "ml"
                     ? "തിരഞ്ഞെടുത്ത അനുപാതം: " + aspectRatio
                     : `Framing: ${aspectRatio} (${aspectRatio === "9:16" ? "Portrait" : "Landscape"})`}
@@ -595,7 +594,7 @@ export function PhotoAnimateStudio({
             <div
               data-testid="video-error-banner"
               role="alert"
-              className="rounded-2xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-rose-800 dark:text-rose-200"
+              className="rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-rose-800 dark:text-rose-200"
             >
               <span className="flex-1 min-w-[200px] leading-relaxed">{error}</span>
               {imageBase64 && (
@@ -615,7 +614,7 @@ export function PhotoAnimateStudio({
           {videoSrc && (
             <div
               data-testid="generated-video-output"
-              className="rounded-2xl border border-[#1b1815]/14 dark:border-white/14 bg-[#12100e] overflow-hidden shadow-lg"
+              className="rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#090e1d] overflow-hidden shadow-lg"
             >
               <div
                 className={`mx-auto bg-black flex items-center justify-center ${
@@ -631,14 +630,14 @@ export function PhotoAnimateStudio({
                   className="h-full w-full object-contain"
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#1c1916] text-xs text-[#f4efe6] border-t border-white/10">
-                <span className="font-mono-tabular text-[#d4b47b]">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-[#101931] text-xs text-[#eef2ff] border-t border-white/10">
+                <span className="font-mono-tabular tabular-nums text-[#b7b0ff]">
                   {generatedRatio} · {videoMimeType}
                 </span>
                 <a
                   href={videoSrc}
                   download={downloadFilename}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#f3efe8] px-3.5 py-1.5 text-xs font-semibold text-[#1b1815] hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#eef2ff] px-3.5 py-1.5 text-xs font-semibold text-[#141c31] hover:opacity-90 transition-opacity"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{locale === "ml" ? "വീഡിയോ ഡൗൺലോഡ്" : "Download Video"}</span>

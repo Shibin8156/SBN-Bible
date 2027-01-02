@@ -823,7 +823,7 @@ export function CurvedBibleArchiveHero({
 
           <div className="ark-archive-actions" aria-label={locale === "ml" ? "പ്രധാന പ്രവർത്തനങ്ങൾ" : "Main actions"}>
             {[
-              { label: locale === "ml" ? "തുടർന്ന് വായിക്കുക" : "Continue reading", detail: locale === "ml" ? "ബൈബിൾ വായന" : "Bible reading", iconClass: "", action: () => onOpenBible(activeBook.slug, 1) },
+              { label: locale === "ml" ? "തുടർന്ന് വായിക്കുക" : "Continue reading", detail: locale === "ml" ? "ബൈബിൾ വായന" : "Bible reading", iconClass: "ark-object-bible", action: () => onOpenBible(activeBook.slug, 1) },
               { label: locale === "ml" ? "സ്റ്റഡി മെന്റർ" : "Study Mentor", detail: locale === "ml" ? "വാക്യങ്ങളും വിഷയങ്ങളും" : "Verses and topics", iconClass: "", action: () => onOpenStudy(activeBook.keyVerseRef) },
               { label: locale === "ml" ? "എസ്‌ബിഎൻ ഗാനങ്ങൾ" : "SBN Songs", detail: locale === "ml" ? "ആരാധനാ ഗാനങ്ങൾ" : "Worship songs", iconClass: "", action: () => onNavigateTab?.("songs") },
               { label: "SBN Live", detail: locale === "ml" ? "പ്രൊജക്ടർ സ്റ്റുഡിയോ" : "Projector studio", iconClass: "", action: () => onOpenSbnLive?.() },

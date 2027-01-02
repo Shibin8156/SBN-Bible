@@ -51,6 +51,7 @@ interface MapsGroundingLink {
 interface MapsGroundingResponse {
   summary: string;
   mapsLinks: MapsGroundingLink[];
+  fallback?: boolean;
 }
 
 const atlasGroundingCache = createPersistentAiCache<MapsGroundingResponse>("atlas-grounding", {
@@ -352,17 +353,17 @@ export function BibleAtlasView({
         error?: string;
         status?: string;
       };
-      if (resp.status === 429 || data.status === "RESOURCE_EXHAUSTED") {
-        window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
-      }
       if (!resp.ok) {
         throw new Error(data.error || "Unable to retrieve Google Maps Grounding data.");
       }
       const nextResult: MapsGroundingResponse = {
         summary: data.summary || "",
         mapsLinks: Array.isArray(data.mapsLinks) ? data.mapsLinks : [],
+        fallback: Boolean(data.fallback),
       };
-      atlasGroundingCache.set(cacheKey, nextResult);
+      if (!nextResult.fallback) {
+        atlasGroundingCache.set(cacheKey, nextResult);
+      }
       setGroundingResult(nextResult);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -928,7 +929,13 @@ export function BibleAtlasView({
                 {groundingResult.mapsLinks.length > 0 && (
                   <div className="space-y-2 pt-1">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                      {locale === "ml" ? "ഗൂഗിൾ മാപ്‌സ് ലിങ്കുകൾ" : "Verified Google Maps Sources"}
+                      {groundingResult.fallback
+                        ? locale === "ml"
+                          ? "ഗൂഗിൾ മാപ്‌സിൽ കാണുക"
+                          : "Open in Google Maps"
+                        : locale === "ml"
+                          ? "ഗൂഗിൾ മാപ്‌സ് ലിങ്കുകൾ"
+                          : "Verified Google Maps Sources"}
                     </p>
                     <ul className="space-y-2">
                       {groundingResult.mapsLinks.map((link, idx) => (

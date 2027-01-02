@@ -4,8 +4,11 @@ import {
   AlertTriangle,
   AlignJustify,
   AlignLeft,
+  AudioLines,
+  Bookmark,
   BookOpen,
   Check,
+  ChevronDown,
   Columns2,
   Compass,
   Copy,
@@ -17,15 +20,19 @@ import {
   Layers,
   Loader2,
   Maximize2,
+  Minus,
   Moon,
   Palette,
+  PanelRightOpen,
   Play,
+  Plus,
   Printer,
   RotateCcw,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
   Square,
+  StretchHorizontal,
   Sun,
   Type,
   Upload,
@@ -103,6 +110,7 @@ interface Props {
   onSelectPrimaryId?: (id: string) => void;
   compareId: string | null;
   onSelectCompareId: (id: string | null) => void;
+  onOpenVersionsSheet?: () => void;
   sampleVerseEn?: string;
   sampleVerseMl?: string;
   sampleHeading?: string;
@@ -135,6 +143,10 @@ interface Props {
   onChangeSpeechRate: (rate: number) => void;
   onChangePlaybackMode: (mode: AudioPlaybackMode) => void;
   onOpenAudioSheet: () => void;
+  pinnedChapters?: { key: string; slug: string; chapter: number; label: string }[];
+  isChapterPinned?: boolean;
+  onTogglePinChapter?: () => void;
+  onJumpToPinnedChapter?: (slug: string, chapter: number) => void;
   savedBookmarksCount?: number;
   savedHighlightsCount?: number;
   bookCacheProgress: {
@@ -185,15 +197,15 @@ function SettingSwitchRow({
         data-testid={testId}
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5948ca] ${
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4f46e5] ${
           checked
-            ? "border-[#5948ca] bg-[#5948ca] dark:border-[#b7b0ff] dark:bg-[#b7b0ff]"
-            : "border-[#19223c]/18 dark:border-white/20 bg-[#e6dfd3] dark:bg-[#2a2520]"
+            ? "border-transparent bg-gradient-to-r from-[#4f46e5] to-[#0d9488] dark:from-[#818cf8] dark:to-[#2dd4bf] shadow-xs"
+            : "border-[#19223c]/16 dark:border-white/18 bg-[#dde3f0] dark:bg-[#232f4a]"
         }`}
       >
         <span
           aria-hidden="true"
-          className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#090e1d] shadow-xs transition-transform ${
+          className={`inline-block h-4 w-4 rounded-full bg-white dark:bg-[#0b1120] shadow-xs transition-transform duration-200 ease-out ${
             checked ? "translate-x-5" : "translate-x-1"
           }`}
         />
@@ -217,6 +229,7 @@ export function BibleSettingsDrawer({
   onSelectPrimaryId,
   compareId,
   onSelectCompareId,
+  onOpenVersionsSheet,
   sampleVerseEn,
   sampleVerseMl,
   sampleHeading,
@@ -249,6 +262,10 @@ export function BibleSettingsDrawer({
   onChangeSpeechRate,
   onChangePlaybackMode,
   onOpenAudioSheet,
+  pinnedChapters = [],
+  isChapterPinned = false,
+  onTogglePinChapter,
+  onJumpToPinnedChapter,
   savedBookmarksCount = 0,
   savedHighlightsCount = 0,
   bookCacheProgress,
@@ -398,6 +415,11 @@ export function BibleSettingsDrawer({
 
   const hasCustomWarmth = settings.blueLightWarmth > 0;
   const activeEditionCode = TRANSLATIONS.find((t) => t.id === primaryId)?.code || primaryId;
+  const activeEditionFullName =
+    TRANSLATIONS.find((t) => t.id === primaryId)?.fullName || activeEditionCode;
+  const secondaryEditionCode = compareId
+    ? TRANSLATIONS.find((t) => t.id === compareId)?.code || null
+    : null;
   const activePaperName = isMl
     ? activePresetMeta?.labelMl || "കസ്റ്റം"
     : activePresetMeta?.labelEn || "Custom";
@@ -417,40 +439,43 @@ export function BibleSettingsDrawer({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: "easeOut" }}
             onClick={onClose}
-            className="fixed inset-0 bg-[#090e1d]/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#070d1f]/60 backdrop-blur-[4px]"
           />
 
-          {/* Slide-Over Settings Studio */}
+          {/* Slide-Over Unified Settings Studio */}
           <motion.aside
-            initial={prefersReducedMotion ? { opacity: 1 } : { x: "100%" }}
-            animate={{ x: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 flex h-full w-full max-w-[520px] flex-col overflow-hidden border-l border-[#1b1815]/12 dark:border-white/12 bg-[#faf7f2] dark:bg-[#141210] shadow-2xl"
+            initial={prefersReducedMotion ? { opacity: 1 } : { x: "100%", opacity: 0.92 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%", opacity: 0.92 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 flex h-full w-full max-w-[540px] flex-col overflow-hidden border-l border-[#4f46e5]/18 dark:border-[#5eead4]/16 bg-[#f5f7fd] dark:bg-[#0b1120] shadow-[0_24px_80px_-20px_rgba(15,23,42,0.55)]"
           >
-            {/* Header + Quick Workspace Actions + Icon Tabs */}
-            <div className="shrink-0 z-20 border-b border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2] dark:bg-[#141210] px-4 sm:px-5 pt-4 pb-3 space-y-3">
+            {/* Gradient Header + Quick Workspace Controls + Animated Tabs */}
+            <div className="shrink-0 z-20 border-b border-[#19223c]/10 dark:border-white/10 bg-gradient-to-br from-[#eef0ff] via-[#f7f9ff] to-[#e7f7f5] dark:from-[#151e3d] dark:via-[#0f162a] dark:to-[#0d2429] px-4 sm:px-5 pt-4 pb-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#9a743b]/30 dark:border-[#d4b47b]/30 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 text-[#8c642c] dark:text-[#d4b47b]">
-                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  <div className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4f46e5] to-[#0d9488] text-white shadow-[0_8px_20px_-8px_rgba(79,70,229,0.55)]">
+                    <SlidersHorizontal className="h-4.5 w-4.5" aria-hidden="true" />
                     <span
                       aria-hidden="true"
-                      className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full border border-[#faf7f2] dark:border-[#141210] shadow-xs"
+                      className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-[#f5f7fd] dark:border-[#0f162a] shadow-xs"
                       style={{
                         background: `linear-gradient(135deg, ${resolvedColors.backgroundColor} 52%, ${resolvedColors.textColor} 52%)`,
                       }}
                     />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-display text-sm sm:text-base font-bold text-[#19223c] dark:text-[#eef2ff] truncate leading-tight">
-                      {isMl ? "SBN ബൈബിൾ ക്രമീകരണങ്ങൾ" : "Reading settings"}
+                    <h2 className="font-display text-sm sm:text-base font-bold text-[#141c38] dark:text-[#f1f5ff] truncate leading-tight">
+                      {isMl ? "വായനാ ക്രമീകരണങ്ങൾ" : "Reader Settings"}
                     </h2>
-                    <p className="text-[11px] text-[#6b6257] dark:text-[#a89f93] truncate font-mono-tabular tabular-nums">
+                    <p className="text-[11px] text-[#4f5d7a] dark:text-[#9fb0ce] truncate font-mono-tabular tabular-nums">
                       {isMl ? currentBook.nameMl : currentBook.nameEn} {chapter} ·{" "}
-                      {activeEditionCode} · {settings.fontSize}px · {activePaperName}
+                      {activeEditionCode}
+                      <span className="hidden sm:inline">
+                        {" "}· {settings.fontSize}px · {activePaperName}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -463,9 +488,9 @@ export function BibleSettingsDrawer({
                       onClick={onToggleLocale}
                       aria-label={isMl ? "Switch to English" : "മലയാളത്തിലേക്ക് മാറ്റുക"}
                       title={isMl ? "Switch UI to English" : "Switch UI to Malayalam"}
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] px-2 text-[11px] font-bold text-[#473f36] dark:text-[#e2dad0] hover:border-[#9a743b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.06] px-2.5 text-[11px] font-bold text-[#19223c] dark:text-[#e6ecff] hover:border-[#4f46e5] dark:hover:border-[#5eead4] cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
                     >
-                      <Languages className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                      <Languages className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                       <span>{isMl ? "EN" : "ML"}</span>
                     </button>
                   )}
@@ -475,7 +500,7 @@ export function BibleSettingsDrawer({
                       onClick={onPrintChapter}
                       aria-label={isMl ? "അധ്യായം പ്രിന്റ് ചെയ്യുക" : "Print chapter"}
                       title={isMl ? "പ്രിന്റ് ചെയ്യുക" : "Print Chapter"}
-                      className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-[#473f36] dark:text-[#d0c8bd] hover:border-[#9a743b] cursor-pointer transition-colors"
+                      className="hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.06] text-[#475572] dark:text-[#c7d4eb] hover:border-[#4f46e5] dark:hover:border-[#5eead4] hover:text-[#4f46e5] dark:hover:text-[#5eead4] cursor-pointer transition-all active:scale-95"
                     >
                       <Printer className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -488,7 +513,7 @@ export function BibleSettingsDrawer({
                       deviceTheme === "dark" ? "Switch app to light mode" : "Switch app to dark mode"
                     }
                     title={deviceTheme === "dark" ? "App Light Mode" : "App Dark Mode"}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#1b1815]/12 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-[#473f36] dark:text-[#d4b47b] hover:border-[#9a743b] cursor-pointer transition-colors"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.06] text-[#4f46e5] dark:text-[#5eead4] hover:border-[#4f46e5] dark:hover:border-[#5eead4] cursor-pointer transition-all active:scale-95"
                   >
                     {deviceTheme === "dark" ? (
                       <Sun className="h-4 w-4" aria-hidden="true" />
@@ -501,18 +526,154 @@ export function BibleSettingsDrawer({
                     data-testid="bible-settings-close-btn"
                     onClick={onClose}
                     aria-label={isMl ? "അടയ്ക്കുക" : "Close reader settings"}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#19223c]/12 dark:border-white/12 bg-white/70 dark:bg-white/[0.04] text-[#56647e] dark:text-[#b0bed8] hover:border-[#5948ca] cursor-pointer transition-colors"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.06] text-[#475572] dark:text-[#b8c6df] hover:border-[#4f46e5] dark:hover:border-[#5eead4] hover:text-[#141c38] dark:hover:text-white cursor-pointer transition-all active:scale-95"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              {/* Icon + Label Segmented Studio Tabs */}
+              {/* Merged Quick Controls (formerly under "More") */}
+              <div className="space-y-2">
+                {onOpenVersionsSheet && (
+                  <button
+                    type="button"
+                    data-testid="reader-settings-version-btn"
+                    title={activeEditionFullName}
+                    aria-label={isMl ? "ബൈബിൾ പതിപ്പ് മാറ്റുക" : "Change Bible version"}
+                    onClick={onOpenVersionsSheet}
+                    className="flex md:hidden w-full items-center justify-between gap-2 rounded-xl border border-[#4f46e5]/25 dark:border-[#5eead4]/25 bg-white/90 dark:bg-[#111a30] px-3 py-2 text-left text-xs font-semibold text-[#141c38] dark:text-[#f1f5ff] shadow-2xs hover:border-[#4f46e5] dark:hover:border-[#5eead4] active:scale-[0.99] transition-all cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#4f46e5]/15 to-[#0d9488]/15 dark:from-[#818cf8]/20 dark:to-[#2dd4bf]/20 text-[#4f46e5] dark:text-[#5eead4]">
+                        <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[10px] font-medium uppercase tracking-[0.12em] text-[#556480] dark:text-[#8ea1c4] leading-none mb-0.5">
+                          {isMl ? "ബൈബിൾ പതിപ്പ്" : "Bible Version"}
+                        </span>
+                        <span className="block truncate font-bold text-[#141c38] dark:text-[#f1f5ff] leading-tight">
+                          {activeEditionCode}
+                          {secondaryEditionCode ? ` + ${secondaryEditionCode}` : ""}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[#556480] dark:text-[#8ea1c4]" aria-hidden="true" />
+                  </button>
+                )}
+                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                  <div className="inline-flex items-center rounded-xl border border-[#19223c]/12 dark:border-white/14 bg-white/85 dark:bg-[#111a30] p-0.5 shadow-2xs">
+                    <button
+                      type="button"
+                      data-testid="reader-settings-font-dec"
+                      aria-label={isMl ? "അക്ഷരം ചെറുതാക്കുക" : "Smaller text"}
+                      disabled={settings.fontSize <= 14}
+                      onClick={() => onUpdateSettings({ fontSize: Math.max(14, settings.fontSize - 1) })}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#19223c] dark:text-[#eef2ff] hover:bg-[#eef0ff] dark:hover:bg-[#232f4f] disabled:opacity-40 cursor-pointer transition-colors"
+                    >
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <output className="min-w-[38px] sm:min-w-[42px] text-center font-mono-tabular text-[11px] font-bold text-[#141c38] dark:text-[#f1f5ff] tabular-nums">
+                      {settings.fontSize}px
+                    </output>
+                    <button
+                      type="button"
+                      data-testid="reader-settings-font-inc"
+                      aria-label={isMl ? "അക്ഷരം വലുതാക്കുക" : "Larger text"}
+                      disabled={settings.fontSize >= 32}
+                      onClick={() => onUpdateSettings({ fontSize: Math.min(32, settings.fontSize + 1) })}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#19223c] dark:text-[#eef2ff] hover:bg-[#eef0ff] dark:hover:bg-[#232f4f] disabled:opacity-40 cursor-pointer transition-colors"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="reader-settings-quick-rails"
+                    aria-pressed={showSideNotes}
+                    onClick={onToggleSideNotes}
+                    className={`inline-flex h-8 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 text-[11px] font-semibold cursor-pointer transition-all active:scale-95 ${
+                      showSideNotes
+                        ? "border-[#4f46e5]/40 bg-[#4f46e5] text-white dark:border-[#5eead4]/40 dark:bg-[#0d9488] dark:text-white shadow-xs"
+                        : "border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.05] text-[#33415f] dark:text-[#c7d4eb] hover:border-[#4f46e5] dark:hover:border-[#5eead4]"
+                    }`}
+                  >
+                    <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isMl ? "പാനലുകൾ" : "Rails"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="reader-settings-quick-wide"
+                    aria-pressed={!distractionFree}
+                    onClick={onToggleDistractionFree}
+                    className={`inline-flex h-8 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 text-[11px] font-semibold cursor-pointer transition-all active:scale-95 ${
+                      !distractionFree
+                        ? "border-[#0d9488]/40 bg-[#0d9488] text-white shadow-xs"
+                        : "border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.05] text-[#33415f] dark:text-[#c7d4eb] hover:border-[#0d9488] dark:hover:border-[#5eead4]"
+                    }`}
+                  >
+                    <StretchHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isMl ? "വീതി" : "Wide"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="reader-settings-quick-audio"
+                    onClick={() => {
+                      onClose();
+                      onOpenAudioSheet();
+                    }}
+                    className="inline-flex h-8 items-center gap-1 sm:gap-1.5 rounded-xl border border-[#0d9488]/25 dark:border-[#5eead4]/25 bg-[#e6f7f5] dark:bg-[#0e2a2f] px-2 sm:px-2.5 text-[11px] font-semibold text-[#0f6860] dark:text-[#5eead4] hover:border-[#0d9488] cursor-pointer transition-all active:scale-95"
+                  >
+                    <AudioLines className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isMl ? "ഓഡിയോ" : "Audio"}</span>
+                  </button>
+
+                  {onTogglePinChapter && (
+                    <button
+                      type="button"
+                      data-testid="reader-settings-quick-pin"
+                      aria-pressed={isChapterPinned}
+                      onClick={onTogglePinChapter}
+                      className={`inline-flex h-8 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 text-[11px] font-semibold cursor-pointer transition-all active:scale-95 ${
+                        isChapterPinned
+                          ? "border-[#4f46e5]/40 bg-[#ede9fe] dark:bg-[#2a2356] text-[#4338ca] dark:text-[#c4b5fd]"
+                          : "border-[#19223c]/12 dark:border-white/14 bg-white/80 dark:bg-white/[0.05] text-[#33415f] dark:text-[#c7d4eb] hover:border-[#4f46e5]"
+                      }`}
+                    >
+                      <Bookmark className={`h-3.5 w-3.5 ${isChapterPinned ? "fill-current" : ""}`} aria-hidden="true" />
+                      <span>{isChapterPinned ? (isMl ? "സേവ്" : "Pinned") : isMl ? "പിൻ" : "Pin"}</span>
+                    </button>
+                  )}
+                </div>
+
+                {pinnedChapters.length > 0 && onJumpToPinnedChapter && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#556480] dark:text-[#8ea1c4]">
+                      {isMl ? "പിൻ ചെയ്തവ:" : "Pinned:"}
+                    </span>
+                    {pinnedChapters.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => onJumpToPinnedChapter(item.slug, item.chapter)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#4f46e5]/20 dark:border-[#818cf8]/25 bg-white/85 dark:bg-[#151e38] px-2 py-0.5 text-[11px] font-semibold text-[#4338ca] dark:text-[#b7b0ff] hover:border-[#4f46e5] cursor-pointer transition-colors"
+                      >
+                        <Bookmark className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Animated Segmented Studio Tabs */}
               <div
                 role="tablist"
                 aria-label={isMl ? "ക്രമീകരണ വിഭാഗങ്ങൾ" : "Bible settings sections"}
-                className="grid grid-cols-4 gap-1 rounded-xl border border-[#19223c]/10 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1"
+                className="relative grid grid-cols-4 gap-1 rounded-xl border border-[#19223c]/10 dark:border-white/12 bg-white/75 dark:bg-[#0d1428] p-1 shadow-2xs"
               >
                 {tabs.map(({ id, labelEn, labelMl, Icon }) => {
                   const selected = activeTab === id;
@@ -524,12 +685,23 @@ export function BibleSettingsDrawer({
                       data-testid={`bible-settings-tab-${id}`}
                       aria-selected={selected}
                       onClick={() => setActiveTab(id)}
-                      className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                      className={`relative z-10 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         selected
-                          ? "bg-[#19223c] text-[#f6f7fc] dark:bg-[#b7b0ff] dark:text-[#090e1d] shadow-xs"
-                          : "text-[#56647e] dark:text-[#b0bed8] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
+                          ? "text-white"
+                          : "text-[#4f5d7a] dark:text-[#9eb0cf] hover:text-[#141c38] dark:hover:text-[#eef2ff]"
                       }`}
                     >
+                      {selected && (
+                        <motion.span
+                          layoutId="bibleSettingsActiveTabPill"
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { type: "spring", stiffness: 460, damping: 34 }
+                          }
+                          className="absolute inset-0 -z-10 rounded-lg bg-gradient-to-r from-[#4f46e5] to-[#0d9488] shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)]"
+                        />
+                      )}
                       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">{isMl ? labelMl : labelEn}</span>
                     </button>
@@ -690,17 +862,26 @@ export function BibleSettingsDrawer({
                 </div>
               )}
 
+              {/* Smooth Tab Panel Cross-Fade & Slide */}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeTab}
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+                >
               {/* ======================= TAB 1: PAPER & PROFILES ======================= */}
               {activeTab === "appearance" && (
                 <div className="space-y-5" role="tabpanel" aria-label="Paper and appearance settings">
                   {/* 1-Tap Curated Reading Profiles */}
                   <section className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                        <Compass className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
+                        <Compass className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                         <span>{isMl ? "ഒറ്റ-ടാപ്പ് വായനാ മോഡുകൾ" : "1-Tap Reading Modes"}</span>
                       </h3>
-                      <span className="text-[10.5px] font-medium text-[#6b6257] dark:text-[#a89f93]">
+                      <span className="text-[10.5px] font-medium text-[#4f5d7a] dark:text-[#9fb0ce]">
                         {isMl ? "ഒരുമിച്ച് മാറ്റുക" : "Coordinated presets"}
                       </span>
                     </div>
@@ -712,7 +893,7 @@ export function BibleSettingsDrawer({
                           (p) => p.id === profile.appearancePresetId
                         );
                         const bg = preset?.previewBg ?? "#ffffff";
-                        const fg = preset?.previewText ?? "#1b1815";
+                        const fg = preset?.previewText ?? "#19223c";
                         return (
                           <button
                             key={profile.id}
@@ -722,8 +903,8 @@ export function BibleSettingsDrawer({
                             onClick={() => handleApplyProfile(profile)}
                             className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left cursor-pointer transition-all ${
                               active
-                                ? "border-[#9a743b] ring-2 ring-[#9a743b]/25 dark:border-[#d4b47b] dark:ring-[#d4b47b]/25 bg-white dark:bg-white/[0.08]"
-                                : "border-[#1b1815]/12 dark:border-white/12 bg-white/65 dark:bg-white/[0.03] hover:border-[#9a743b]/55"
+                                ? "border-[#4f46e5] ring-2 ring-[#4f46e5]/25 dark:border-[#5eead4] dark:ring-[#5eead4]/25 bg-white dark:bg-white/[0.08]"
+                                : "border-[#19223c]/12 dark:border-white/12 bg-white/65 dark:bg-white/[0.03] hover:border-[#4f46e5]/55"
                             }`}
                           >
                             <div
@@ -737,7 +918,7 @@ export function BibleSettingsDrawer({
                                 preset?.splitBg
                                   ? {
                                       background: `linear-gradient(135deg, ${bg} 66%, ${preset.splitBg} 66%)`,
-                                      color: "#1b1815",
+                                      color: "#19223c",
                                     }
                                   : { backgroundColor: bg, color: fg }
                               }
@@ -746,14 +927,14 @@ export function BibleSettingsDrawer({
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1">
-                                <span className="truncate text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                                <span className="truncate text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                                   {isMl ? profile.labelMl : profile.labelEn}
                                 </span>
                                 {active && (
-                                  <Check className="h-3.5 w-3.5 shrink-0 text-[#9a743b] dark:text-[#d4b47b]" />
+                                  <Check className="h-3.5 w-3.5 shrink-0 text-[#4f46e5] dark:text-[#5eead4]" />
                                 )}
                               </div>
-                              <span className="block truncate text-[10px] text-[#6b6257] dark:text-[#a89f93]">
+                              <span className="block truncate text-[10px] text-[#4f5d7a] dark:text-[#9fb0ce]">
                                 {isMl ? profile.descMl : profile.descEn}
                               </span>
                             </div>
@@ -764,10 +945,10 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Paper & Surface Themes */}
-                  <section className="space-y-2.5 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
+                  <section className="space-y-2.5 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                        <Palette className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
+                        <Palette className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                         <span>{isMl ? "പേപ്പർ & പ്രതല തീമുകൾ" : "Paper & Surface Themes"}</span>
                       </h3>
                       {appearance.presetId !== "auto" && (
@@ -818,7 +999,7 @@ export function BibleSettingsDrawer({
                                   className="text-[11px] font-bold font-serif-en leading-none"
                                   style={{
                                     color: preset.splitBg
-                                      ? "#9a743b"
+                                      ? "#4f46e5"
                                       : preset.previewText,
                                   }}
                                 >
@@ -829,13 +1010,13 @@ export function BibleSettingsDrawer({
                                     className="inline-flex h-4 w-4 items-center justify-center rounded-full shadow-xs"
                                     style={{
                                       backgroundColor: preset.splitBg
-                                        ? "#d4b47b"
+                                        ? "#5eead4"
                                         : preset.accentHex,
                                       color:
                                         preset.splitBg ||
                                         preset.accentHex === "#d4b47b" ||
                                         preset.accentHex === "#85b2d9"
-                                          ? "#141210"
+                                          ? "#0b1120"
                                           : "#ffffff",
                                     }}
                                   >
@@ -848,7 +1029,7 @@ export function BibleSettingsDrawer({
                                   className="h-[2px] w-4/5 rounded-full"
                                   style={{
                                     backgroundColor: preset.splitBg
-                                      ? "#9a743b"
+                                      ? "#4f46e5"
                                       : preset.previewText,
                                   }}
                                 />
@@ -856,7 +1037,7 @@ export function BibleSettingsDrawer({
                                   className="h-[2px] w-3/5 rounded-full"
                                   style={{
                                     backgroundColor: preset.splitBg
-                                      ? "#9a743b"
+                                      ? "#4f46e5"
                                       : preset.previewText,
                                   }}
                                 />
@@ -1080,14 +1261,14 @@ export function BibleSettingsDrawer({
                               {opt.id === "rich" ? (
                                 <>
                                   <rect x="6" y="5" width="108" height="17" rx="3" fill="currentColor" fillOpacity="0.12" />
-                                  <rect x="11" y="9" width="42" height="3.5" rx="1.5" fill="#9a743b" />
+                                  <rect x="11" y="9" width="42" height="3.5" rx="1.5" fill="#4f46e5" />
                                   <rect x="11" y="15" width="60" height="2.5" rx="1" fill="currentColor" fillOpacity="0.35" />
                                   <rect x="8" y="27" width="100" height="3" rx="1.5" fill="currentColor" fillOpacity="0.22" />
                                   <rect x="8" y="34" width="84" height="3" rx="1.5" fill="currentColor" fillOpacity="0.22" />
                                 </>
                               ) : (
                                 <>
-                                  <rect x="6" y="5" width="48" height="6" rx="2" fill="#9a743b" fillOpacity="0.8" />
+                                  <rect x="6" y="5" width="48" height="6" rx="2" fill="#4f46e5" fillOpacity="0.8" />
                                   <rect x="8" y="16" width="102" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
                                   <rect x="8" y="23" width="96" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
                                   <rect x="8" y="30" width="100" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
@@ -1224,7 +1405,7 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Malayalam Script Font Specimen Cards + Select */}
-                  <section className="space-y-2.5 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
+                  <section className="space-y-2.5 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
                         {isMl ? "മലയാളം ലിപി ശൈലി" : "Malayalam Script Font"}
@@ -1286,7 +1467,7 @@ export function BibleSettingsDrawer({
                       <span className="block text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
                         {isMl ? "അക്ഷര കട്ടി" : "Font Weight"}
                       </span>
-                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1">
+                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1">
                         {(
                           [
                             { id: "regular" as BibleFontWeight, en: "Regular", ml: "സാധാ" },
@@ -1320,7 +1501,7 @@ export function BibleSettingsDrawer({
                       <span className="block text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
                         {isMl ? "വരി വിന്യാസം" : "Alignment"}
                       </span>
-                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1">
+                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1">
                         {(
                           [
                             {
@@ -1361,7 +1542,7 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Line Height, Letter Tracking & Verse Spacing */}
-                  <section className="space-y-3 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
+                  <section className="space-y-3 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
@@ -1406,10 +1587,10 @@ export function BibleSettingsDrawer({
                     </div>
 
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
+                      <span className="block text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
                         {isMl ? "അക്ഷരങ്ങൾ തമ്മിലുള്ള അകലം" : "Letter Tracking"}
                       </span>
-                      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#1b1815]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#1e1b17] p-1">
+                      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#111a30] p-1">
                         {(
                           [
                             { id: "tight" as BibleLetterSpacing, en: "Tight", ml: "അടുത്തത്" },
@@ -1427,8 +1608,8 @@ export function BibleSettingsDrawer({
                               onClick={() => onUpdateSettings({ letterSpacing: lt.id })}
                               className={`min-h-[36px] rounded-lg px-2 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                                 active
-                                  ? "bg-[#1b1815] text-[#faf7f2] dark:bg-[#d4b47b] dark:text-[#141210]"
-                                  : "text-[#574f46] dark:text-[#b5aba0]"
+                                  ? "bg-[#19223c] text-[#f5f7fd] dark:bg-[#5eead4] dark:text-[#0b1120]"
+                                  : "text-[#33415f] dark:text-[#b5aba0]"
                               }`}
                             >
                               {isMl ? lt.ml : lt.en}
@@ -1439,10 +1620,10 @@ export function BibleSettingsDrawer({
                     </div>
 
                     <div className="space-y-1.5">
-                      <span className="block text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
+                      <span className="block text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
                         {isMl ? "വാക്യങ്ങൾക്കിടയിലെ അകലം" : "Spacing Between Verses"}
                       </span>
-                      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1">
+                      <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1">
                         {(
                           [
                             { id: "tight" as BibleVerseSpacing, en: "Tight", ml: "അടുത്തത്" },
@@ -1479,22 +1660,22 @@ export function BibleSettingsDrawer({
                 <div className="space-y-5" role="tabpanel" aria-label="Layout and study settings">
                   {/* Direct Primary & Compare Translation Pickers */}
                   <section className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      <Columns2 className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
+                      <Columns2 className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                       <span>{isMl ? "ബൈബിൾ പതിപ്പുകളും താരതമ്യവും" : "Bible Editions & Parallel Layout"}</span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {onSelectPrimaryId && (
                         <label className="space-y-1">
-                          <span className="block text-[11px] font-semibold text-[#6b6257] dark:text-[#a89f93]">
+                          <span className="block text-[11px] font-semibold text-[#4f5d7a] dark:text-[#9fb0ce]">
                             {isMl ? "പ്രധാന പതിപ്പ്" : "Primary Edition"}
                           </span>
                           <select
                             data-testid="bible-settings-primary-select"
                             value={primaryId}
                             onChange={(e) => onSelectPrimaryId(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#1b1815]/15 dark:border-white/15 bg-white dark:bg-[#1e1b17] px-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
+                            className="h-9 w-full rounded-xl border border-[#19223c]/15 dark:border-white/15 bg-white dark:bg-[#111a30] px-2.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] cursor-pointer"
                           >
                             <optgroup label={isMl ? "മലയാളം" : "Malayalam"}>
                               {TRANSLATIONS.filter((t) => t.languageCode === "ml").map((t) => (
@@ -1515,7 +1696,7 @@ export function BibleSettingsDrawer({
                       )}
 
                       <label className={`space-y-1 ${!onSelectPrimaryId ? "sm:col-span-2" : ""}`}>
-                        <span className="block text-[11px] font-semibold text-[#6b6257] dark:text-[#a89f93]">
+                        <span className="block text-[11px] font-semibold text-[#4f5d7a] dark:text-[#9fb0ce]">
                           {isMl ? "സമാന്തര താരതമ്യം" : "Parallel Compare"}
                         </span>
                         <select
@@ -1523,7 +1704,7 @@ export function BibleSettingsDrawer({
                           aria-label={isMl ? "താരതമ്യ പതിപ്പ്" : "Parallel comparison version"}
                           value={compareId || ""}
                           onChange={(e) => onSelectCompareId(e.target.value || null)}
-                          className="h-9 w-full rounded-xl border border-[#1b1815]/15 dark:border-white/15 bg-white dark:bg-[#1e1b17] px-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] cursor-pointer"
+                          className="h-9 w-full rounded-xl border border-[#19223c]/15 dark:border-white/15 bg-white dark:bg-[#111a30] px-2.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] cursor-pointer"
                         >
                           <option value="">{isMl ? "താരതമ്യം ഓഫ് (ഒറ്റ പതിപ്പ്)" : "Single Edition (Off)"}</option>
                           {TRANSLATIONS.filter((t) => t.id !== primaryId).map((t) => (
@@ -1564,18 +1745,18 @@ export function BibleSettingsDrawer({
                             onClick={() => onUpdateSettings({ parallelLayout: opt.id })}
                             className={`flex flex-col items-start gap-1.5 rounded-xl border p-2.5 text-left cursor-pointer transition-all ${
                               active
-                                ? "border-[#9a743b] ring-2 ring-[#9a743b]/25 dark:border-[#d4b47b] dark:ring-[#d4b47b]/25 bg-white dark:bg-white/[0.08]"
-                                : "border-[#1b1815]/12 dark:border-white/12 bg-white/50 dark:bg-white/[0.02] hover:border-[#9a743b]/55"
+                                ? "border-[#4f46e5] ring-2 ring-[#4f46e5]/25 dark:border-[#5eead4] dark:ring-[#5eead4]/25 bg-white dark:bg-white/[0.08]"
+                                : "border-[#19223c]/12 dark:border-white/12 bg-white/50 dark:bg-white/[0.02] hover:border-[#4f46e5]/55"
                             }`}
                           >
                             <svg
                               viewBox="0 0 120 32"
-                              className="h-7 w-full rounded bg-[#f6f2ea] dark:bg-[#1b1815]"
+                              className="h-7 w-full rounded bg-[#eef2fb] dark:bg-[#19223c]"
                               aria-hidden="true"
                             >
                               {opt.id === "columns" ? (
                                 <>
-                                  <rect x="6" y="6" width="50" height="4" rx="1.5" fill="#9a743b" />
+                                  <rect x="6" y="6" width="50" height="4" rx="1.5" fill="#4f46e5" />
                                   <rect x="64" y="6" width="50" height="4" rx="1.5" fill="#295173" />
                                   <rect x="6" y="14" width="46" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
                                   <rect x="64" y="14" width="46" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
@@ -1584,18 +1765,18 @@ export function BibleSettingsDrawer({
                                 </>
                               ) : (
                                 <>
-                                  <rect x="6" y="5" width="108" height="3.5" rx="1.5" fill="#9a743b" />
+                                  <rect x="6" y="5" width="108" height="3.5" rx="1.5" fill="#4f46e5" />
                                   <rect x="6" y="11" width="96" height="3" rx="1.5" fill="#295173" fillOpacity="0.85" />
-                                  <rect x="6" y="20" width="102" height="3.5" rx="1.5" fill="#9a743b" />
+                                  <rect x="6" y="20" width="102" height="3.5" rx="1.5" fill="#4f46e5" />
                                   <rect x="6" y="26" width="88" height="3" rx="1.5" fill="#295173" fillOpacity="0.85" />
                                 </>
                               )}
                             </svg>
                             <div>
-                              <span className="block text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                              <span className="block text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                                 {isMl ? opt.ml : opt.en}
                               </span>
-                              <span className="block text-[10px] text-[#6b6257] dark:text-[#a89f93]">
+                              <span className="block text-[10px] text-[#4f5d7a] dark:text-[#9fb0ce]">
                                 {isMl ? opt.descMl : opt.descEn}
                               </span>
                             </div>
@@ -1606,9 +1787,9 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Reading Flow Schematic Selector */}
-                  <section className="space-y-2.5 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                      <BookOpen className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                  <section className="space-y-2.5 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
+                      <BookOpen className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                       <span>{isMl ? "വാക്യ വായനാ രീതി" : "Reading Flow Mode"}</span>
                     </span>
                     <div className="grid grid-cols-2 gap-2.5">
@@ -1651,19 +1832,19 @@ export function BibleSettingsDrawer({
                             >
                               {opt.id === "verse-by-verse" ? (
                                 <>
-                                  <rect x="8" y="7" width="8" height="4" rx="1" fill="#9a743b" />
+                                  <rect x="8" y="7" width="8" height="4" rx="1" fill="#4f46e5" />
                                   <rect x="20" y="7" width="90" height="3.5" rx="1.5" fill="currentColor" fillOpacity="0.28" />
                                   <rect x="20" y="13" width="66" height="3" rx="1.5" fill="currentColor" fillOpacity="0.2" />
 
-                                  <rect x="8" y="23" width="8" height="4" rx="1" fill="#9a743b" />
+                                  <rect x="8" y="23" width="8" height="4" rx="1" fill="#4f46e5" />
                                   <rect x="20" y="23" width="86" height="3.5" rx="1.5" fill="currentColor" fillOpacity="0.28" />
 
-                                  <rect x="8" y="34" width="8" height="4" rx="1" fill="#9a743b" />
+                                  <rect x="8" y="34" width="8" height="4" rx="1" fill="#4f46e5" />
                                   <rect x="20" y="34" width="76" height="3.5" rx="1.5" fill="currentColor" fillOpacity="0.28" />
                                 </>
                               ) : (
                                 <>
-                                  <rect x="8" y="7" width="12" height="12" rx="2" fill="#9a743b" fillOpacity="0.85" />
+                                  <rect x="8" y="7" width="12" height="12" rx="2" fill="#4f46e5" fillOpacity="0.85" />
                                   <rect x="24" y="8" width="88" height="3" rx="1.5" fill="currentColor" fillOpacity="0.28" />
                                   <rect x="24" y="14" width="84" height="3" rx="1.5" fill="currentColor" fillOpacity="0.28" />
                                   <rect x="8" y="23" width="104" height="3" rx="1.5" fill="currentColor" fillOpacity="0.25" />
@@ -1687,8 +1868,8 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Reading Column Width */}
-                  <section className="space-y-2.5 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
-                    <span className="block text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
+                  <section className="space-y-2.5 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
+                    <span className="block text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
                       {isMl ? "വായനാ പേജിന്റെ വീതി" : "Page Reading Width"}
                     </span>
                     <div className="grid grid-cols-3 gap-2">
@@ -1720,7 +1901,7 @@ export function BibleSettingsDrawer({
                               aria-hidden="true"
                             >
                               <rect x={x} y="7" width={m.w} height="3" rx="1.5" fill="currentColor" fillOpacity="0.35" />
-                              <rect x={x} y="14" width={m.w} height="3" rx="1.5" fill="#9a743b" fillOpacity="0.7" />
+                              <rect x={x} y="14" width={m.w} height="3" rx="1.5" fill="#4f46e5" fillOpacity="0.7" />
                               <rect x={x} y="21" width={Math.max(20, m.w - 14)} height="3" rx="1.5" fill="currentColor" fillOpacity="0.28" />
                             </svg>
                             <span className="text-[11px] font-semibold text-[#19223c] dark:text-[#eef2ff] whitespace-nowrap">
@@ -1737,7 +1918,7 @@ export function BibleSettingsDrawer({
                     <span className="block text-xs font-semibold text-[#56647e] dark:text-[#b0bed8]">
                       {isMl ? "വാക്യ നമ്പർ ശൈലി" : "Verse Number Style"}
                     </span>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1">
+                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1">
                       {(
                         [
                           { id: "superscript" as BibleVerseNumbersStyle, en: "Superscript", ml: "മുകളിൽ" },
@@ -1767,12 +1948,12 @@ export function BibleSettingsDrawer({
                   </section>
 
                   {/* Smart Study Links Mode */}
-                  <section className="space-y-2 pt-3.5 border-t border-[#1b1815]/10 dark:border-white/10">
+                  <section className="space-y-2 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
                     <div>
-                      <span className="block text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                      <span className="block text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
                         {isMl ? "പഠന ലിങ്കുകൾ (വ്യക്തികൾ / സ്ഥലങ്ങൾ)" : "Smart Entity Study Links"}
                       </span>
-                      <span className="block text-[11px] text-[#6b6257] dark:text-[#a89f93]">
+                      <span className="block text-[11px] text-[#4f5d7a] dark:text-[#9fb0ce]">
                         {isMl
                           ? "ബൈബിൾ പേരുകളും സ്ഥലങ്ങളും അളവുകളും ക്ലിക്ക് ചെയ്യാവുന്ന ലിങ്കുകളാക്കുന്നു"
                           : "Highlight biblical people, places & measurements inside verses"}
@@ -1782,7 +1963,7 @@ export function BibleSettingsDrawer({
                       role="group"
                       aria-label={isMl ? "പഠന ലിങ്കുകൾ" : "Smart Study Links"}
                       data-testid="study-links-mode-toggle"
-                      className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1"
+                      className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1"
                     >
                       {(
                         [
@@ -1908,7 +2089,7 @@ export function BibleSettingsDrawer({
                       <Copy className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
                       <span>{isMl ? "വാക്യം കോപ്പി ചെയ്യുന്ന ശൈലി" : "Verse Copy Format"}</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#efe9de] dark:bg-[#141c31] p-1">
+                    <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/12 dark:border-white/12 bg-[#e8edf8] dark:bg-[#141c31] p-1">
                       {(
                         [
                           { id: "reference" as BibleCopyFormat, en: "With Ref", ml: "റഫറൻസ്" },
@@ -1946,28 +2127,28 @@ export function BibleSettingsDrawer({
               {activeTab === "audio" && (
                 <div className="space-y-5" role="tabpanel" aria-label="Audio, controls and backup settings">
                   {/* Personal Study Summary */}
-                  <section className="grid grid-cols-3 gap-2 rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-white/70 dark:bg-white/[0.03] p-3">
+                  <section className="grid grid-cols-3 gap-2 rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-white/70 dark:bg-white/[0.03] p-3">
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a89f93]">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#4f5d7a] dark:text-[#9fb0ce]">
                         {isMl ? "ബുക്ക്‌മാർക്ക്" : "Bookmarks"}
                       </p>
-                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#1b1815] dark:text-[#f4efe6] tabular-nums">
+                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#19223c] dark:text-[#eef2ff] tabular-nums">
                         {savedBookmarksCount}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a89f93]">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#4f5d7a] dark:text-[#9fb0ce]">
                         {isMl ? "ഹൈലൈറ്റ്" : "Highlights"}
                       </p>
-                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#1b1815] dark:text-[#f4efe6] tabular-nums">
+                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#19223c] dark:text-[#eef2ff] tabular-nums">
                         {savedHighlightsCount}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a89f93]">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#4f5d7a] dark:text-[#9fb0ce]">
                         {isMl ? "പതിപ്പ്" : "Edition"}
                       </p>
-                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#9a743b] dark:text-[#d4b47b] truncate">
+                      <p className="mt-0.5 font-mono-tabular text-base font-bold text-[#4f46e5] dark:text-[#5eead4] truncate">
                         {activeEditionCode}
                       </p>
                     </div>
@@ -1976,8 +2157,8 @@ export function BibleSettingsDrawer({
                   {/* Studio Audio Bible Section */}
                   <section className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#574f46] dark:text-[#c7bfb4]">
-                        <Headphones className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" aria-hidden="true" />
+                      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-[#33415f] dark:text-[#b8c6df]">
+                        <Headphones className="h-3.5 w-3.5 text-[#4f46e5] dark:text-[#5eead4]" aria-hidden="true" />
                         <span>{isMl ? "സ്റ്റുഡിയോ ഓഡിയോ ബൈബിൾ" : "Studio Audio Narrator"}</span>
                       </h3>
                       <div className="flex items-center gap-1.5">
@@ -1989,7 +2170,7 @@ export function BibleSettingsDrawer({
                             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
                               speaking
                                 ? "border-[#b42323]/40 bg-[#c43d3d]/12 text-[#b42323] dark:text-[#ff8a8a]"
-                                : "border-[#1b1815]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b]"
+                                : "border-[#19223c]/15 dark:border-white/15 bg-white dark:bg-white/[0.05] text-[#19223c] dark:text-[#eef2ff] hover:border-[#4f46e5]"
                             }`}
                           >
                             {speaking ? (
@@ -2012,7 +2193,7 @@ export function BibleSettingsDrawer({
                             onClose();
                             onOpenAudioSheet();
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#9a743b]/35 dark:border-[#d4b47b]/35 bg-[#9a743b]/10 dark:bg-[#d4b47b]/14 px-2.5 py-1 text-[11px] font-semibold text-[#7d5721] dark:text-[#e5c78f] hover:border-[#9a743b] cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#4f46e5]/35 dark:border-[#5eead4]/35 bg-[#4f46e5]/10 dark:bg-[#5eead4]/14 px-2.5 py-1 text-[11px] font-semibold text-[#0f6860] dark:text-[#5eead4] hover:border-[#4f46e5] cursor-pointer transition-colors"
                         >
                           <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{isMl ? "പ്ലെയർ തുറക്കുക" : "Full Player"}</span>
@@ -2326,7 +2507,7 @@ export function BibleSettingsDrawer({
                               : "All reader settings restored to defaults."
                           );
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9a4a31] dark:text-[#e79d84] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#be123c] dark:text-[#fda4af] hover:underline cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isMl ? "എല്ലാം റീസെറ്റ് ചെയ്യുക" : "Reset All Settings"}</span>
@@ -2335,12 +2516,14 @@ export function BibleSettingsDrawer({
                   </section>
                 </div>
               )}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             {/* Footer */}
-            <div className="shrink-0 border-t border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#090e1d] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-              <div className="min-w-0 flex items-center gap-1.5 text-[11px] text-[#56647e] dark:text-[#b0bed8]">
-                <Maximize2 className="h-3.5 w-3.5 shrink-0 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
+            <div className="shrink-0 border-t border-[#19223c]/10 dark:border-white/10 bg-gradient-to-r from-[#eef0ff] via-[#f5f7fd] to-[#e7f7f5] dark:from-[#101830] dark:via-[#0b1120] dark:to-[#0d2227] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex items-center gap-1.5 text-[11px] text-[#4f5d7a] dark:text-[#9fb0ce]">
+                <Maximize2 className="h-3.5 w-3.5 shrink-0 text-[#0d9488] dark:text-[#5eead4]" aria-hidden="true" />
                 <span className="truncate">
                   {isMl ? "മാറ്റങ്ങൾ സ്വയം സേവ് ആകുന്നു" : "All changes save automatically"}
                 </span>
@@ -2349,7 +2532,7 @@ export function BibleSettingsDrawer({
                 type="button"
                 data-testid="bible-settings-done-btn"
                 onClick={onClose}
-                className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-[#19223c] dark:bg-[#b7b0ff] px-4 text-xs font-semibold text-[#f6f7fc] dark:text-[#090e1d] hover:opacity-92 cursor-pointer transition-opacity shrink-0"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#0d9488] px-5 text-xs font-semibold text-white shadow-[0_8px_20px_-10px_rgba(79,70,229,0.65)] hover:opacity-92 cursor-pointer transition-all active:scale-95 shrink-0"
               >
                 {isMl ? "പൂർത്തിയായി" : "Done"}
               </button>

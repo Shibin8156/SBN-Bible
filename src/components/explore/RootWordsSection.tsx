@@ -69,7 +69,6 @@ export function RootWordsSection({
     return getWordDisplayId(ORIGINAL_WORDS_DATA[0]);
   });
 
-  // Keep synced when the user clicks "Root Words" on a different verse inside the Bible Reader
   useEffect(() => {
     if (!initialVerseKey) return;
     const match = ORIGINAL_WORDS_DATA.find((w) => w.verseKey === initialVerseKey);
@@ -144,7 +143,6 @@ export function RootWordsSection({
   };
 
   const handleOpenRelated = (rel: OriginalWordEntry) => {
-    // Ensure the related word is visible even if filters were hiding it
     const visible = filteredWords.some(
       (w) => getWordDisplayId(w) === getWordDisplayId(rel)
     );
@@ -157,9 +155,9 @@ export function RootWordsSection({
   };
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {/* 1. Plain-Language Welcome & 3-Step Visual Explainer */}
-      <section className="surface-panel rounded-[26px] overflow-hidden shadow-sm grid lg:grid-cols-12 items-stretch">
+    <div className="space-y-6">
+      {/* 1. Plain-Language Archival Introduction */}
+      <section className="surface-panel rounded-2xl overflow-hidden grid lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-4 relative min-h-[190px] overflow-hidden border-b lg:border-b-0 lg:border-r border-[#19223c]/10 dark:border-white/10">
           <ResilientPlateImage
             src={EXPLORE_FEATURE_PLATES.languages.imageUrl}
@@ -169,35 +167,34 @@ export function RootWordsSection({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/82 via-[#090e1d]/24 to-transparent"
+            className="absolute inset-0 bg-gradient-to-t from-[#090e1d]/85 via-[#090e1d]/25 to-transparent"
           />
           <p className="absolute bottom-3 left-4 right-4 text-[11px] font-medium text-[#eef2ff]/95 tracking-wide">
             {isMl ? "പഴയ നിയമം (ഹീബ്രു) · പുതിയ നിയമം (ഗ്രീക്ക്)" : "Old Testament (Hebrew) · New Testament (Greek)"}
           </p>
         </div>
 
-        <div className="lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-8 p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
-              {isMl ? "എന്താണ് മൂലപദ പഠനം?" : "What Is a Root Word?"}
+              {isMl ? "എന്താണ് മൂലപദ പഠനം?" : "Original Language Lexicon"}
             </p>
             <h2 className="font-display text-2xl sm:text-[1.75rem] font-bold text-[#19223c] dark:text-[#eef2ff] leading-tight text-balance">
               {isMl
                 ? "പരിചിതമായ ബൈബിൾ വാക്കുകളുടെ ആഴമേറിയ അർത്ഥം ലളിതമായി"
                 : "Familiar Bible words, explained simply from their roots"}
             </h2>
-            <p className="text-sm text-[#4f473f] dark:text-[#cbc3b8] leading-relaxed max-w-2xl">
+            <p className="text-sm text-[#52607a] dark:text-[#b9c4dc] leading-relaxed max-w-prose">
               {isMl
                 ? "ബൈബിൾ ആദ്യം എഴുതപ്പെട്ടത് ഹീബ്രു, ഗ്രീക്ക് ഭാഷകളിലാണ്. പലപ്പോഴും ഒരു പുരാതന വാക്ക് നാം കരുതുന്നതിലും വലിയൊരു ചിത്രം ഉൾക്കൊള്ളുന്നു. താഴെയുള്ള ഏതെങ്കിലും പരിചിതമായ വാക്ക് തിരഞ്ഞെടുത്ത് അതിന്റെ യഥാർത്ഥ അർത്ഥം മനസ്സിലാക്കാം."
                 : "The Bible was originally written in Hebrew and Greek. One ancient word often holds a much richer picture than a single modern word can capture. Pick any everyday Bible word below to discover what it really means."}
             </p>
           </div>
 
-          {/* 3-Step Unboxed Explainer Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3.5 border-t border-[#19223c]/10 dark:border-white/10">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#19223c]/10 dark:border-white/10">
             <div className="space-y-0.5">
-              <p className="font-mono-tabular text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
-                {isMl ? "ഘട്ടം 1" : "Step 1"}
+              <p className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
+                {isMl ? "01. പരിചിതമായ വാക്ക്" : "01. Familiar Word"}
               </p>
               <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                 {isMl ? "പരിചിതമായ വാക്ക്" : "Start with a known word"}
@@ -206,9 +203,9 @@ export function RootWordsSection({
                 {isMl ? "ഉദാ: സമാധാനം, സ്നേഹം, കൃപ" : "Like Peace, Love, or Grace"}
               </p>
             </div>
-            <div className="space-y-0.5 sm:border-l sm:border-[#19223c]/10 sm:dark:border-white/10 sm:pl-3">
-              <p className="font-mono-tabular text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
-                {isMl ? "ഘട്ടം 2" : "Step 2"}
+            <div className="space-y-0.5 sm:border-l sm:border-[#19223c]/10 sm:dark:border-white/10 sm:pl-4">
+              <p className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
+                {isMl ? "02. ദൈനംദിന ചിത്രം" : "02. Everyday Image"}
               </p>
               <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                 {isMl ? "ലളിതമായ അർത്ഥവും ചിത്രവും" : "See its real-life picture"}
@@ -217,9 +214,9 @@ export function RootWordsSection({
                 {isMl ? "സാധാരണ ജീവിതത്തിലെ ഉദാഹരണത്തിലൂടെ" : "Explained with everyday imagery"}
               </p>
             </div>
-            <div className="space-y-0.5 sm:border-l sm:border-[#19223c]/10 sm:dark:border-white/10 sm:pl-3">
-              <p className="font-mono-tabular text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
-                {isMl ? "ഘട്ടം 3" : "Step 3"}
+            <div className="space-y-0.5 sm:border-l sm:border-[#19223c]/10 sm:dark:border-white/10 sm:pl-4">
+              <p className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
+                {isMl ? "03. മൂലപദവും ഉച്ചാരണവും" : "03. Original Root"}
               </p>
               <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                 {isMl ? "മൂലപദവും ഉച്ചാരണവും" : "Hear the original word"}
@@ -232,9 +229,8 @@ export function RootWordsSection({
         </div>
       </section>
 
-      {/* Optional contextual banner when opened directly from a Bible verse */}
       {verseFilter !== "ALL" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#5948ca]/25 bg-[#f5ede0] dark:bg-[#2a2319] px-4 py-2.5 text-sm text-[#3d3326] dark:text-[#efe6d8]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#5948ca]/25 dark:border-[#b7b0ff]/25 bg-[#eeecff]/70 dark:bg-[#1a2240] px-4 py-2.5 text-sm text-[#19223c] dark:text-[#eef2ff]">
           <div className="flex items-center gap-2">
             <Compass className="h-4 w-4 text-[#5948ca] dark:text-[#b7b0ff] shrink-0" aria-hidden="true" />
             <span>
@@ -246,7 +242,7 @@ export function RootWordsSection({
           <button
             type="button"
             onClick={() => setVerseFilter("ALL")}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#7a5422] dark:text-[#e4c68e] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{isMl ? `എല്ലാ ${ORIGINAL_WORDS_DATA.length} വാക്കുകളും കാണുക` : `Show all ${ORIGINAL_WORDS_DATA.length} words`}</span>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -254,14 +250,13 @@ export function RootWordsSection({
         </div>
       )}
 
-      {/* 2. Master-Detail Workspace: Everyday Word List + Clear Story Reader */}
-      <div className="grid gap-5 lg:grid-cols-12 items-start">
-        {/* LEFT COLUMN: Search + Filters + Familiar Biblical Word Index */}
-        <aside className="lg:col-span-4 surface-panel rounded-[26px] p-4 sm:p-5 space-y-4 shadow-sm lg:sticky lg:top-20">
-          {/* Search Input */}
+      {/* 2. Master-Detail Workspace: Familiar Word Index + Clean Story Reader */}
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        {/* LEFT COLUMN */}
+        <aside className="lg:col-span-4 surface-panel rounded-2xl p-4 sm:p-5 space-y-3.5 lg:sticky lg:top-24">
           <div className="relative">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#596680] dark:text-[#b0bed8]"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#596680] dark:text-[#94a3b8]"
               aria-hidden="true"
             />
             <input
@@ -275,7 +270,7 @@ export function RootWordsSection({
                   : "Search a word (Peace, Grace, Shalom)..."
               }
               aria-label={isMl ? "ബൈബിൾ വാക്ക് തിരയുക" : "Search biblical root words"}
-              className="w-full rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-10 pr-9 py-2.5 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#867c70] dark:placeholder:text-[#7e7569] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
+              className="w-full rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-10 pr-9 py-2.5 text-sm text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#94a3b8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -289,11 +284,11 @@ export function RootWordsSection({
             )}
           </div>
 
-          {/* Language Toggle (All / Hebrew OT / Greek NT) */}
+          {/* Language Switcher */}
           <div
             role="group"
             aria-label={isMl ? "ഭാഷ തിരഞ്ഞെടുക്കുക" : "Filter by Bible testament"}
-            className="grid grid-cols-3 gap-1 rounded-full border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/75 dark:bg-[#101931] p-1 text-xs font-semibold"
+            className="grid grid-cols-3 gap-1 rounded-xl border border-[#19223c]/10 dark:border-white/12 bg-[#eef1fa] dark:bg-[#101931] p-1 text-xs font-semibold"
           >
             {(
               [
@@ -307,10 +302,10 @@ export function RootWordsSection({
                 type="button"
                 data-testid={`root-word-lang-${opt.id}`}
                 onClick={() => setLangFilter(opt.id)}
-                className={`rounded-full px-2.5 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                className={`rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                   langFilter === opt.id
-                    ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#19223c] shadow-xs"
-                    : "text-[#56647e] dark:text-[#ccd4ec] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
+                    ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#141c31] shadow-xs"
+                    : "text-[#52607a] dark:text-[#b9c4dc] hover:text-[#19223c] dark:hover:text-[#eef2ff]"
                 }`}
               >
                 {opt.label}
@@ -318,7 +313,7 @@ export function RootWordsSection({
             ))}
           </div>
 
-          {/* Topic Filter Row (Simple Underline/Button Text Tabs) */}
+          {/* Topic Filter Row */}
           <div className="flex flex-wrap items-center gap-1.5">
             {ROOT_WORD_TOPICS.map((topic) => {
               const active = topicFilter === topic.id;
@@ -331,7 +326,7 @@ export function RootWordsSection({
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? "bg-[#5948ca] text-[#f6f7fc] dark:bg-[#b7b0ff] dark:text-[#090e1d]"
-                      : "text-[#56647e] dark:text-[#ccd4ec] hover:bg-[#e1e6f7] dark:hover:bg-[#292949]"
+                      : "text-[#52607a] dark:text-[#b9c4dc] hover:bg-[#eeecff] dark:hover:bg-[#242c4a]"
                   }`}
                 >
                   {isMl ? topic.labelMl : topic.labelEn}
@@ -341,7 +336,7 @@ export function RootWordsSection({
           </div>
 
           {/* Result Count Line */}
-          <div className="flex items-center justify-between text-xs text-[#596680] dark:text-[#b0bed8] pt-1 border-t border-[#19223c]/10 dark:border-white/10">
+          <div className="flex items-center justify-between text-xs text-[#596680] dark:text-[#b0bed8] pt-2 border-t border-[#19223c]/10 dark:border-white/10">
             <span className="font-mono-tabular tabular-nums">
               {isMl
                 ? `${filteredWords.length} വാക്കുകൾ`
@@ -361,7 +356,7 @@ export function RootWordsSection({
 
           {/* Scrollable Common Words List */}
           {filteredWords.length === 0 ? (
-            <div className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-5 text-center space-y-2">
+            <div className="rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-5 text-center space-y-2">
               <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                 {isMl ? "വാക്കുകളൊന്നും കണ്ടെത്തിയില്ല" : "No matching words found"}
               </p>
@@ -373,7 +368,7 @@ export function RootWordsSection({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-3.5 py-1.5 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] cursor-pointer"
+                className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-3.5 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#141c31] cursor-pointer"
               >
                 {isMl ? "എല്ലാ വാക്കുകളും കാണിക്കുക" : "Show all words"}
               </button>
@@ -399,10 +394,10 @@ export function RootWordsSection({
                     aria-selected={Boolean(isSelected)}
                     data-testid={`root-word-item-${word.strongsId}`}
                     onClick={() => selectWord(word)}
-                    className={`w-full text-left rounded-2xl px-3.5 py-3 border transition-all cursor-pointer ${
+                    className={`w-full text-left rounded-xl px-3.5 py-3 border transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#f3ede2] dark:bg-[#2c251c] border-[#5948ca] dark:border-[#b7b0ff] shadow-xs"
-                        : "bg-[#f6f7fc]/70 dark:bg-[#101931]/60 border-transparent hover:border-[#19223c]/14 dark:hover:border-white/14 hover:bg-[#f6f7fc] dark:hover:bg-[#1f1b17]"
+                        ? "bg-[#eeecff] dark:bg-[#242c4a] border-[#5948ca]/45 dark:border-[#b7b0ff]/45"
+                        : "bg-transparent border-transparent hover:bg-[#eef1fa]/75 dark:hover:bg-white/[0.05]"
                     }`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
@@ -423,7 +418,7 @@ export function RootWordsSection({
                         {word.transliteration.split(" ")[0]}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#56647e] dark:text-[#b8afa2] line-clamp-1">
+                    <p className="mt-0.5 text-xs text-[#52607a] dark:text-[#b9c4dc] line-clamp-1">
                       {shortMeaning}
                     </p>
                   </button>
@@ -433,10 +428,10 @@ export function RootWordsSection({
           )}
         </aside>
 
-        {/* RIGHT COLUMN: Plain-Language Word Detail Story */}
+        {/* RIGHT COLUMN: Editorial Story Dossier (Single-elevation, hairline separated) */}
         <article
           ref={detailRef}
-          className="lg:col-span-8 surface-panel rounded-[26px] p-5 sm:p-7 lg:p-8 shadow-sm scroll-mt-24"
+          className="lg:col-span-8 surface-panel rounded-2xl p-5 sm:p-8 scroll-mt-24"
         >
           {!activeWord ? (
             <div className="py-14 text-center space-y-2">
@@ -481,19 +476,19 @@ export function RootWordsSection({
                       {getCommonWordTitle(activeWord, locale)}
                     </h3>
                     {getSecondaryCommonWord(activeWord, locale) && (
-                      <span className="text-xl sm:text-2xl font-medium text-[#596680] dark:text-[#b2a99c]">
+                      <span className="text-xl sm:text-2xl font-medium text-[#596680] dark:text-[#94a3b8]">
                         {getSecondaryCommonWord(activeWord, locale)}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-base sm:text-lg text-[#3f3830] dark:text-[#dfd8ce] leading-relaxed max-w-2xl">
+                  <p className="text-base sm:text-lg text-[#52607a] dark:text-[#ccd4ec] leading-relaxed max-w-prose">
                     {getShortMeaning(activeWord, locale)}
                   </p>
                 </header>
 
                 {/* B. Familiar Verse Example ("Where you hear it") */}
-                <section className="rounded-[22px] border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-5 space-y-2.5">
+                <section className="rounded-xl bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#596680] dark:text-[#b0bed8]">
                       <Quote className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" aria-hidden="true" />
@@ -501,12 +496,12 @@ export function RootWordsSection({
                         {isMl ? "ഈ വാക്ക് കാണുന്ന പരിചിതമായ വാക്യം" : "Where you hear this word"}
                       </span>
                     </p>
-                    <span className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
+                    <span className="font-mono-tabular tabular-nums text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                       {formatVerseRefLabel(activeWord.verseKey, locale)}
                     </span>
                   </div>
 
-                  <blockquote className="font-serif text-lg sm:text-xl leading-relaxed text-[#19223c] dark:text-[#eef2ff]">
+                  <blockquote className="font-serif-en text-lg sm:text-xl leading-relaxed text-[#19223c] dark:text-[#eef2ff]">
                     “{isMl
                       ? activeWord.verseSnippetMl || activeWord.contextualMeaningMl
                       : activeWord.verseSnippetEn || activeWord.contextualMeaningEn}”
@@ -517,7 +512,7 @@ export function RootWordsSection({
                       type="button"
                       data-testid="root-word-open-bible-btn"
                       onClick={() => onOpenVerseKey(activeWord.verseKey)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7a5422] dark:text-[#e4c68e] hover:underline cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
@@ -535,7 +530,7 @@ export function RootWordsSection({
                   <h4 className="font-display text-lg font-bold text-[#19223c] dark:text-[#eef2ff]">
                     {isMl ? "ഇതിന്റെ യഥാർത്ഥ അർത്ഥം എന്താണ്?" : "What it really means"}
                   </h4>
-                  <p className="text-[15px] sm:text-base leading-[1.72] text-[#2f2a24] dark:text-[#e5ded3]">
+                  <p className="text-[15px] sm:text-base leading-[1.72] text-[#3a4763] dark:text-[#d8def4] max-w-prose">
                     {isMl
                       ? activeWord.simpleMeaningMl || activeWord.contextualMeaningMl
                       : activeWord.simpleMeaningEn || activeWord.contextualMeaningEn}
@@ -544,28 +539,28 @@ export function RootWordsSection({
 
                 {/* D. Everyday Word Picture ("Think of it like...") */}
                 {(activeWord.wordPictureEn || activeWord.wordPictureMl) && (
-                  <section className="rounded-[22px] border border-[#5948ca]/18 dark:border-[#b7b0ff]/20 bg-[#f4ece0]/85 dark:bg-[#27211a] p-4 sm:p-5 flex gap-3.5 items-start">
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#5948ca]/14 dark:bg-[#b7b0ff]/16 text-[#855e28] dark:text-[#e4c68e]">
+                  <section className="rounded-xl bg-[#eeecff]/65 dark:bg-[#1c2444]/70 p-4 sm:p-5 flex gap-3.5 items-start">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#5948ca]/12 dark:bg-[#b7b0ff]/16 text-[#5948ca] dark:text-[#b7b0ff]">
                       <Lightbulb className="h-4.5 w-4.5" aria-hidden="true" />
                     </span>
-                    <div className="space-y-1">
-                      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#855e28] dark:text-[#e4c68e]">
+                    <div className="space-y-1 max-w-prose">
+                      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#5948ca] dark:text-[#b7b0ff]">
                         {isMl ? "ഇങ്ങനെ ഓർക്കുക (ദൈനംദിന ചിത്രം)" : "Think of it like this"}
                       </h4>
-                      <p className="text-sm sm:text-[15px] leading-relaxed text-[#2d251d] dark:text-[#f1e9dc]">
+                      <p className="text-sm sm:text-[15px] leading-relaxed text-[#19223c] dark:text-[#eef2ff]">
                         {isMl ? activeWord.wordPictureMl : activeWord.wordPictureEn}
                       </p>
                     </div>
                   </section>
                 )}
 
-                {/* E. Gentle Introduction to the Original Ancient Word */}
-                <section className="rounded-[22px] border border-[#19223c]/10 dark:border-white/10 bg-[#e1e6f7]/50 dark:bg-[#221e1a] p-4 sm:p-5 space-y-4">
+                {/* E. Original Ancient Word Ledger */}
+                <section className="border-t border-[#19223c]/10 dark:border-white/10 pt-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b8afa2]">
+                    <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                       {isMl ? "മൂലഭാഷയിലെ വാക്ക്" : "The original word behind it"}
                     </h4>
-                    <span className="text-xs text-[#596680] dark:text-[#b0bed8]">
+                    <span className="text-xs font-medium text-[#5948ca] dark:text-[#b7b0ff]">
                       {activeWord.language === "hebrew"
                         ? isMl ? "ഹീബ്രു" : "Hebrew"
                         : activeWord.language === "aramaic"
@@ -574,7 +569,7 @@ export function RootWordsSection({
                     </span>
                   </div>
 
-                  <div className="grid sm:grid-cols-3 gap-4 items-center">
+                  <div className="grid sm:grid-cols-3 gap-4 items-center border-y border-[#19223c]/10 dark:border-white/10 py-4">
                     <div className="space-y-1">
                       <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#596680] dark:text-[#b0bed8]">
                         <Volume2 className="h-3 w-3" aria-hidden="true" />
@@ -595,7 +590,7 @@ export function RootWordsSection({
                       >
                         {activeWord.lemma}
                       </p>
-                      <p className="text-xs text-[#56647e] dark:text-[#b8afa2]">
+                      <p className="text-xs text-[#52607a] dark:text-[#b9c4dc]">
                         {activeWord.transliteration}
                       </p>
                     </div>
@@ -607,7 +602,7 @@ export function RootWordsSection({
                       <p className="font-mono-tabular tabular-nums text-lg font-bold text-[#19223c] dark:text-[#eef2ff]">
                         {activeWord.occurrenceCount.toLocaleString()}×
                       </p>
-                      <div className="h-1.5 w-full rounded-full bg-[#19223c]/10 dark:bg-white/10 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-sm bg-[#19223c]/10 dark:bg-white/10 overflow-hidden">
                         <div
                           style={{
                             width: `${Math.min(
@@ -622,14 +617,14 @@ export function RootWordsSection({
                               )
                             )}%`,
                           }}
-                          className="h-full rounded-full bg-[#5948ca] dark:bg-[#b7b0ff]"
+                          className="h-full rounded-sm bg-[#5948ca] dark:bg-[#b7b0ff]"
                         />
                       </div>
                     </div>
                   </div>
 
                   {(activeWord.englishConnectionEn || activeWord.englishConnectionMl) && (
-                    <p className="pt-3 border-t border-[#19223c]/10 dark:border-white/10 text-xs sm:text-sm text-[#4a4239] dark:text-[#cfc7bc] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#52607a] dark:text-[#b9c4dc] leading-relaxed max-w-prose">
                       <strong className="text-[#19223c] dark:text-[#eef2ff]">
                         {isMl ? "രസകരമായ കുറിപ്പ്: " : "Good to know: "}
                       </strong>
@@ -638,14 +633,14 @@ export function RootWordsSection({
                   )}
                 </section>
 
-                {/* F. Optional Scholar & Grammar Details (Collapsed by Default!) */}
-                <section className="rounded-[20px] border border-[#19223c]/10 dark:border-white/10 overflow-hidden">
+                {/* F. Optional Scholar & Grammar Details */}
+                <section className="border-t border-[#19223c]/10 dark:border-white/10 pt-2">
                   <button
                     type="button"
                     data-testid="root-word-scholar-toggle"
                     aria-expanded={showScholarDetails}
                     onClick={() => setShowScholarDetails((prev) => !prev)}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left bg-[#f6f7fc]/80 dark:bg-[#141c31] hover:bg-[#f2ebe0] dark:hover:bg-[#231f1b] cursor-pointer transition-colors"
+                    className="w-full flex items-center justify-between gap-3 py-3 text-left hover:text-[#5948ca] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
                   >
                     <div className="space-y-0.5">
                       <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
@@ -677,8 +672,8 @@ export function RootWordsSection({
                         transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                       >
-                        <div className="p-4 sm:p-5 space-y-4 border-t border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931]">
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-tabular text-xs text-[#56647e] dark:text-[#ccd4ec]">
+                        <div className="pt-3 pb-4 space-y-4">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono-tabular text-xs text-[#52607a] dark:text-[#b9c4dc]">
                             <span>
                               <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                 {isMl ? "സ്ട്രോങ്സ്:" : "Strong's:"}
@@ -702,7 +697,7 @@ export function RootWordsSection({
                             maxOccurrences={maxWordOccurrences}
                           />
 
-                          <div className="space-y-2 text-xs sm:text-sm text-[#3f3830] dark:text-[#dfd8ce]">
+                          <div className="space-y-2 text-xs sm:text-sm text-[#3a4763] dark:text-[#d8def4] max-w-prose">
                             <p>
                               <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                 {isMl ? "വ്യാകരണ രൂപം: " : "Grammar form: "}
@@ -719,7 +714,7 @@ export function RootWordsSection({
                               {isMl ? activeWord.lexicalMeaningMl : activeWord.lexicalMeaningEn}
                             </p>
                             <p>
-                              <strong className="text-[#3a5a40] dark:text-[#a3c9a8]">
+                              <strong className="text-[#2e6b58] dark:text-[#73c2a6]">
                                 {isMl ? "ഈ വാക്യത്തിലെ അർത്ഥം: " : "In this passage: "}
                               </strong>
                               {isMl ? activeWord.contextualMeaningMl : activeWord.contextualMeaningEn}
@@ -737,19 +732,19 @@ export function RootWordsSection({
                 </section>
 
                 {/* G. Related Familiar Words & Previous/Next Navigation */}
-                <footer className="pt-4 border-t border-[#19223c]/10 dark:border-white/10 space-y-4">
+                <footer className="pt-5 border-t border-[#19223c]/10 dark:border-white/10 space-y-4">
                   {relatedWords.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold text-[#596680] dark:text-[#b0bed8]">
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#596680] dark:text-[#b0bed8]">
                         {isMl ? "ഇതുമായി ബന്ധപ്പെട്ട മറ്റ് വാക്കുകൾ" : "Explore related Bible words"}
                       </p>
-                      <div className="grid sm:grid-cols-3 gap-2">
+                      <div className="grid sm:grid-cols-3 gap-2.5">
                         {relatedWords.map((rel) => (
                           <button
                             key={getWordDisplayId(rel)}
                             type="button"
                             onClick={() => handleOpenRelated(rel)}
-                            className="text-left rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#141c31] px-3 py-2.5 hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
+                            className="text-left rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] px-3.5 py-2.5 hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
                           >
                             <p className="font-display text-sm font-bold text-[#19223c] dark:text-[#eef2ff] truncate">
                               {getCommonWordTitle(rel, locale)}
@@ -768,7 +763,7 @@ export function RootWordsSection({
                       <button
                         type="button"
                         onClick={() => handleStep(-1)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#141c31] px-4 py-2 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] cursor-pointer transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-4 py-2 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors whitespace-nowrap"
                       >
                         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isMl ? "മുമ്പത്തെ വാക്ക്" : "Previous word"}</span>
@@ -777,7 +772,7 @@ export function RootWordsSection({
                       <button
                         type="button"
                         onClick={() => handleStep(1)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#141c31] hover:opacity-90 cursor-pointer transition-opacity whitespace-nowrap"
                       >
                         <span>{isMl ? "അടുത്ത വാക്ക്" : "Next word"}</span>
                         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

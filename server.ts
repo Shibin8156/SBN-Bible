@@ -80,6 +80,11 @@ import {
   type AudioVoiceId,
   type VerseMood,
 } from "./src/lib/audio-bible.ts";
+import {
+  buildFallbackMapsLink,
+  createToolCooldown,
+  isQuotaOrRateLimitError,
+} from "./src/lib/maps-grounding.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -166,7 +171,9 @@ class TimedAiCache<T> {
 
 const studyAiCache = new TimedAiCache<Record<string, any>>(120);
 const patternAiCache = new TimedAiCache<PatternStudy>(120);
-const mapsAiCache = new TimedAiCache<{ summary: string; mapsLinks: any[] }>(100);
+const mapsAiCache = new TimedAiCache<{ summary: string; mapsLinks: any[]; fallback?: boolean }>(100);
+const mapsAiFallbackCache = new TimedAiCache<{ summary: string; mapsLinks: any[]; fallback: true }>(100, 1000 * 60 * 15);
+const mapsGroundingToolCooldown = createToolCooldown(1000 * 60 * 10);
 const measuresAiCache = new TimedAiCache<MeasureAiExplainResponse>(120);
 interface CachedTtsPayload {
   audioBase64: string;
@@ -420,11 +427,11 @@ function classifyGeminiError(err: unknown, fallbackMessage: string): {
 } {
   const msg = err instanceof Error ? err.message : String(err || fallbackMessage);
   console.error("[Gemini AI Error]", msg);
-  if (/RESOURCE_EXHAUSTED|"code":\s*429|\bstatus[^0-9]*429\b|rate-limit|limit exceeded|quota/i.test(msg)) {
-    if (/requests per day|per day on Free Tier/i.test(msg)) {
+  if (/RESOURCE_EXHAUSTED|"code":\s*429|\bstatus[^0-9]*429\b|rate-limit|rate exceeded|limit exceeded|quota/i.test(msg)) {
+    if (isDailyQuotaError(err)) {
       return {
         status: 429,
-        message: "Daily expressive voice limit reached for this API key. Try again after reset or upgrade the key tier.",
+        message: "Daily quota reached for this API key. Try again after reset or upgrade the key tier.",
       };
     }
     return {
@@ -1346,6 +1353,13 @@ app.post("/api/maps/grounding", async (req, res) => {
     res.json({ ...cachedMaps, cached: true });
     return;
   }
+  const cachedFallback = mapsGroundingToolCooldown.isCoolingDown()
+    ? mapsAiFallbackCache.get(cacheKey)
+    : null;
+  if (cachedFallback) {
+    res.json({ ...cachedFallback, cached: true });
+    return;
+  }
 
   const ai = createGeminiClient(apiKey);
   const promptText =
@@ -1381,15 +1395,41 @@ app.post("/api/maps/grounding", async (req, res) => {
         });
 
       let response;
-      try {
-        response = await callMaps("gemini-3.1-flash-lite", true);
-      } catch (primaryErr) {
-        if (isFatalAuthOrArgError(primaryErr)) throw primaryErr;
-        response = await callMaps("gemini-4-hydrogen", true);
+      let usedFallback = false;
+
+      if (!mapsGroundingToolCooldown.isCoolingDown()) {
+        try {
+          response = await callMaps("gemini-3.1-flash-lite", true);
+        } catch (primaryErr) {
+          if (isFatalAuthOrArgError(primaryErr)) throw primaryErr;
+          if (isQuotaOrRateLimitError(primaryErr)) {
+            mapsGroundingToolCooldown.mark();
+            usedFallback = true;
+          } else {
+            try {
+              response = await callMaps("gemini-4-hydrogen", true);
+            } catch (secondaryErr) {
+              if (isFatalAuthOrArgError(secondaryErr)) throw secondaryErr;
+              if (isQuotaOrRateLimitError(secondaryErr)) {
+                mapsGroundingToolCooldown.mark();
+              }
+              usedFallback = true;
+            }
+          }
+        }
+      } else {
+        usedFallback = true;
       }
 
-      const rawChunks =
-        response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+      if (usedFallback || !response) {
+        try {
+          response = await callMaps("gemini-3.1-flash-lite", false);
+        } catch (fallbackErr) {
+          if (isFatalAuthOrArgError(fallbackErr)) throw fallbackErr;
+          response = await callMaps("gemini-4-hydrogen", false);
+        }
+      }
+
       const mapsLinks: Array<{
         title: string;
         uri: string;
@@ -1397,39 +1437,62 @@ app.post("/api/maps/grounding", async (req, res) => {
         reviewSnippets?: string[];
       }> = [];
 
-      for (const chunk of rawChunks as Array<{
-        maps?: {
-          title?: string;
-          uri?: string;
-          placeId?: string;
-          placeAnswerSources?: {
-            reviewSnippets?: Array<{ content?: string; text?: string } | string>;
+      if (!usedFallback) {
+        const rawChunks =
+          response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+        for (const chunk of rawChunks as Array<{
+          maps?: {
+            title?: string;
+            uri?: string;
+            placeId?: string;
+            placeAnswerSources?: {
+              reviewSnippets?: Array<{ content?: string; text?: string } | string>;
+            };
           };
-        };
-      }>) {
-        if (chunk.maps?.uri) {
-          const rawSnippets = chunk.maps.placeAnswerSources?.reviewSnippets ?? [];
-          const reviewSnippets = rawSnippets
-            .map((s) => (typeof s === "string" ? s : s.content || s.text || ""))
-            .filter(Boolean)
-            .slice(0, 3);
+        }>) {
+          if (chunk.maps?.uri) {
+            const rawSnippets = chunk.maps.placeAnswerSources?.reviewSnippets ?? [];
+            const reviewSnippets = rawSnippets
+              .map((s) => (typeof s === "string" ? s : s.content || s.text || ""))
+              .filter(Boolean)
+              .slice(0, 3);
 
-          mapsLinks.push({
-            title: chunk.maps.title || chunk.maps.uri,
-            uri: chunk.maps.uri,
-            placeId: chunk.maps.placeId,
-            reviewSnippets: reviewSnippets.length > 0 ? reviewSnippets : undefined,
-          });
+            mapsLinks.push({
+              title: chunk.maps.title || chunk.maps.uri,
+              uri: chunk.maps.uri,
+              placeId: chunk.maps.placeId,
+              reviewSnippets: reviewSnippets.length > 0 ? reviewSnippets : undefined,
+            });
+          }
         }
+      }
+
+      if (mapsLinks.length === 0) {
+        const fallbackLink = buildFallbackMapsLink({
+          placeName,
+          query,
+          lat: hasCoords ? lat : undefined,
+          lng: hasCoords ? lng : undefined,
+        });
+        if (fallbackLink) mapsLinks.push(fallbackLink);
       }
 
       return {
         summary: (response.text ?? "").trim(),
         mapsLinks,
+        ...(usedFallback ? { fallback: true as const } : {}),
       };
     });
 
-    mapsAiCache.set(cacheKey, result);
+    if (result.fallback) {
+      mapsAiFallbackCache.set(cacheKey, {
+        summary: result.summary,
+        mapsLinks: result.mapsLinks,
+        fallback: true,
+      });
+    } else {
+      mapsAiCache.set(cacheKey, result);
+    }
     res.json(result);
   } catch (err) {
     const classified = classifyGeminiError(err, "Maps grounding request failed");
@@ -1642,7 +1705,9 @@ app.post("/api/audio/tts", async (req, res) => {
   } catch (err) {
     if (isRateLimitError(err)) {
       res.status(429).json({
-        error: "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier.",
+        error: isDailyQuotaError(err)
+          ? "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier."
+          : "Expressive voice is temporarily busy. Please wait a few seconds and try again.",
       });
       return;
     }
@@ -1915,7 +1980,9 @@ app.post("/api/audio/tts/stream", async (req, res) => {
     if (!res.headersSent) {
       if (isRateLimitError(err)) {
         res.status(429).json({
-          error: "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier.",
+          error: isDailyQuotaError(err)
+            ? "Daily expressive voice limit reached across available models. Try again after reset or upgrade the key tier."
+            : "Expressive voice is temporarily busy. Please wait a few seconds and try again.",
         });
         return;
       }
@@ -2227,7 +2294,9 @@ app.get("/api/audio/chapter-stream", async (req, res) => {
     if (!res.headersSent) {
       if (isRateLimitError(err)) {
         res.status(429).json({
-          error: "Daily expressive voice limit reached across available models.",
+          error: isDailyQuotaError(err)
+            ? "Daily expressive voice limit reached across available models."
+            : "Expressive voice is temporarily busy. Please wait a few seconds and try again.",
         });
         return;
       }

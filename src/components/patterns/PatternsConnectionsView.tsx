@@ -322,23 +322,23 @@ export function PatternsConnectionsView({
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-9">
       {/* 1. GUIDING HEADER & BIBLICAL INTEGRITY STANDARD */}
-      <section className="surface-panel rounded-[26px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 shadow-sm">
+      <section className="surface-panel rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between gap-4">
-            <div className="space-y-2 max-w-3xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9a743b] dark:text-[#d4b47b]">
+          <div className="lg:col-span-7 flex flex-col justify-center gap-5">
+            <div className="space-y-2 max-w-prose">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5948ca] dark:text-[#b7b0ff]">
                 {locale === "ml"
                   ? "വേദപുസ്തക ഗവേഷണവും കണ്ടെത്തൽ കേന്ദ്രവും"
                   : "Biblical Research & Discovery Centre · Categories A–J"}
               </p>
-              <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#1b1815] dark:text-[#f4efe6] tracking-tight text-balance">
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#19223c] dark:text-[#eef2ff] tracking-tight text-balance">
                 {locale === "ml"
                   ? "വേദപുസ്തക മാതൃകകളും ആഴമേറിയ ബന്ധങ്ങളും"
                   : "Biblical Patterns & Connections"}
               </h2>
-              <p className="text-sm sm:text-base text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+              <p className="text-sm sm:text-base text-[#52607a] dark:text-[#b9c4dc] leading-relaxed">
                 {locale === "ml"
                   ? "മാതൃകകൾ കണ്ടെത്തുക. ബന്ധങ്ങൾ മനസ്സിലാക്കുക. ഉല്പത്തി മുതൽ വെളിപ്പാട് വരെയുള്ള തിരുവെഴുത്തിന്റെ മഹത്തായ കഥ പര്യവേക്ഷണം ചെയ്യുക."
                   : "Discover the patterns. Understand the connections. Explore the deeper story of Scripture—comparing shared motifs, original languages, historical contexts, and crucial differences from Genesis to Revelation."}
@@ -349,27 +349,27 @@ export function PatternsConnectionsView({
               <button
                 type="button"
                 onClick={openRandomDiscovery}
-                className="inline-flex items-center gap-2 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] px-4 py-2.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-4 py-2.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors whitespace-nowrap"
               >
-                <Shuffle className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+                <Shuffle className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
                 <span>{locale === "ml" ? "ക്രമരഹിത കണ്ടെത്തൽ" : "Random Biblical Discovery"}</span>
               </button>
             </div>
           </div>
 
-          <figure className="lg:col-span-5 relative overflow-hidden rounded-[22px] border border-[#1b1815]/10 dark:border-white/10 min-h-[190px] sm:min-h-[220px]">
+          <figure className="lg:col-span-5 relative overflow-hidden rounded-xl border border-[#19223c]/10 dark:border-white/10 min-h-[190px] sm:min-h-[220px]">
             <ResilientPlateImage
               src={EXPLORE_FEATURE_PLATES.patterns.imageUrl}
               alt={EXPLORE_FEATURE_PLATES.patterns.altEn}
               fallbackTitle={translateClassification(EXPLORE_FEATURE_PLATES.patterns.classification, locale)}
               className="h-full w-full object-cover"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#12100e]/85 via-[#12100e]/25 to-transparent" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090e1d]/88 via-[#090e1d]/30 to-transparent" />
             <figcaption className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 space-y-0.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d4b47b]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#b7b0ff]">
                 {translateClassification(EXPLORE_FEATURE_PLATES.patterns.classification, locale)}
               </p>
-              <p className="text-xs text-[#f4efe6]/95 leading-snug">
+              <p className="text-xs text-[#eef2ff]/95 leading-snug">
                 {locale === "ml"
                   ? EXPLORE_FEATURE_PLATES.patterns.captionMl
                   : EXPLORE_FEATURE_PLATES.patterns.captionEn}
@@ -378,24 +378,24 @@ export function PatternsConnectionsView({
           </figure>
         </div>
 
-        {/* 5-Level Evidence Classification Legend (unboxed colored dots + clean typography) */}
-        <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-4 space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#6b6257] dark:text-[#a99f92]">
+        {/* 5-Level Evidence Classification Legend */}
+        <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-4 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#596680] dark:text-[#b0bed8]">
             {locale === "ml"
               ? "തെളിവുകളുടെയും ബന്ധങ്ങളുടെയും വർഗ്ഗീകരണം"
               : "Evidence Classification Scale"}
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {(Object.keys(EVIDENCE_CLASS_META) as EvidenceClass[]).map((evKey) => {
               const meta = EVIDENCE_CLASS_META[evKey];
               return (
                 <div
                   key={evKey}
                   title={locale === "ml" ? meta.descriptionMl : meta.descriptionEn}
-                  className="inline-flex items-center gap-1.5 text-xs"
+                  className="inline-flex items-center gap-2 text-xs"
                 >
                   <span
-                    className="h-2 w-2 rounded-full shrink-0"
+                    className="h-2 w-2 rounded-sm shrink-0"
                     style={{ backgroundColor: meta.dotColor }}
                     aria-hidden="true"
                   />
@@ -409,18 +409,18 @@ export function PatternsConnectionsView({
         </div>
       </section>
 
-      {/* 2. AI-ASSISTED BIBLICAL RESEARCH ENGINE — Espresso Architectural Studio */}
-      <section className="rounded-[26px] sm:rounded-[28px] bg-[#1c1916] text-[#f4efe6] border border-white/10 p-4 sm:p-7 space-y-4 shadow-[0_22px_50px_-20px_rgba(27,24,21,0.35)]">
+      {/* 2. AI-ASSISTED BIBLICAL RESEARCH STUDIO — Midnight Sapphire Panel */}
+      <section className="rounded-2xl bg-[#0d1428] dark:bg-[#101931] text-[#eef2ff] border border-[#5948ca]/25 dark:border-white/12 p-5 sm:p-7 space-y-4 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-            <Sparkles className="h-5 w-5 text-[#c7a46b] shrink-0 mt-0.5 sm:mt-0" />
+            <Sparkles className="h-5 w-5 text-[#b7b0ff] shrink-0 mt-0.5 sm:mt-0" />
             <div className="min-w-0">
-              <h3 className="font-display text-lg sm:text-xl font-bold text-[#f4efe6]">
+              <h3 className="font-display text-lg sm:text-xl font-bold text-[#eef2ff]">
                 {locale === "ml"
                   ? "എ.ഐ. വേദപുസ്തക ബന്ധ ഗവേഷണ സഹായി"
                   : "AI-Powered Biblical Pattern Research"}
               </h3>
-              <p className="text-xs text-[#c7bfb4] leading-relaxed">
+              <p className="text-xs text-[#b9c4dc] leading-relaxed">
                 {locale === "ml"
                   ? "സംഖ്യകൾ, പ്രതീകങ്ങൾ, പ്രവചനങ്ങൾ, വ്യക്തികൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ — 11 ഭാഗങ്ങളുള്ള പഠനം തയ്യാറാക്കാം."
                   : "Ask any question about biblical numbers, symbols, typology, prophecy, or echoes to generate a structured 11-section study."}
@@ -433,7 +433,7 @@ export function PatternsConnectionsView({
               aria-label={locale === "ml" ? "ഗവേഷണ വിഭാഗം" : "Research category"}
               value={aiCategoryId}
               onChange={(e) => setAiCategoryId(e.target.value as PatternCategoryId)}
-              className="flex-1 sm:flex-none min-w-0 max-w-full truncate rounded-full border border-white/14 bg-white/[0.07] px-3.5 py-2 sm:py-1.5 text-xs font-medium text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6]"
+              className="flex-1 sm:flex-none min-w-0 max-w-full truncate rounded-xl border border-white/16 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-[#eef2ff] focus:border-[#b7b0ff] focus:outline-none [&>option]:bg-[#0d1428] [&>option]:text-[#eef2ff]"
             >
               {PATTERN_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -446,7 +446,7 @@ export function PatternsConnectionsView({
               aria-label={locale === "ml" ? "ഗവേഷണ ഭാഷ" : "Research language"}
               value={aiLang}
               onChange={(e) => setAiLang(e.target.value as Locale)}
-              className="shrink-0 rounded-full border border-white/14 bg-white/[0.07] px-3.5 py-2 sm:py-1.5 text-xs font-medium text-[#f4efe6] focus:border-[#c7a46b] focus:outline-none [&>option]:bg-[#1c1916] [&>option]:text-[#f4efe6]"
+              className="shrink-0 rounded-xl border border-white/16 bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-[#eef2ff] focus:border-[#b7b0ff] focus:outline-none [&>option]:bg-[#0d1428] [&>option]:text-[#eef2ff]"
             >
               <option value="en">English</option>
               <option value="ml">മലയാളം</option>
@@ -470,12 +470,12 @@ export function PatternsConnectionsView({
                 ? "ഉദാ: മോശെയും യേശുവും തമ്മിലുള്ള പ്രധാന ബന്ധങ്ങൾ എന്തെല്ലാം?"
                 : "Ask: Why does 40 repeat? Connect Passover & Last Supper, or compare Moses & Jesus..."
             }
-            className="flex-1 min-w-0 rounded-full border border-white/14 bg-white/[0.07] px-4 sm:px-5 py-2.5 sm:py-3 text-sm text-[#f4efe6] placeholder:text-[#a99f92] focus:border-[#c7a46b] focus:outline-none"
+            className="flex-1 min-w-0 rounded-xl border border-white/16 bg-white/[0.07] px-4 py-2.5 text-sm text-[#eef2ff] placeholder:text-[#94a3b8] focus:border-[#b7b0ff] focus:outline-none"
           />
           <button
             type="submit"
             disabled={aiLoading || !aiQuestion.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#f3efe8] hover:opacity-92 disabled:opacity-55 px-5 py-3 text-xs sm:text-sm font-semibold text-[#1b1815] cursor-pointer disabled:cursor-not-allowed transition-opacity whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#eef2ff] hover:opacity-92 disabled:opacity-55 px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#141c31] cursor-pointer disabled:cursor-not-allowed transition-opacity whitespace-nowrap shrink-0"
           >
             {aiLoading ? (
               <>
@@ -488,7 +488,7 @@ export function PatternsConnectionsView({
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4 text-[#9a743b]" />
+                <Sparkles className="h-4 w-4 text-[#5948ca]" />
                 <span>{locale === "ml" ? "പഠനം തയ്യാറാക്കുക" : "Investigate Pattern"}</span>
               </>
             )}
@@ -496,14 +496,14 @@ export function PatternsConnectionsView({
         </form>
 
         {aiError && (
-          <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm text-rose-200">
+          <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm text-rose-200">
             <span className="flex-1 min-w-[200px] leading-relaxed">{aiError}</span>
             {aiQuestion.trim() && (
               <button
                 type="button"
                 disabled={aiLoading}
                 onClick={() => runAiResearch(aiQuestion, aiCategoryId, true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/35 bg-rose-200/15 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-200/25 cursor-pointer shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200/35 bg-rose-200/15 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-200/25 cursor-pointer shrink-0 transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{locale === "ml" ? "വീണ്ടും ശ്രമിക്കുക" : "Retry Research"}</span>
@@ -513,8 +513,8 @@ export function PatternsConnectionsView({
         )}
 
         {/* Clickable AI Suggestion Prompts */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a99f92] mr-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8] mr-1">
             {locale === "ml" ? "ഉദാഹരണങ്ങൾ:" : "Try Asking:"}
           </span>
           {AI_RESEARCH_SUGGESTIONS.map((s) => (
@@ -523,7 +523,7 @@ export function PatternsConnectionsView({
               type="button"
               disabled={aiLoading}
               onClick={() => runAiResearch(locale === "ml" ? s.ml : s.en, s.categoryId as PatternCategoryId)}
-              className="rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-1.5 text-xs text-[#d6cec2] hover:border-[#c7a46b] hover:text-white cursor-pointer transition-colors text-left"
+              className="rounded-lg border border-white/14 bg-white/[0.06] px-3 py-1.5 text-xs text-[#d8def4] hover:border-[#b7b0ff] hover:text-white cursor-pointer transition-colors text-left"
             >
               {locale === "ml" ? s.ml : s.en}
             </button>
@@ -534,7 +534,7 @@ export function PatternsConnectionsView({
       {/* 3. SAVED OFFLINE & AI STUDIES SHELF */}
       {savedRecords.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
             <BookmarkCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             <span>
               {locale === "ml"
@@ -546,25 +546,25 @@ export function PatternsConnectionsView({
             {savedRecords.map((rec) => (
               <div
                 key={rec.id ?? rec.slug}
-                className="surface-panel rounded-[22px] p-4 flex items-start justify-between gap-3"
+                className="surface-panel rounded-2xl p-4 flex items-start justify-between gap-3"
               >
                 <button
                   type="button"
                   onClick={() => setSelectedStudy(rec.patternStudy)}
                   className="text-left flex-1 min-w-0 space-y-1 cursor-pointer group"
                 >
-                  <p className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                  <p className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                     {translateTestamentScope(rec.patternStudy.testamentScope, locale)} ·{" "}
                     {localizeBibleReference(rec.patternStudy.introduction.mainPassageRef, locale)}
                   </p>
-                  <h4 className="font-display text-sm font-bold text-[#1b1815] dark:text-[#f4efe6] group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b] truncate">
+                  <h4 className="font-display text-sm font-bold text-[#19223c] dark:text-[#eef2ff] group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff] truncate">
                     {locale === "ml"
                       ? getPatternStudyById(rec.slug)?.introduction.titleMl ||
                         rec.patternStudy.introduction.titleMl ||
                         rec.title
                       : rec.title}
                   </h4>
-                  <p className="text-[11px] text-[#6b6257] dark:text-[#a99f92] line-clamp-1">
+                  <p className="text-[11px] text-[#596680] dark:text-[#b0bed8] line-clamp-1">
                     {locale === "ml"
                       ? getPatternStudyById(rec.slug)?.introduction.centralQuestionMl ||
                         rec.patternStudy.introduction.centralQuestionMl ||
@@ -577,7 +577,7 @@ export function PatternsConnectionsView({
                   type="button"
                   onClick={() => removeSavedPattern(rec.id)}
                   title={locale === "ml" ? "സേവ് ചെയ്ത പഠനം നീക്കം ചെയ്യുക" : "Remove saved study"}
-                  className="rounded-full p-1.5 text-[#6b6257] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer shrink-0"
+                  className="rounded-lg p-1.5 text-[#596680] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -589,8 +589,8 @@ export function PatternsConnectionsView({
 
       {/* 4. DISCOVERY BROWSER: SEARCH, TESTAMENT/EVIDENCE FILTERS & SHOWCASE */}
       <section className="space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
-          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 rounded-xl border border-[#19223c]/10 dark:border-white/12 bg-[#eef1fa] dark:bg-[#101931] p-1 overflow-x-auto no-scrollbar">
             {(
               [
                 { id: "featured", en: "Featured Discoveries", ml: "പ്രത്യേക പഠനങ്ങൾ" },
@@ -605,10 +605,10 @@ export function PatternsConnectionsView({
                   key={tab.id}
                   type="button"
                   onClick={() => setShowcaseMode(tab.id)}
-                  className={`rounded-full px-3.5 sm:px-4 py-2 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? "bg-[#1b1815] dark:bg-[#f3efe8] text-[#f3efe8] dark:text-[#1b1815] shadow-sm"
-                      : "border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] text-[#574f46] dark:text-[#c7bfb4] hover:border-[#9a743b]"
+                      ? "bg-[#19223c] dark:bg-[#eef2ff] text-[#eef2ff] dark:text-[#141c31] shadow-xs"
+                      : "text-[#52607a] dark:text-[#b9c4dc] hover:text-[#19223c] dark:hover:text-white"
                   }`}
                 >
                   {locale === "ml" ? tab.ml : tab.en}
@@ -619,7 +619,7 @@ export function PatternsConnectionsView({
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
             <div className="relative w-full sm:w-56 md:w-64">
-              <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6b6257]" />
+              <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#94a3b8]" />
               <input
                 type="text"
                 value={searchQuery}
@@ -629,7 +629,7 @@ export function PatternsConnectionsView({
                     ? "സംഖ്യ, പ്രതീകം, വ്യക്തി, സ്ഥലം..."
                     : "Search 40, water, Moses, Eden..."
                 }
-                className="w-full rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] pl-9 pr-4 py-2 text-xs text-[#1b1815] dark:text-[#f4efe6] placeholder:text-[#6b6257] focus:border-[#9a743b] focus:outline-none"
+                className="w-full rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] pl-9 pr-4 py-2 text-xs text-[#19223c] dark:text-[#eef2ff] placeholder:text-[#596680] dark:placeholder:text-[#94a3b8] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
               />
             </div>
 
@@ -638,7 +638,7 @@ export function PatternsConnectionsView({
                 aria-label={locale === "ml" ? "നിയമം അനുസരിച്ച് തിരഞ്ഞെടുക്കുക" : "Filter by Testament"}
                 value={testamentFilter}
                 onChange={(e) => setTestamentFilter(e.target.value as "ALL" | "OT & NT" | "OT" | "NT")}
-                className="w-full sm:w-auto min-w-0 truncate rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-3 sm:px-3.5 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
+                className="w-full sm:w-auto min-w-0 truncate rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-3 sm:px-3.5 py-2 text-xs font-medium text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
               >
                 <option value="ALL">{locale === "ml" ? "എല്ലാ നിയമങ്ങളും" : "All Testaments"}</option>
                 <option value="OT & NT">{locale === "ml" ? "പഴയ & പുതിയ നിയമം" : "OT & NT"}</option>
@@ -650,7 +650,7 @@ export function PatternsConnectionsView({
                 aria-label={locale === "ml" ? "തെളിവ് വിഭാഗം അനുസരിച്ച് തിരഞ്ഞെടുക്കുക" : "Filter by Evidence Class"}
                 value={evidenceFilter}
                 onChange={(e) => setEvidenceFilter(e.target.value as EvidenceClass | "ALL")}
-                className="w-full sm:w-auto min-w-0 truncate rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#1c1916] px-3 sm:px-3.5 py-2 text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] focus:border-[#9a743b] focus:outline-none"
+                className="w-full sm:w-auto min-w-0 truncate rounded-xl border border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] px-3 sm:px-3.5 py-2 text-xs font-medium text-[#19223c] dark:text-[#eef2ff] focus:border-[#5948ca] dark:focus:border-[#b7b0ff] focus:outline-none"
               >
                 <option value="ALL">{locale === "ml" ? "എല്ലാ തെളിവ് തലങ്ങളും" : "All Evidence Levels"}</option>
                 {(Object.keys(EVIDENCE_CLASS_META) as EvidenceClass[]).map((ev) => (
@@ -665,8 +665,8 @@ export function PatternsConnectionsView({
 
         {/* Study Grid */}
         {filteredStudies.length === 0 ? (
-          <div className="surface-panel rounded-[24px] p-6 text-center space-y-3">
-            <p className="text-sm text-[#574f46] dark:text-[#c7bfb4]">
+          <div className="surface-panel rounded-2xl p-6 text-center space-y-3">
+            <p className="text-sm text-[#52607a] dark:text-[#b9c4dc]">
               {locale === "ml"
                 ? "ഈ തിരച്ചിലിൽ നിലവിലുള്ള പഠനങ്ങൾ കണ്ടെത്താനായില്ല. മുകളിൽ എ.ഐ. ഗവേഷണം ഉപയോഗിക്കാം."
                 : "No curated study matched those exact filters. You can investigate this topic live with AI Research above."}
@@ -675,7 +675,7 @@ export function PatternsConnectionsView({
               <button
                 type="button"
                 onClick={() => runAiResearch(searchQuery.trim(), "hidden_connections")}
-                className="inline-flex items-center gap-2 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-5 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-5 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#141c31] cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>
@@ -696,45 +696,45 @@ export function PatternsConnectionsView({
                   key={study.id}
                   type="button"
                   onClick={() => setSelectedStudy(study)}
-                  className="surface-panel rounded-[26px] p-5 text-left flex flex-col justify-between gap-4 hover:border-[#9a743b]/60 dark:hover:border-[#d4b47b]/60 cursor-pointer transition-colors group"
+                  className="surface-panel rounded-2xl p-5 text-left flex flex-col justify-between gap-4 hover:border-[#5948ca]/55 dark:hover:border-[#b7b0ff]/55 cursor-pointer transition-colors group"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
-                      <span className="text-[#9a743b] dark:text-[#d4b47b] truncate">
+                      <span className="text-[#5948ca] dark:text-[#b7b0ff] truncate">
                         {cat ? `${cat.code}. ${locale === "ml" ? cat.titleMl : cat.titleEn}` : study.categoryId}
                       </span>
-                      <span className="font-mono-tabular text-[#6b6257] dark:text-[#a99f92] shrink-0">
+                      <span className="font-mono-tabular tabular-nums text-[#596680] dark:text-[#b0bed8] shrink-0">
                         {translateTestamentScope(study.testamentScope, locale)}
                       </span>
                     </div>
 
-                    <h3 className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f4efe6] group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b] transition-colors">
+                    <h3 className="font-display text-lg font-bold text-[#19223c] dark:text-[#eef2ff] group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff] transition-colors">
                       {locale === "ml" ? study.introduction.titleMl : study.introduction.titleEn}
                     </h3>
 
-                    <p className="text-xs font-medium text-[#3b342d] dark:text-[#e6dfd4] line-clamp-2">
+                    <p className="text-xs font-medium text-[#3a4763] dark:text-[#d8def4] line-clamp-2">
                       {locale === "ml"
                         ? study.introduction.centralQuestionMl
                         : study.introduction.centralQuestionEn}
                     </p>
 
-                    <p className="text-xs text-[#6b6257] dark:text-[#a99f92] line-clamp-3 leading-relaxed">
+                    <p className="text-xs text-[#596680] dark:text-[#b0bed8] line-clamp-3 leading-relaxed">
                       {locale === "ml"
                         ? study.introduction.shortIntroMl
                         : study.introduction.shortIntroEn}
                     </p>
                   </div>
 
-                  <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 flex items-center justify-between gap-2 text-xs">
+                  <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-3 flex items-center justify-between gap-2 text-xs">
                     <span className={`inline-flex items-center gap-1.5 font-medium ${evMeta.textColorClass}`}>
                       <span
-                        className="h-2 w-2 rounded-full shrink-0"
+                        className="h-2 w-2 rounded-sm shrink-0"
                         style={{ backgroundColor: evMeta.dotColor }}
                         aria-hidden="true"
                       />
                       <span className="truncate">{locale === "ml" ? evMeta.shortMl : evMeta.shortEn}</span>
                     </span>
-                    <span className="font-semibold text-[#1b1815] dark:text-[#f4efe6] group-hover:text-[#9a743b] dark:group-hover:text-[#d4b47b] inline-flex items-center gap-1 shrink-0">
+                    <span className="font-semibold text-[#19223c] dark:text-[#eef2ff] group-hover:text-[#5948ca] dark:group-hover:text-[#b7b0ff] inline-flex items-center gap-1 shrink-0">
                       <span>{locale === "ml" ? "തുറക്കുക" : "Study"}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>
@@ -750,8 +750,8 @@ export function PatternsConnectionsView({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Compass className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
-            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+            <Compass className="h-5 w-5 text-[#5948ca] dark:text-[#b7b0ff]" />
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#19223c] dark:text-[#eef2ff]">
               {locale === "ml"
                 ? "10 പ്രധാന പഠന വിഭാഗങ്ങൾ (A–J)"
                 : "Browse by Study Category (A–J)"}
@@ -761,7 +761,7 @@ export function PatternsConnectionsView({
             <button
               type="button"
               onClick={() => setActiveCategoryFilter("ALL")}
-              className="text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
             >
               {locale === "ml" ? "എല്ലാ വിഭാഗങ്ങളും കാണിക്കുക" : "Show All Categories"}
             </button>
@@ -775,8 +775,8 @@ export function PatternsConnectionsView({
             return (
               <div
                 key={cat.id}
-                className={`surface-panel rounded-[26px] p-5 space-y-3.5 transition-colors ${
-                  isFiltered ? "border-[#9a743b] dark:border-[#d4b47b]" : ""
+                className={`surface-panel rounded-2xl p-5 space-y-3.5 transition-colors ${
+                  isFiltered ? "border-[#5948ca] dark:border-[#b7b0ff]" : ""
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -794,10 +794,10 @@ export function PatternsConnectionsView({
                     >
                       {locale === "ml" ? `വിഭാഗം ${cat.code}` : `Category ${cat.code}`} · {locale === "ml" ? cat.subtitleMl : cat.subtitleEn}
                     </p>
-                    <h4 className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                    <h4 className="font-display text-lg font-bold text-[#19223c] dark:text-[#eef2ff]">
                       {locale === "ml" ? cat.titleMl : cat.titleEn}
                     </h4>
-                    <p className="text-xs text-[#6b6257] dark:text-[#a99f92] leading-relaxed">
+                    <p className="text-xs text-[#596680] dark:text-[#b0bed8] leading-relaxed">
                       {locale === "ml" ? cat.descriptionMl : cat.descriptionEn}
                     </p>
                   </button>
@@ -805,7 +805,7 @@ export function PatternsConnectionsView({
                   <button
                     type="button"
                     onClick={() => setExpandedCatId(isExpanded ? null : cat.id)}
-                    className="rounded-full border border-[#1b1815]/14 dark:border-white/14 px-3 py-1 text-[11px] font-semibold text-[#574f46] dark:text-[#c7bfb4] hover:border-[#9a743b] cursor-pointer whitespace-nowrap shrink-0"
+                    className="rounded-lg border border-[#19223c]/14 dark:border-white/14 px-3 py-1.5 text-[11px] font-semibold text-[#52607a] dark:text-[#b9c4dc] hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {isExpanded
                       ? locale === "ml"
@@ -818,7 +818,7 @@ export function PatternsConnectionsView({
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-[#1b1815]/10 dark:border-white/10 pt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-3 grid gap-2 sm:grid-cols-2">
                     {cat.sampleTopics.map((topic) => {
                       const curated = topic.studyId ? getPatternStudyById(topic.studyId) : undefined;
                       return (
@@ -832,12 +832,12 @@ export function PatternsConnectionsView({
                               runAiResearch(topic.researchPrompt, cat.id);
                             }
                           }}
-                          className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 px-3.5 py-2 text-left text-xs hover:border-[#9a743b] dark:hover:border-[#d4b47b] cursor-pointer transition-colors flex items-center justify-between gap-2"
+                          className="rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] px-3.5 py-2 text-left text-xs hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors flex items-center justify-between gap-2"
                         >
-                          <span className="font-medium text-[#1b1815] dark:text-[#f4efe6] line-clamp-1">
+                          <span className="font-medium text-[#19223c] dark:text-[#eef2ff] line-clamp-1">
                             {locale === "ml" ? topic.titleMl : topic.titleEn}
                           </span>
-                          <span className="text-[10px] font-semibold shrink-0 text-[#9a743b] dark:text-[#d4b47b]">
+                          <span className="text-[10px] font-semibold shrink-0 text-[#5948ca] dark:text-[#b7b0ff]">
                             {curated
                               ? locale === "ml"
                                 ? "പഠനം →"
@@ -860,8 +860,8 @@ export function PatternsConnectionsView({
       {/* 6. RECOMMENDED READING PATHS */}
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <Route className="h-5 w-5 text-[#9a743b] dark:text-[#d4b47b]" />
-          <h3 className="font-display text-xl sm:text-2xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+          <Route className="h-5 w-5 text-[#5948ca] dark:text-[#b7b0ff]" />
+          <h3 className="font-display text-xl sm:text-2xl font-bold text-[#19223c] dark:text-[#eef2ff]">
             {locale === "ml"
               ? "നിർദ്ദേശിക്കപ്പെട്ട വായനാ പാതകൾ"
               : "Recommended Biblical Discovery Paths"}
@@ -872,17 +872,17 @@ export function PatternsConnectionsView({
           {RECOMMENDED_READING_PATHS.map((path) => (
             <div
               key={path.id}
-              className="surface-panel rounded-[26px] p-5 sm:p-6 space-y-3"
+              className="surface-panel rounded-2xl p-5 sm:p-6 space-y-3"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <h4 className="font-display text-lg font-bold text-[#1b1815] dark:text-[#f4efe6]">
+                <h4 className="font-display text-lg font-bold text-[#19223c] dark:text-[#eef2ff]">
                   {locale === "ml" ? path.titleMl : path.titleEn}
                 </h4>
-                <span className="font-mono-tabular text-[11px] font-semibold text-[#9a743b] dark:text-[#d4b47b] shrink-0">
+                <span className="font-mono-tabular tabular-nums text-[11px] font-semibold text-[#5948ca] dark:text-[#b7b0ff] shrink-0">
                   {translatePatternDuration(path.durationLabel, locale)}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4]">
+              <p className="text-xs sm:text-sm text-[#52607a] dark:text-[#b9c4dc]">
                 {locale === "ml" ? path.descriptionMl : path.descriptionEn}
               </p>
 
@@ -895,7 +895,7 @@ export function PatternsConnectionsView({
                       key={stId}
                       type="button"
                       onClick={() => setSelectedStudy(st)}
-                      className="rounded-full border border-[#1b1815]/12 dark:border-white/12 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 px-3.5 py-1.5 text-left text-xs font-medium text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+                      className="rounded-lg border border-[#19223c]/12 dark:border-white/12 bg-[#f6f7fc] dark:bg-[#101931] px-3 py-1.5 text-left text-xs font-medium text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] hover:text-[#5948ca] dark:hover:border-[#b7b0ff] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
                     >
                       {idx + 1}. {locale === "ml" ? st.introduction.titleMl : st.introduction.titleEn}
                     </button>

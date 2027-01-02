@@ -1,4 +1,12 @@
 import { ChapterNotebook } from "./reader/ChapterNotebook";
+import {
+  CompareIcon3D,
+  ListenIcon3D,
+  NotesIcon3D,
+  ReadIcon3D,
+  SearchIcon3D,
+  SettingsIcon3D,
+} from "./reader/ReaderToolIcons";
 
 import "./reader/reader.css";
 import galilee from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
@@ -139,8 +147,8 @@ import {
   Layers,
   Loader2,
   MapPin,
-  BookOpenText, Headphones, Type, NotebookPen, ArrowUpRight, Square,
-  Plus, Minus, StretchHorizontal, PanelRightOpen, AudioLines, Ellipsis,
+  BookOpenText, Headphones, Type, NotebookPen, Square,
+  Plus, Minus, StretchHorizontal, PanelRightOpen, AudioLines,
   Projector,
   Moon,
   Palette,
@@ -334,7 +342,6 @@ export function BibleReaderView({
   const [showVerseSearch, setShowVerseSearch] = useState(false);
   const [verseSearchQuery, setVerseSearchQuery] = useState("");
   const [distractionFree, setDistractionFree] = useState(true);
-  const [quickOpen, setQuickOpen] = useState(false);
   const [showColorPanel, setShowColorPanel] = useState(false);
   const [studyOpen, setStudyOpen] = useState(() => new URLSearchParams(window.location.search).get("panel") === "notes");
   const notesRef = useRef<HTMLDialogElement>(null);
@@ -544,7 +551,7 @@ export function BibleReaderView({
   );
 
   const overlayOpen =
-    studyOpen || quickOpen || showColorPanel ||
+    studyOpen || showColorPanel ||
     showBookPicker ||
     showVersionsSheet ||
     showAudioSheet ||
@@ -2588,7 +2595,7 @@ export function BibleReaderView({
   const [recentHits,setRecentHits]=useState<{slug:string,ch:number,v?:number,query:string}[]>(()=>JSON.parse(localStorage.getItem("reader.recentHits")||"[]"));
   const [pinnedChapters,setPinnedChapters]=useState<string[]>(()=>JSON.parse(localStorage.getItem("reader.chapterPins") || "[]"));
   const notesLabel = ml ? "പഠന കുറിപ്പുകൾ" : "Study notes";
-  const moreLabel = ml ? "കൂടുതൽ ഓപ്ഷനുകൾ" : "More reading options";
+  const settingsLabel = ml ? "ക്രമീകരണങ്ങൾ" : "Settings";
   const hasRails = showSideNotes && distractionFree && !compareId && wideScreen;
   const minimalHeader = readerSettings.chapterHeaderStyle === "minimal";
 
@@ -2600,9 +2607,35 @@ export function BibleReaderView({
 
   function clearTools() {
     setShowColorPanel(false);
-    setQuickOpen(false);
     setShowVerseSearch(false);
   }
+
+  function handleTogglePinChapter() {
+    const key = currentBook.id + "." + chapter;
+    const next = pinnedChapters.includes(key)
+      ? pinnedChapters.filter((k) => k !== key)
+      : [...pinnedChapters, key];
+    localStorage.setItem("reader.chapterPins", JSON.stringify(next));
+    setPinnedChapters(next);
+  }
+
+  const pinnedChapterItems = useMemo(
+    () =>
+      pinnedChapters
+        .map((key) => {
+          const [id, c] = key.split(".");
+          const book = CANON_66.find((b) => b.id === id);
+          if (!book) return null;
+          return {
+            key,
+            slug: book.slug,
+            chapter: Number(c),
+            label: `${ml ? book.nameMl : book.nameEn} ${c}`,
+          };
+        })
+        .filter((item): item is { key: string; slug: string; chapter: number; label: string } => item !== null),
+    [pinnedChapters, ml]
+  );
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 1200px)");
@@ -2626,12 +2659,12 @@ export function BibleReaderView({
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
-      if (quickOpen || showColorPanel || showVerseSearch) clearTools();
+      if (showColorPanel || showVerseSearch) clearTools();
       else if (!overlayOpen && !showImageStudio) setSelectedVerses([]);
     };
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
-  }, [quickOpen, showColorPanel, showVerseSearch, overlayOpen, showImageStudio]);
+  }, [showColorPanel, showVerseSearch, overlayOpen, showImageStudio]);
 
   function selectWithKeyboard(event: React.KeyboardEvent, verse: number) {
     if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
@@ -2674,13 +2707,6 @@ export function BibleReaderView({
     <div className="ark-reader" lang={locale} data-custom={hasCustomReaderColors}>
       <div data-testid="reader-top-toolbar" className="reader-toolbar no-print" data-hidden={chromeHidden}>
         <div className="reader-row">
-          <button className="chapter-pin" title="Bookmark chapter" aria-pressed={pinnedChapters.includes(currentBook.id+"."+chapter)}
-            onClick={() => {
-              const key=currentBook.id+"."+chapter;
-              const next=pinnedChapters.includes(key)?pinnedChapters.filter(k=>k!==key):[...pinnedChapters,key];
-              localStorage.setItem("reader.chapterPins",JSON.stringify(next));
-              setPinnedChapters(next);
-            }}><NotebookText/>{chapter} / {currentBook.chapterCount}</button>
           <div className="reader-location">
             <button disabled={!prevChapterTarget} onClick={() => handleNavigateAdjacent(-1)}
               aria-label={ml ? "മുൻ അധ്യായം" : "Previous chapter"}><ChevronLeft/></button>
@@ -2695,63 +2721,99 @@ export function BibleReaderView({
             onClick={() => {clearTools(); setShowVersionsSheet(true);}}>
             <Languages/><strong>{primaryMeta.code}{secondaryCode && " + " + secondaryCode}</strong><ChevronDown/>
           </button>
-          <div className="reader-tools">
-            <button aria-pressed={!compareId && !showVerseSearch && !studyOpen && !quickOpen && !showSettings && !speaking}
-              onClick={()=>{clearTools();setCompareId(null);setShowSideNotes(false);setDistractionFree(true)}}><BookOpenText/><span>{ml?"വായന":"Read"}</span></button>
-            <button data-testid="reader-header-audio-btn" aria-label={speaking ? (ml ? "നിർത്തുക" : "Stop reading") : copy.audioListen}
-              className="reader-listen" onClick={handleToggleSpeech} aria-pressed={speaking}>
-              {audioLoading ? <Loader2 className="animate-spin"/> : speaking ? <Square/> : <Headphones/>}
-              <span>{speaking ? (ml ? "നിർത്തുക" : "Stop") : ml ? "കേൾക്കുക" : "Listen"}</span>
+          <div className="reader-tools" role="toolbar" aria-label={ml ? "വായനാ ഉപകരണങ്ങൾ" : "Reader tools"}>
+            <button
+              type="button"
+              data-tab="read"
+              data-tooltip={ml ? "വായന" : "Read"}
+              aria-label={ml ? "വായന" : "Read"}
+              title={ml ? "വായന" : "Read"}
+              aria-pressed={!compareId && !showVerseSearch && !studyOpen && !showSettings && !speaking}
+              onClick={() => { clearTools(); setCompareId(null); setShowSideNotes(false); setDistractionFree(true); }}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <ReadIcon3D />
+              </span>
             </button>
-            <button data-testid="bible-reader-search-btn" aria-label={ml ? "വാക്യം തിരയുക" : "Search Bible verses"}
-              title={ml ? "തിരയുക" : "Search Bible verses"} aria-expanded={showVerseSearch}
-              onClick={() => {clearTools(); setShowVerseSearch(!showVerseSearch);}}>
-              {showVerseSearch ? <X/> : <Search/>}<span>{ml ? "തിരയുക" : "Search"}</span>
+            <button
+              type="button"
+              data-tab="listen"
+              data-state={audioLoading ? "loading" : speaking ? "speaking" : "idle"}
+              data-tooltip={speaking ? (ml ? "നിർത്തുക" : "Stop") : ml ? "കേൾക്കുക" : "Listen"}
+              data-testid="reader-header-audio-btn"
+              aria-label={speaking ? (ml ? "നിർത്തുക" : "Stop reading") : copy.audioListen}
+              title={speaking ? (ml ? "നിർത്തുക" : "Stop reading") : copy.audioListen}
+              className="reader-listen"
+              onClick={handleToggleSpeech}
+              aria-pressed={speaking}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <ListenIcon3D speaking={speaking} loading={audioLoading} />
+              </span>
             </button>
-            <button aria-pressed={!!compareId} aria-label={compareId ? copy.stopCompare : copy.compare}
+            <button
+              type="button"
+              data-tab="search"
+              data-tooltip={showVerseSearch ? (ml ? "അടയ്ക്കുക" : "Close") : ml ? "തിരയുക" : "Search"}
+              data-testid="bible-reader-search-btn"
+              aria-label={ml ? "വാക്യം തിരയുക" : "Search Bible verses"}
+              title={ml ? "തിരയുക" : "Search Bible verses"}
+              aria-expanded={showVerseSearch}
+              onClick={() => { clearTools(); setShowVerseSearch(!showVerseSearch); }}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <SearchIcon3D open={showVerseSearch} />
+              </span>
+            </button>
+            <button
+              type="button"
+              data-tab="compare"
+              data-tooltip={ml ? "താരതമ്യം" : "Compare"}
+              aria-pressed={!!compareId}
+              aria-label={compareId ? copy.stopCompare : copy.compare}
               title={compareId ? copy.stopCompare : copy.compare}
-              onClick={() => {clearTools(); setCompareId(compareId ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal");}}>
-              <Columns2/><span>{ml ? "താരതമ്യം" : "Compare"}</span>
+              onClick={() => { clearTools(); setCompareId(compareId ? null : primaryId.startsWith("ml-") ? "en-web" : "ml-irvmal"); }}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <CompareIcon3D />
+              </span>
             </button>
-            <button className="reader-notes" title={notesLabel} aria-label={notesLabel} aria-haspopup="dialog"
+            <button
+              type="button"
+              data-tab="notes"
+              data-tooltip={ml ? "കുറിപ്പുകൾ" : "Study notes"}
+              className="reader-notes"
+              title={notesLabel}
+              aria-label={notesLabel}
+              aria-haspopup="dialog"
+              aria-expanded={studyOpen}
               onClick={() => {
                 clearTools();
                 setStudyOpen(true);
-              }}>
-              <NotebookPen/><span>{ml ? "കുറിപ്പുകൾ" : "Study notes"}</span>
+              }}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <NotesIcon3D />
+              </span>
             </button>
-            <button data-testid="reader-display-settings-btn" aria-label={copy.settings} title={copy.settings}
-              onClick={() => {clearTools(); setSettingsTab("appearance"); setShowSettings(true);}}>
-              <Type/><span>{ml ? "ക്രമീകരണം" : "Display"}</span>
+            <button
+              type="button"
+              data-tab="settings"
+              data-tooltip={settingsLabel}
+              className="reader-settings-btn"
+              data-testid="reader-display-settings-btn"
+              aria-label={settingsLabel}
+              title={settingsLabel}
+              aria-haspopup="dialog"
+              aria-expanded={showSettings}
+              onClick={() => { clearTools(); setSettingsTab("appearance"); setShowSettings(true); }}
+            >
+              <span className="rt-icon-stage" aria-hidden="true">
+                <SettingsIcon3D />
+              </span>
             </button>
-            <button aria-expanded={quickOpen || showColorPanel} aria-label={moreLabel} title={moreLabel}
-              onClick={() => {clearTools();setQuickOpen(!quickOpen && !showColorPanel);}}><Ellipsis/><span>{ml ? "കൂടുതൽ" : "More"}</span></button>
           </div>
         </div>
-        {quickOpen && <div className="reader-quick">
-          <button onClick={()=>{clearTools();setSettingsTab("appearance");setShowSettings(true)}}><Type/>{ml?"ദൃശ്യം":"Display settings"}</button>
-          <button aria-pressed={showSideNotes} onClick={()=>setShowSideNotes(!showSideNotes)}><PanelRightOpen/>{ml?"സൈഡ് പാനലുകൾ":"Study rails"}</button>
-          {pinnedChapters.map(key=>{
-            const [id,c]=key.split(".");
-            const book=CANON_66.find(b=>b.id===id);
-            return book && <button key={key} onClick={()=>{clearTools();onChangeLocation(book.slug,Number(c))}}>★ {ml?book.nameMl:book.nameEn} {c}</button>
-          })}
-          <div>
-            <button aria-label={ml ? "അക്ഷരം ചെറുതാക്കുക" : "Smaller text"} disabled={fontSize <= 14}
-              onClick={() => updateReaderSettings({fontSize:fontSize-1})}><Minus/></button>
-            <output>{fontSize} px</output>
-            <button aria-label={ml ? "അക്ഷരം വലുതാക്കുക" : "Larger text"} disabled={fontSize >= 32}
-              onClick={() => updateReaderSettings({fontSize:fontSize+1})}><Plus/></button>
-          </div>
-          <button data-testid="reader-color-btn" onClick={() => {clearTools();setShowColorPanel(true);}}>
-            <Palette/>{ml ? "നിറങ്ങൾ" : "Colors"}
-          </button>
-          <button onClick={() => {clearTools();setShowAudioSheet(true);}}><AudioLines/>{ml ? "ഓഡിയോ" : "Audio player"}</button>
-          <button className="reader-wide" aria-pressed={!distractionFree} onClick={() => setDistractionFree(!distractionFree)}>
-            <StretchHorizontal/>{ml ? "വീതി കൂട്ടുക" : "Wide page"}
-          </button>
-          <button onClick={() => {clearTools();window.print();}}><Printer/>{ml ? "പ്രിന്റ്" : "Print"}</button>
-        </div>}
         {/* Inline Full-Bible + Manglish Verse Search Drawer */}
         <AnimatePresence>
           {showVerseSearch && (
@@ -2847,9 +2909,6 @@ export function BibleReaderView({
                   {verseNumbers.length > 0 && <span>{verseNumbers.length} {ml ? "വാക്യങ്ങൾ" : "verses"}</span>}
                 </div>}
               </div>
-              <button className="no-print" onClick={() => onOpenStudyMentor([currentBook.id + "." + chapter + ".1"], primaryId)}>
-                <NotebookPen/>{ml ? "പഠിക്കുക" : "Study Mentor"}<ArrowUpRight/>
-              </button>
               {!minimalHeader && readerSettings.showChapterProgress && <i aria-hidden="true" style={{width: (100*chapter/currentBook.chapterCount)+"%"}}/>}
             </header>
 
@@ -4178,6 +4237,10 @@ export function BibleReaderView({
         }}
         compareId={compareId}
         onSelectCompareId={setCompareId}
+        onOpenVersionsSheet={() => {
+          setShowSettings(false);
+          setShowVersionsSheet(true);
+        }}
         sampleVerseEn={lookupMap.get(`${primaryId.startsWith("en") ? primaryId : "en-web"}:1`)?.text}
         sampleVerseMl={lookupMap.get(`${primaryId.startsWith("ml") ? primaryId : "ml-irvmal"}:1`)?.text}
         sampleHeading={lookupMap.get(`${primaryId}:1`)?.sectionHeading}
@@ -4234,6 +4297,13 @@ export function BibleReaderView({
         onChangeSpeechRate={handleChangeSpeechRate}
         onChangePlaybackMode={handleChangePlaybackMode}
         onOpenAudioSheet={() => setShowAudioSheet(true)}
+        pinnedChapters={pinnedChapterItems}
+        isChapterPinned={pinnedChapters.includes(currentBook.id + "." + chapter)}
+        onTogglePinChapter={handleTogglePinChapter}
+        onJumpToPinnedChapter={(slug, ch) => {
+          setShowSettings(false);
+          onChangeLocation(slug, ch);
+        }}
         savedBookmarksCount={bookmarks.size}
         savedHighlightsCount={Object.keys(highlights).length}
         bookCacheProgress={bookCacheProgress}

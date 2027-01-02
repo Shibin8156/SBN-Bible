@@ -69,11 +69,11 @@ export function PatternArcDiagram({
       aria-label={
         locale === "ml" ? "66-പുസ്തക ക്രോസ്-റഫറൻസ് ആർക്ക്" : "66-Book Canon Arc Diagram"
       }
-      className="glass-card rounded-[26px] sm:rounded-[28px] p-4 sm:p-7 space-y-4 overflow-hidden"
+      className="surface-panel rounded-2xl p-4 sm:p-7 space-y-4 overflow-hidden shadow-sm"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9a743b] dark:text-[#d4b47b]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5948ca] dark:text-[#b7b0ff]">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
               {locale === "ml"
@@ -81,7 +81,7 @@ export function PatternArcDiagram({
                 : "Canon Cross-Reference Arc Diagram"}
             </span>
           </p>
-          <h2 className="font-display text-lg sm:text-xl font-bold text-[#1b1815] dark:text-[#f4efe6]">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-[#19223c] dark:text-[#eef2ff] text-balance">
             {locale === "ml"
               ? "ഉല്പത്തി മുതൽ വെളിപ്പാട് വരെയുള്ള ബന്ധരേഖ"
               : "Scripture Thread Across the 66 Books (Genesis → Revelation)"}
@@ -89,19 +89,19 @@ export function PatternArcDiagram({
         </div>
 
         <div className="flex items-center gap-3.5 text-[11px] font-semibold">
-          <span className="inline-flex items-center gap-1.5 text-[#9a743b] dark:text-[#d4b47b]">
-            <span className="h-2 w-2 rounded-full bg-[#c7a46b]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-[#5948ca] dark:text-[#b7b0ff]">
+            <span className="h-2 w-2 rounded-full bg-[#5948ca] dark:bg-[#b7b0ff]" aria-hidden="true" />
             <span>{locale === "ml" ? "പഴയനിയമം (39)" : "Old Testament (39)"}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[#3a5a40] dark:text-[#a3c9a8]">
-            <span className="h-2 w-2 rounded-full bg-[#4f6f52]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-[#2e6b58] dark:text-[#73c2a6]">
+            <span className="h-2 w-2 rounded-full bg-[#2e6b58] dark:bg-[#73c2a6]" aria-hidden="true" />
             <span>{locale === "ml" ? "പുതിയനിയമം (27)" : "New Testament (27)"}</span>
           </span>
         </div>
       </div>
 
       {/* Interactive SVG Arc Map */}
-      <div className="relative rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/70 dark:bg-[#161310]/70 backdrop-blur-md p-2 sm:p-4">
+      <div className="relative rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-2 sm:p-4">
         <svg
           viewBox="0 0 860 215"
           className="w-full h-auto overflow-visible select-none"
@@ -110,10 +110,10 @@ export function PatternArcDiagram({
         >
           <defs>
             <linearGradient id={`arc-grad-${study.id}`} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#c7a46b" stopOpacity="0.88" />
-              <stop offset="56%" stopColor="#9a743b" stopOpacity="0.85" />
-              <stop offset="64%" stopColor="#4f6f52" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="#6b8e6e" stopOpacity="0.95" />
+              <stop offset="0%" stopColor="#5948ca" stopOpacity="0.9" />
+              <stop offset="56%" stopColor="#7b6df0" stopOpacity="0.88" />
+              <stop offset="64%" stopColor="#2e6b58" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#4f9b84" stopOpacity="0.95" />
             </linearGradient>
           </defs>
 
@@ -151,8 +151,8 @@ export function PatternArcDiagram({
                 y1={170}
                 x2={x}
                 y2={178}
-                stroke={b.testament === "OT" ? "#c7a46b" : "#4f6f52"}
-                strokeOpacity="0.38"
+                stroke={b.testament === "OT" ? "#5948ca" : "#2e6b58"}
+                strokeOpacity="0.42"
                 strokeWidth="1"
               />
             );
@@ -202,7 +202,7 @@ export function PatternArcDiagram({
           {nodes.map((node) => {
             const isHovered = hoveredIdx === node.idx;
             const isOT = node.ref.testament === "OT";
-            const fill = isOT ? "#c7a46b" : "#4f6f52";
+            const fill = isOT ? "#5948ca" : "#2e6b58";
 
             return (
               <g
@@ -232,7 +232,7 @@ export function PatternArcDiagram({
                   cy={172}
                   r={isHovered ? 6 : 4.2}
                   fill={fill}
-                  stroke="#faf7f2"
+                  stroke="#eef2ff"
                   strokeWidth="1.5"
                 />
                 <title>
@@ -264,22 +264,22 @@ export function PatternArcDiagram({
         </svg>
 
         {/* Interactive Passage Readout Bar */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#1b1815]/10 dark:border-white/10 pt-2.5 text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#19223c]/10 dark:border-white/10 pt-2.5 text-xs">
           {activeRef ? (
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[#1b1815] dark:text-[#f4efe6]">
-              <span className="font-mono-tabular font-bold text-[#9a743b] dark:text-[#d4b47b]">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[#19223c] dark:text-[#eef2ff]">
+              <span className="font-mono-tabular font-bold text-[#5948ca] dark:text-[#b7b0ff]">
                 {activeRef.referenceLabel}
               </span>
-              <span className="text-[#6b6257]">·</span>
-              <span className="font-medium text-[#3a5a40] dark:text-[#a3c9a8]">
+              <span className="text-[#596680] dark:text-[#b0bed8]">·</span>
+              <span className="font-medium text-[#2e6b58] dark:text-[#73c2a6]">
                 {activeRef.chronologicalStage}
               </span>
-              <span className="text-[#574f46] dark:text-[#c7bfb4] line-clamp-2 sm:line-clamp-1 max-w-full sm:max-w-md">
+              <span className="text-[#56647e] dark:text-[#ccd4ec] line-clamp-2 sm:line-clamp-1 max-w-full sm:max-w-md">
                 — {locale === "ml" ? activeRef.explanationMl : activeRef.explanationEn}
               </span>
             </div>
           ) : (
-            <span className="text-[#6b6257] dark:text-[#a99f92]">
+            <span className="text-[#596680] dark:text-[#b0bed8]">
               {locale === "ml"
                 ? `ഈ പഠനത്തിൽ ${nodes.length} വേദപുസ്തക ഭാഗങ്ങൾ ബന്ധിപ്പിച്ചിരിക്കുന്നു. ഏതെങ്കിലും പോയിന്റിൽ ക്ലിക്ക് ചെയ്ത് വായിക്കുക.`
                 : `Connecting ${nodes.length} canon nodes across OT & NT. Hover any node to inspect or click to read the chapter.`}
@@ -300,7 +300,7 @@ export function PatternArcDiagram({
                     node.ref.verseStart
                   )
                 }
-                className="inline-flex items-center gap-1 rounded-full border border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2] dark:bg-[#26221d] px-2.5 py-0.5 text-[11px] font-mono-tabular font-semibold text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] hover:text-[#9a743b] dark:hover:text-[#d4b47b] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#19223c]/14 dark:border-white/14 bg-white dark:bg-[#141c31] px-2.5 py-0.5 text-[11px] font-mono-tabular font-semibold text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] hover:text-[#5948ca] dark:hover:border-[#b7b0ff] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
               >
                 <BookOpen className="h-2.5 w-2.5 opacity-70" aria-hidden="true" />
                 <span>{node.ref.referenceLabel}</span>

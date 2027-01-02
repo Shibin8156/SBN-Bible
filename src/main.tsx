@@ -4,6 +4,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { initScriptureServiceWorker } from "./lib/pwa-scripture-cache.ts";
 import { initPWAInstallListener } from "./hooks/usePWAInstall.ts";
 import { tryAutoReloadOnceForStaleChunk } from "./lib/lazy-import.ts";
+import { isGoogleMapsJsQuotaErrorMessage } from "./lib/maps-grounding.ts";
 import "./index.css";
 
 // Automatically recover once if the browser holds stale Vite dep hashes or outdated chunks
@@ -20,7 +21,7 @@ const origError = console.error;
 console.error = (...args: unknown[]) => {
   origError.apply(console, args);
   const msg = args.map((a) => String(a)).join(" ");
-  if (msg.includes("OverQuotaMapError") || msg.includes("QuotaExceededError")) {
+  if (isGoogleMapsJsQuotaErrorMessage(msg)) {
     window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
   }
 };

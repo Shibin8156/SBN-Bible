@@ -121,6 +121,21 @@
     padding-top:calc(64px + clamp(12px,2.5vh,28px))!important;
   }
 }
+@media(max-width:767px){
+  .ark-top {
+    border-bottom:0;
+    min-height:0;
+  }
+  .ark-top > .ark-bar {
+    display:none;
+  }
+  .ark-top[data-active="home"] {
+    margin-bottom:0;
+  }
+  .ark-top[data-active="home"] + main .ark-landing-archive .bible-archive-stage {
+    padding-top:clamp(14px,2.5vh,24px)!important;
+  }
+}
 .ark-bar,.ark-wordmark,.ark-controls,.ark-bar nav,.ark-bar nav button,.ark-heading,
 .ark-heading button,.ark-end,.ark-end button,.ark-filters,.ark-jumps,.ark-tools button {
   display:flex;
@@ -332,6 +347,7 @@
 .ark-launch:nth-child(2) .ark-object {background-position:33.333% center}
 .ark-launch:nth-child(3) .ark-object {background-position:66.667% center}
 .ark-launch:nth-child(4) .ark-object {background-position:100% center}
+.ark-object.ark-object-bible {background:url("../assets/images/ark-tool-bible.webp") center/contain no-repeat}
 .ark-object.ark-object-explore {background:url("../assets/images/ark-tool-explore.webp") center/contain no-repeat}
 .ark-launch strong,.ark-grid strong,.ark-pair strong {display:block;font-size:clamp(1rem,1.3vw,1.22rem);font-weight:600;line-height:1.25}
 .ark-launch small {display:block;color:var(--soft);font-size:.875rem;margin-top:5px}

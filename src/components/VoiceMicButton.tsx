@@ -189,10 +189,10 @@ export function VoiceMicButton({
             : "Record voice with microphone and transcribe"
       }
       aria-label={label}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full border transition-all cursor-pointer disabled:opacity-60 ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border transition-all cursor-pointer disabled:opacity-60 ${
         status === "recording"
           ? "border-rose-500 bg-rose-500/12 text-rose-600 dark:text-rose-400"
-          : "border-[#1b1815]/14 dark:border-white/14 bg-[#faf7f2]/90 dark:bg-[#1c1916] text-[#1b1815] dark:text-[#f4efe6] hover:border-[#9a743b] hover:text-[#9a743b] dark:hover:border-[#d4b47b] dark:hover:text-[#d4b47b]"
+          : "border-[#19223c]/14 dark:border-white/14 bg-[#f6f7fc] dark:bg-[#101931] text-[#19223c] dark:text-[#eef2ff] hover:border-[#5948ca] hover:text-[#5948ca] dark:hover:border-[#b7b0ff] dark:hover:text-[#b7b0ff]"
       } ${compact ? "px-3 py-2 text-xs font-medium" : "px-3.5 py-2.5 text-xs font-semibold"} ${className}`}
     >
       {status === "recording" ? (
@@ -203,7 +203,7 @@ export function VoiceMicButton({
         </>
       ) : status === "transcribing" ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin text-[#9a743b] dark:text-[#d4b47b]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#5948ca] dark:text-[#b7b0ff]" />
           {!compact && <span>{label}</span>}
         </>
       ) : (

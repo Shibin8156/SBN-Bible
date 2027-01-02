@@ -222,12 +222,12 @@ function DotGridIllustration({
   const rows = MOTIF_MATRICES[motif] || MOTIF_MATRICES.scroll_pattern;
 
   return (
-    <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-5 flex flex-col justify-between gap-4">
+    <div className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-5 flex flex-col justify-between gap-4 h-full">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9a743b] dark:text-[#d4b47b]">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5948ca] dark:text-[#b7b0ff]">
           {locale === "ml" ? "പ്രതീകാത്മക ഡോട്ട്-മാട്രിക്സ് പഠനം" : "Symbolic Dot-Matrix Study"}
         </span>
-        <span className="font-mono-tabular text-[10px] text-[#6b6257] dark:text-[#a99f92] uppercase">
+        <span className="font-mono-tabular text-[10px] text-[#596680] dark:text-[#b0bed8] uppercase">
           {translateDotGridMotif(motif, locale)}
         </span>
       </div>
@@ -250,7 +250,7 @@ function DotGridIllustration({
                     cx={cx}
                     cy={cy}
                     r={2.2}
-                    className="fill-[#1b1815]/14 dark:fill-[#f4efe6]/14"
+                    className="fill-[#19223c]/14 dark:fill-[#eef2ff]/14"
                   />
                 );
               }
@@ -261,7 +261,7 @@ function DotGridIllustration({
                     cx={cx}
                     cy={cy}
                     r={4.2}
-                    className="fill-[#574f46] dark:fill-[#c7bfb4]"
+                    className="fill-[#56647e] dark:fill-[#ccd4ec]"
                   />
                 );
               }
@@ -272,7 +272,7 @@ function DotGridIllustration({
                     cx={cx}
                     cy={cy}
                     r={5}
-                    className="fill-[#9a743b] dark:fill-[#d4b47b]"
+                    className="fill-[#5948ca] dark:fill-[#b7b0ff]"
                   />
                 );
               }
@@ -282,7 +282,7 @@ function DotGridIllustration({
                   cx={cx}
                   cy={cy}
                   r={5}
-                  className="fill-[#3a5a40] dark:fill-[#a3c9a8]"
+                  className="fill-[#2e6b58] dark:fill-[#73c2a6]"
                 />
               );
             })
@@ -290,7 +290,7 @@ function DotGridIllustration({
         </svg>
       </div>
 
-      <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed border-t border-[#1b1815]/10 dark:border-white/10 pt-3">
+      <p className="text-xs text-[#56647e] dark:text-[#ccd4ec] leading-relaxed border-t border-[#19223c]/10 dark:border-white/10 pt-3">
         {caption}
       </p>
     </div>
@@ -331,17 +331,17 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           />
         </div>
 
-        <div className="lg:col-span-7 rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-6 flex flex-col justify-between gap-5">
+        <div className="lg:col-span-7 rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#6b6257] dark:text-[#a99f92]">
-              <Layers className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
+              <Layers className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
               <span>
                 {locale === "ml"
                   ? "പഴയനിയമവും പുതിയനിയമവും — താരതമ്യ വിതരണം"
                   : "Old Testament vs. New Testament Distribution"}
               </span>
             </div>
-            <p className="text-xs text-[#574f46] dark:text-[#c7bfb4]">
+            <p className="text-xs text-[#56647e] dark:text-[#ccd4ec]">
               {locale === "ml"
                 ? "ഈ പഠനത്തിൽ പരിശോധിക്കുന്ന പ്രധാന സംഭവങ്ങളുടെയും വേദഭാഗങ്ങളുടെയും അനുപാതം."
                 : "Proportion of primary biblical occurrences, citations, and narrative anchors examined in this study."}
@@ -351,16 +351,16 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                <span className="font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                   {locale === "ml" ? "പഴയനിയമം (OT)" : "Old Testament (OT)"}
                 </span>
-                <span className="font-mono-tabular tabular-nums font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                <span className="font-mono-tabular tabular-nums font-semibold text-[#19223c] dark:text-[#eef2ff]">
                   {visualData.otCount} ({otPercent}%)
                 </span>
               </div>
-              <div className="h-3 w-full rounded-full bg-[#1b1815]/10 dark:bg-white/10 overflow-hidden">
+              <div className="h-2.5 w-full rounded-md bg-[#19223c]/10 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#c7a46b] dark:bg-[#d4b47b] transition-all duration-500"
+                  className="h-full rounded-md bg-[#5948ca] dark:bg-[#b7b0ff] transition-all duration-500"
                   style={{ width: `${Math.max(4, otPercent)}%` }}
                 />
               </div>
@@ -368,16 +368,16 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
 
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-semibold text-[#3a5a40] dark:text-[#a3c9a8]">
+                <span className="font-semibold text-[#2e6b58] dark:text-[#73c2a6]">
                   {locale === "ml" ? "പുതിയനിയമം (NT)" : "New Testament (NT)"}
                 </span>
-                <span className="font-mono-tabular tabular-nums font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                <span className="font-mono-tabular tabular-nums font-semibold text-[#19223c] dark:text-[#eef2ff]">
                   {visualData.ntCount} ({ntPercent}%)
                 </span>
               </div>
-              <div className="h-3 w-full rounded-full bg-[#1b1815]/10 dark:bg-white/10 overflow-hidden">
+              <div className="h-2.5 w-full rounded-md bg-[#19223c]/10 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#4f6f52] dark:bg-[#a3c9a8] transition-all duration-500"
+                  className="h-full rounded-md bg-[#2e6b58] dark:bg-[#73c2a6] transition-all duration-500"
                   style={{ width: `${Math.max(4, ntPercent)}%` }}
                 />
               </div>
@@ -385,9 +385,9 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           </div>
 
           {/* OT -> NT Bridge Diagram Steps */}
-          <div className="space-y-2.5 border-t border-[#1b1815]/10 dark:border-white/10 pt-4">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#6b6257] dark:text-[#a99f92]">
-              <GitBranch className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+          <div className="space-y-2.5 border-t border-[#19223c]/10 dark:border-white/10 pt-4">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#596680] dark:text-[#b0bed8]">
+              <GitBranch className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
               <span>
                 {locale === "ml"
                   ? "പഴയനിയമം ↔ പുതിയനിയമം ബന്ധം"
@@ -395,7 +395,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div className="divide-y divide-[#19223c]/8 dark:divide-white/8 border-t border-[#19223c]/8 dark:border-white/8">
               {visualData.diagramSteps.map((step, i) => {
                 const evMeta =
                   EVIDENCE_CLASS_META[step.evidenceClass as EvidenceClass] ||
@@ -403,10 +403,10 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                 return (
                   <div
                     key={i}
-                    className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/90 dark:bg-[#1c1916] px-4 py-2.5 space-y-1"
+                    className="py-2.5 space-y-1"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6b6257] dark:text-[#a99f92]">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#596680] dark:text-[#b0bed8]">
                         {step.stage}
                       </span>
                       <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${evMeta.textColorClass}`}>
@@ -419,11 +419,11 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                      <span className="font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                         {step.otAnchor}
                       </span>
-                      <span className="text-[#6b6257]">→ {step.bridgeLabel} →</span>
-                      <span className="font-semibold text-[#3a5a40] dark:text-[#a3c9a8]">
+                      <span className="text-[#596680] dark:text-[#b0bed8]">→ {step.bridgeLabel} →</span>
+                      <span className="font-semibold text-[#2e6b58] dark:text-[#73c2a6]">
                         {step.ntAnchor}
                       </span>
                     </div>
@@ -437,14 +437,14 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
 
       {/* Row 2: Interactive Biblical Pattern Timeline */}
       {visualData.timelineNodes.length > 0 && (
-        <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-6 space-y-4">
+        <div className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#574f46] dark:text-[#c7bfb4]">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
               {locale === "ml"
                 ? "കാലഗണനാ ബന്ധരേഖ (ക്ലിക്ക് ചെയ്ത് പരിശോധിക്കുക)"
                 : "Interactive Chronological Connection Timeline"}
             </h3>
-            <span className="text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+            <span className="text-[11px] text-[#596680] dark:text-[#b0bed8]">
               {locale === "ml"
                 ? "ഓരോ ഘട്ടവും തിരഞ്ഞെടുത്ത് വേദഭാഗം തുറക്കാം"
                 : "Select any node to inspect historical stage & open passage"}
@@ -460,30 +460,30 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                   key={`${node.reference}-${idx}`}
                   type="button"
                   onClick={() => setSelectedTimelineIdx(idx)}
-                  className={`min-w-[150px] sm:min-w-[165px] max-w-[205px] shrink-0 rounded-2xl border p-3.5 text-left transition-all cursor-pointer space-y-1 ${
+                  className={`min-w-[150px] sm:min-w-[165px] max-w-[205px] shrink-0 rounded-xl border p-3.5 text-left transition-all cursor-pointer space-y-1 ${
                     isSelected
-                      ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#1c1916] shadow-sm"
-                      : "border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/65 dark:bg-[#1c1916]/60 hover:border-[#9a743b]/55"
+                      ? "border-[#5948ca] dark:border-[#b7b0ff] bg-[#eeecff] dark:bg-[#1e2647] shadow-xs"
+                      : "border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#141c31] hover:border-[#5948ca]/45 dark:hover:border-[#b7b0ff]/45"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span
                       className={`font-mono-tabular text-[10px] font-bold ${
                         isOT
-                          ? "text-[#9a743b] dark:text-[#d4b47b]"
-                          : "text-[#3a5a40] dark:text-[#a3c9a8]"
+                          ? "text-[#5948ca] dark:text-[#b7b0ff]"
+                          : "text-[#2e6b58] dark:text-[#73c2a6]"
                       }`}
                     >
                       {translateTestamentScope(node.testament, locale)} · {node.era}
                     </span>
-                    <span className="font-mono-tabular text-[10px] text-[#6b6257]">
+                    <span className="font-mono-tabular text-[10px] text-[#596680] dark:text-[#b0bed8]">
                       #{idx + 1}
                     </span>
                   </div>
-                  <p className="text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6] line-clamp-1">
+                  <p className="text-xs font-semibold text-[#19223c] dark:text-[#eef2ff] line-clamp-1">
                     {node.label}
                   </p>
-                  <p className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+                  <p className="font-mono-tabular text-[11px] text-[#596680] dark:text-[#b0bed8]">
                     {node.reference}
                   </p>
                 </button>
@@ -492,15 +492,15 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           </div>
 
           {activeTimelineNode && (
-            <div className="rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2] dark:bg-[#1c1916] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="font-mono-tabular text-xs font-semibold text-[#9a743b] dark:text-[#d4b47b]">
+                <p className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff]">
                   {activeTimelineNode.reference} · {activeTimelineNode.era}
                 </p>
-                <p className="text-sm font-semibold text-[#1b1815] dark:text-[#f4efe6]">
+                <p className="text-sm font-semibold text-[#19223c] dark:text-[#eef2ff]">
                   {activeTimelineNode.label}
                 </p>
-                <p className="text-xs sm:text-sm text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                   {activeTimelineNode.note}
                 </p>
               </div>
@@ -513,7 +513,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                     activeTimelineNode.verse
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#1b1815] dark:bg-[#f3efe8] px-4 py-2 text-xs font-semibold text-[#f3efe8] dark:text-[#1b1815] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity self-start sm:self-center"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#19223c] dark:bg-[#eef2ff] px-4 py-2 text-xs font-semibold text-[#eef2ff] dark:text-[#19223c] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity self-start sm:self-center"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>{locale === "ml" ? "ബൈബിളിൽ തുറക്കുക" : "Open in Reader"}</span>
@@ -525,17 +525,17 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
 
       {/* Row 3: Optional Geographical Reference Mini-Map */}
       {mapPins.length > 0 && activePin && (
-        <div className="rounded-[24px] border border-[#1b1815]/10 dark:border-white/10 bg-[#eae3d7]/70 dark:bg-[#26221d]/75 p-4 sm:p-6 space-y-4">
+        <div className="rounded-2xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#574f46] dark:text-[#c7bfb4]">
-              <Compass className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#596680] dark:text-[#b0bed8]">
+              <Compass className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
               <span>
                 {locale === "ml"
                   ? "വേദപുസ്തക ഭൂമിശാസ്ത്ര സ്ഥാനങ്ങൾ"
                   : "Biblical Geography Reference Map"}
               </span>
             </div>
-            <span className="font-mono-tabular text-[11px] text-[#6b6257] dark:text-[#a99f92]">
+            <span className="font-mono-tabular text-[11px] text-[#596680] dark:text-[#b0bed8]">
               {locale === "ml"
                 ? "പ്രാചീന കിഴക്കൻ & മെഡിറ്ററേനിയൻ ഭൂമിശാസ്ത്ര സ്ഥാനങ്ങൾ"
                 : "Ancient Near East & Mediterranean Coordinates"}
@@ -543,7 +543,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
           </div>
 
           <div className="grid gap-4 lg:grid-cols-12 items-center">
-            <div className="lg:col-span-7 rounded-2xl border border-[#1b1815]/10 dark:border-white/10 bg-[#f3efe8] dark:bg-[#161310] p-2 overflow-hidden">
+            <div className="lg:col-span-7 rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#141c31] p-2 overflow-hidden">
               <svg viewBox="0 0 400 210" className="w-full h-auto">
                 {/* Coordinate Grid */}
                 {[50, 95, 140, 185].map((y) => (
@@ -554,7 +554,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                     x2="380"
                     y2={y}
                     stroke="currentColor"
-                    className="text-[#1b1815]/10 dark:text-[#f4efe6]/10"
+                    className="text-[#19223c]/10 dark:text-[#eef2ff]/10"
                     strokeDasharray="3 4"
                   />
                 ))}
@@ -566,7 +566,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                     x2={x}
                     y2="195"
                     stroke="currentColor"
-                    className="text-[#1b1815]/10 dark:text-[#f4efe6]/10"
+                    className="text-[#19223c]/10 dark:text-[#eef2ff]/10"
                     strokeDasharray="3 4"
                   />
                 ))}
@@ -574,25 +574,25 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                 {/* Stylized Mediterranean & Red Sea / Euphrates Coastlines */}
                 <path
                   d="M 20 95 L 115 95 L 145 120 L 175 110 L 195 75 L 180 35 L 20 35 Z"
-                  className="fill-[#4f6f52]/14 dark:fill-[#a3c9a8]/10 stroke-[#4f6f52]/38"
+                  className="fill-[#2e6b58]/14 dark:fill-[#73c2a6]/12 stroke-[#2e6b58]/40"
                   strokeWidth="1"
                 />
                 <path
                   d="M 162 128 L 195 190"
                   fill="none"
-                  className="stroke-[#4f6f52]/40"
+                  className="stroke-[#2e6b58]/45"
                   strokeWidth="2.5"
                 />
                 <path
                   d="M 215 68 L 210 142"
                   fill="none"
-                  className="stroke-[#4f6f52]/45"
+                  className="stroke-[#2e6b58]/50"
                   strokeWidth="1.8"
                 />
                 <path
                   d="M 265 40 Q 315 80 355 135"
                   fill="none"
-                  className="stroke-[#4f6f52]/35"
+                  className="stroke-[#2e6b58]/40"
                   strokeWidth="1.6"
                   strokeDasharray="4 3"
                 />
@@ -612,7 +612,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                           cx={pt.x}
                           cy={pt.y}
                           r={12}
-                          className="fill-[#9a743b]/22 dark:fill-[#d4b47b]/25"
+                          className="fill-[#5948ca]/22 dark:fill-[#b7b0ff]/25"
                         />
                       )}
                       <circle
@@ -621,8 +621,8 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                         r={active ? 6 : 4.5}
                         className={
                           active
-                            ? "fill-[#1b1815] dark:fill-[#f3efe8]"
-                            : "fill-[#9a743b] dark:fill-[#d4b47b]"
+                            ? "fill-[#19223c] dark:fill-[#eef2ff]"
+                            : "fill-[#5948ca] dark:fill-[#b7b0ff]"
                         }
                       />
                       <text
@@ -631,7 +631,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                         textAnchor="middle"
                         fontSize="10"
                         fontWeight={active ? "700" : "500"}
-                        className="fill-[#1b1815] dark:fill-[#f4efe6]"
+                        className="fill-[#19223c] dark:fill-[#eef2ff]"
                       >
                         {pin.name}
                       </text>
@@ -641,7 +641,7 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
               </svg>
             </div>
 
-            <div className="lg:col-span-5 space-y-2.5">
+            <div className="lg:col-span-5 space-y-2">
               {mapPins.map((pin, idx) => {
                 const active = idx === selectedPinIdx;
                 return (
@@ -649,22 +649,22 @@ export function PatternVisuals({ visualData, locale, onOpenBibleRef }: PatternVi
                     key={pin.name}
                     type="button"
                     onClick={() => setSelectedPinIdx(idx)}
-                    className={`w-full rounded-2xl border p-3.5 text-left cursor-pointer transition-colors space-y-1 ${
+                    className={`w-full rounded-xl border p-3.5 text-left cursor-pointer transition-colors space-y-1 ${
                       active
-                        ? "border-[#9a743b] dark:border-[#d4b47b] bg-[#faf7f2] dark:bg-[#1c1916]"
-                        : "border-[#1b1815]/10 dark:border-white/10 bg-[#faf7f2]/75 dark:bg-[#1c1916]/60 hover:border-[#9a743b]/45"
+                        ? "border-[#5948ca] dark:border-[#b7b0ff] bg-[#eeecff] dark:bg-[#1e2647]"
+                        : "border-[#19223c]/10 dark:border-white/10 bg-white dark:bg-[#141c31] hover:border-[#5948ca]/45 dark:hover:border-[#b7b0ff]/45"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1b1815] dark:text-[#f4efe6]">
-                        <MapPin className="h-3.5 w-3.5 text-[#9a743b] dark:text-[#d4b47b]" />
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#19223c] dark:text-[#eef2ff]">
+                        <MapPin className="h-3.5 w-3.5 text-[#5948ca] dark:text-[#b7b0ff]" />
                         <span>{pin.name}</span>
                       </span>
-                      <span className="font-mono-tabular text-[11px] text-[#9a743b] dark:text-[#d4b47b]">
+                      <span className="font-mono-tabular text-[11px] text-[#5948ca] dark:text-[#b7b0ff]">
                         {pin.reference}
                       </span>
                     </div>
-                    <p className="text-xs text-[#574f46] dark:text-[#c7bfb4] leading-relaxed">
+                    <p className="text-xs text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                       {pin.significance}
                     </p>
                   </button>

@@ -5,7 +5,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Languages, Moon, Sun } from "lucide-react";
+import { Languages, Moon, Sun, X } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
 import type { ReturnPassageContext } from "./types/measurements";
 import { UI_COPY } from "./data/i18n";
@@ -560,8 +560,8 @@ export default function App() {
       )}
 
       {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3">
+          <span className="text-center">
             Google Maps Platform quota reached. If you are the app owner, visit{" "}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
@@ -573,6 +573,14 @@ export default function App() {
             </a>{" "}
             for instructions to update your account.
           </span>
+          <button
+            type="button"
+            onClick={() => setMapsQuotaExceeded(false)}
+            aria-label="Dismiss notice"
+            className="shrink-0 rounded-full p-1 text-amber-800 hover:bg-amber-200/70 transition-colors cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
