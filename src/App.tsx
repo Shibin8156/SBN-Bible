@@ -229,7 +229,7 @@ export default function App() {
   );
 
   // Explore & Atlas cross-linked profile state
-  const [exploreSection, setExploreSection] = useState<ExploreSection>("books");
+  const [exploreSection, setExploreSection] = useState<ExploreSection>("search");
   const [exploreVerseKey, setExploreVerseKey] = useState<string | undefined>(undefined);
   const [exploreCharId, setExploreCharId] = useState<string>("samaritan-woman");
   const [explorePlaceId, setExplorePlaceId] = useState<string>("sychar");
@@ -986,6 +986,7 @@ export default function App() {
                   }}
                   onOpenStudy={(ref) => handleOpenStudy(ref)}
                   onNavigateTab={(tab) => {
+                    if (tab === "explore") setExploreSection("search");
                     if (tab === "songs") {
                       setSongsHomeNonce((n) => n + 1);
                     }
@@ -1058,7 +1059,7 @@ export default function App() {
               )}
 
               {activeTab === "explore" && (
-                <ExploreView
+                <ExploreView onTool={setActiveTab}
                   locale={locale}
                   activeSection={exploreSection}
                   onChangeSection={setExploreSection}

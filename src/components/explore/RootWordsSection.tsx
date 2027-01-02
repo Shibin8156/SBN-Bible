@@ -1,3 +1,4 @@
+import {StudyNote} from './StudyNote'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -433,6 +434,7 @@ export function RootWordsSection({
           ref={detailRef}
           className="lg:col-span-8 surface-panel rounded-2xl p-5 sm:p-8 scroll-mt-24"
         >
+          {activeWord && <StudyNote id={'word:'+activeWord.verseKey+':'+activeWord.wordPosition} ml={isMl}/>}
           {!activeWord ? (
             <div className="py-14 text-center space-y-2">
               <p className="font-display text-xl font-bold text-[#19223c] dark:text-[#eef2ff]">

@@ -1,3 +1,4 @@
+import {StudyNote} from '../explore/StudyNote'
 import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "../../types/bible";
 import type { EvidenceClass, PatternStudy } from "../../types/patterns";
@@ -202,6 +203,7 @@ export function PatternStudyDetail({
       </nav>
 
       {/* 1. TOPIC INTRODUCTION */}
+      <StudyNote id={'pattern:'+study.id} ml={isMl}/>
       <section id="sec-intro" className="surface-panel rounded-2xl p-5 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#19223c]/10 dark:border-white/10 pb-4">
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">

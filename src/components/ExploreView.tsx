@@ -1,3 +1,6 @@
+import {StudyNote} from './explore/StudyNote'
+import {type ReactNode} from 'react'
+import {Discovery, type Entry} from './explore/Discovery'
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ExploreSection, Locale } from "../types/bible";
@@ -102,7 +105,21 @@ import {
   translateOriginalNameDisplay,
 } from "../lib/explore-i18n";
 
+function Directory({children,ml,version}:{children:ReactNode,ml:boolean,version:string}){
+ const ref=useRef<HTMLDialogElement>(null)
+ const [small,setSmall]=useState(()=>window.innerWidth<1024)
+ useEffect(()=>{
+   const media=window.matchMedia('(max-width:1023px)')
+   const resize=()=>setSmall(media.matches)
+   media.addEventListener('change',resize)
+   return ()=>media.removeEventListener('change',resize)
+ },[])
+ if(!small)return <>{children}</>
+ return <><button className="ds-browse" onClick={()=>ref.current?.showModal()}><Search size={18}/>{ml?'തിരയുക, ഫിൽട്ടർ ചെയ്യുക':'Browse & filter'} · {version}</button>
+ <dialog ref={ref} className="ds-sheet"><button className="ds-browse" onClick={()=>ref.current?.close()}><X size={18}/>{ml?'അടയ്ക്കുക':'Close'}</button>{children}</dialog></>
+}
 interface Props {
+  onTool:(t:'measurements'|'sanctuary3d')=>void;
   locale: Locale;
   activeSection: ExploreSection;
   onChangeSection: (s: ExploreSection) => void;
@@ -117,7 +134,7 @@ interface Props {
   onOpenAtlasPlace?: (placeId: string) => void;
 }
 
-export function ExploreView({
+export function ExploreView({ onTool,
   locale,
   activeSection,
   onChangeSection,
@@ -230,6 +247,7 @@ export function ExploreView({
 
   const scrollToMobileProfile = (ref: { current: HTMLElement | null }) => {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      document.querySelector<HTMLDialogElement>("dialog.ds-sheet[open]")?.close()
       window.setTimeout(() => {
         ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 60);
@@ -310,31 +328,31 @@ export function ExploreView({
     });
   }, [placeSearch, placeRegionFilter]);
 
-  // Encyclopedia & Archive Search (Full 66-book Bible verses are searched live in BibleVerseSearchPanel)
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (q.length < 2) return null;
-
-    const bookMatches = CANON_66.filter(
-      (b) => b.nameEn.toLowerCase().includes(q) || b.nameMl.includes(searchQuery.trim())
-    );
-    const charMatches = CHARACTERS_DATA.filter(
-      (c) => c.nameEn.toLowerCase().includes(q) || c.nameMl.includes(searchQuery.trim())
-    );
-    const placeMatches = PLACES_DATA.filter(
-      (p) =>
-        p.ancientNameEn.toLowerCase().includes(q) ||
-        p.ancientNameMl.includes(searchQuery.trim()) ||
-        p.modernName.toLowerCase().includes(q)
-    );
-
-    return {
-      books: bookMatches,
-      characters: charMatches,
-      places: placeMatches,
-    };
-  }, [searchQuery]);
-
+  const [wordRef,setWordRef]=useState(initialVerseKey)
+  function navigate(e:Entry){
+    switch(e.section){
+      case 'books': setSelectedBookId(e.id);setBookSearch('');setBookTestamentFilter('ALL');setBookCategoryFilter('ALL');break
+      case 'characters': setSelectedCharId(e.id);setCharSearch('');setCharTestamentFilter('ALL');break
+      case 'places': setSelectedPlaceId(e.id);setPlaceSearch('');setPlaceRegionFilter('all');break
+      case 'topics': setTopicSearch('');setTopicKindFilter('ALL');break
+      case 'timeline': setTimelinePeriod('all');break
+      case 'languages': setWordRef(e.refs[0]);break
+      case 'crossrefs': setXrefFilterKey(e.refs[0]);break
+      case 'visuals': setLightboxPlateId(e.id);setLightboxZoom(1);break
+    }
+    onChangeSection(e.section)
+    window.scrollTo({top:0})
+    if(e.section==='topics'||e.section==='timeline'){
+      const target='entry-'+e.id
+      let attempts=0
+      const reveal=()=>{
+        const el=document.getElementById(target)
+        if(el) el.scrollIntoView({block:'center'})
+        else if(++attempts<90) requestAnimationFrame(reveal)
+      }
+      requestAnimationFrame(reveal)
+    }
+  }
   const filteredXrefs = useMemo(() => {
     if (xrefFilterKey === "ALL") return CROSS_REFERENCES_DATA;
     const matches = CROSS_REFERENCES_DATA.filter((x) => x.fromVerseKey === xrefFilterKey);
@@ -343,18 +361,21 @@ export function ExploreView({
 
   return (
     <div className="ark-home atlas mx-auto max-w-[1360px] px-3 sm:px-5 lg:px-6 pt-4 pb-28 space-y-5 sm:space-y-6">
-      <ExploreHeroShowcase
-        locale={locale}
-        title={copy.title}
-        sectionTabs={sectionTabs}
-        activeSection={activeSection}
-        onChangeSection={onChangeSection}
-        onJumpToWorkspace={jumpToWorkspace}
-        onSurpriseBook={handleSurpriseBook}
-        counts={archiveCounts}
-      />
+      <Discovery ml={locale==='ml'} section={activeSection} tabs={sectionTabs} change={onChangeSection} open={navigate} tool={onTool} query={searchQuery} read={openVerseKeyRef} study={onOpenStudyMentor}
+        current={activeSection==='books'?'books:'+selectedBookId:activeSection==='characters'?'characters:'+selectedCharId:activeSection==='places'?'places:'+selectedPlaceId:''}>
+        {activeSection==='search'&&<BibleVerseSearchPanel discovery locale={locale} query={searchQuery} onQueryChange={setSearchQuery} onOpenBibleRef={onOpenBibleRef} onOpenStudyMentor={onOpenStudyMentor}/>}
+      </Discovery>
 
-      <div id="explore-workspace-panel" ref={workspaceRef} className="scroll-mt-20">
+      <div data-section={activeSection} id="explore-workspace-panel" ref={workspaceRef} className="scroll-mt-20">
+      {['books','characters','places'].includes(activeSection)&&<div className="profile-tools">
+        <div>{(locale==='ml'?['വിവരണം','വിശദാംശങ്ങൾ','വാക്യങ്ങൾ']:['Overview','Details','Scripture']).map((label,i)=>
+          <button key={label} onClick={()=>{
+            const card=workspaceRef.current?.querySelector('article')
+            const dest=i===0?card:i===1?card?.querySelector('h3'):card?.querySelector('[data-passage]')
+            dest?.scrollIntoView({block:'center',behavior:reducedMotion?'instant':'smooth'})
+          }}>{label}</button>)}</div>
+        <StudyNote ml={locale==='ml'} id={activeSection+':'+(activeSection==='books'?selectedBookId:activeSection==='characters'?selectedCharId:selectedPlaceId)}/>
+      </div>}
       <AnimatePresence mode="wait">
         <motion.div
           key={activeSection}
@@ -372,7 +393,7 @@ export function ExploreView({
           {activeSection === "books" && (
             <div className="grid gap-5 lg:gap-6 lg:grid-cols-12 items-start">
               {/* Unified 66-Book Archive Sidebar */}
-              <aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+              <Directory ml={locale==="ml"} version={`${filteredChars.length} ${locale==='ml'?'പേർ':'people'}`}><aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
                 <DirectoryTools ml={locale==="ml"} label={locale === "ml" ? "പുസ്തകങ്ങൾ" : "Canon"} ids={filteredBooks.map(b=>b.bookId)} current={selectedBookId} reset={()=>{setBookSearch("");setBookTestamentFilter("ALL");setBookCategoryFilter("ALL")}} select={id=>{setSelectedBookId(id);scrollToMobileProfile(bookProfileRef)}} />
                 <div className="flex items-baseline justify-between gap-2 px-0.5">
                   <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#596680] dark:text-[#b0bed8]">
@@ -534,7 +555,7 @@ export function ExploreView({
                     })
                   )}
                 </div>
-              </aside>
+              </aside></Directory>
 
               {(() => {
                 const bookPlate = getBookVisualPlate(
@@ -946,7 +967,7 @@ export function ExploreView({
                           </span>
                           {activeBookEnc.keyVerses.map((vk) => (
                             <button
-                              key={vk}
+                              data-passage="" key={vk}
                               type="button"
                               onClick={() => openVerseKeyRef(vk)}
                               className="font-mono-tabular font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
@@ -977,7 +998,7 @@ export function ExploreView({
           {activeSection === "characters" && (
             <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
               {/* Character Directory Sidebar */}
-              <aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+              <Directory ml={locale==="ml"} version={`${filteredPlaces.length} ${locale==='ml'?'സ്ഥലങ്ങൾ':'places'}`}><aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
                 <DirectoryTools ml={locale==="ml"} label={copy.tabs.characters} ids={filteredChars.map(c=>c.id)} current={selectedCharId} reset={()=>{setCharSearch("");setCharTestamentFilter("ALL")}} select={id=>{setSelectedCharId(id);scrollToMobileProfile(charProfileRef)}} />
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
@@ -1056,7 +1077,7 @@ export function ExploreView({
                     );
                   })}
                 </div>
-              </aside>
+              </aside></Directory>
 
               {/* Character Profile Dossier */}
               <article
@@ -1251,7 +1272,7 @@ export function ExploreView({
                       <div className="flex flex-wrap gap-2.5 pt-1">
                         {activeChar.keyRefs.map((vk) => (
                           <button
-                            key={vk}
+                            data-passage="" key={vk}
                             type="button"
                             onClick={() => openVerseKeyRef(vk)}
                             className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
@@ -1360,7 +1381,7 @@ export function ExploreView({
           {activeSection === "places" && (
             <div className="grid gap-6 lg:gap-8 lg:grid-cols-12 items-start">
               {/* Place Directory Sidebar */}
-              <aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
+              <Directory ml={locale==="ml"} version={`${filteredBooks.length} ${locale==='ml'?'പുസ്തകങ്ങൾ':'books'}`}><aside className="lg:col-span-4 surface-panel rounded-2xl p-3.5 sm:p-4 space-y-3 lg:sticky lg:top-24 shadow-sm">
                 <DirectoryTools ml={locale==="ml"} label={copy.tabs.places} ids={filteredPlaces.map(p=>p.id)} current={selectedPlaceId} reset={()=>{setPlaceSearch("");setPlaceRegionFilter("all")}} select={id=>{setSelectedPlaceId(id);scrollToMobileProfile(placeProfileRef)}} />
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#596680] dark:text-[#b0bed8]" />
@@ -1440,7 +1461,7 @@ export function ExploreView({
                     );
                   })}
                 </div>
-              </aside>
+              </aside></Directory>
 
               {/* Place Profile Dossier */}
               <article
@@ -1650,7 +1671,7 @@ export function ExploreView({
                       </span>
                       {activePlace.keyVerses.map((vk) => (
                         <button
-                          key={vk}
+                          data-passage="" key={vk}
                           type="button"
                           onClick={() => openVerseKeyRef(vk)}
                           className="font-mono-tabular text-xs font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
@@ -1690,7 +1711,7 @@ export function ExploreView({
           {activeSection === "languages" && (
             <RootWordsSection
               locale={locale}
-              initialVerseKey={initialVerseKey}
+              initialVerseKey={wordRef}
               onOpenVerseKey={openVerseKeyRef}
             />
           )}
@@ -1725,7 +1746,7 @@ export function ExploreView({
                         : `All Anchors (${CROSS_REFERENCES_DATA.length})`}
                     </option>
                     {Array.from(new Set(CROSS_REFERENCES_DATA.map((x) => x.fromVerseKey))).map((vk) => (
-                      <option key={vk} value={vk}>
+                      <option data-passage="" key={vk} value={vk}>
                         {locale === "ml"
                           ? `ആധാരം: ${formatLocalizedVerseKey(vk, locale)}`
                           : `Anchor: ${vk}`}
@@ -1800,6 +1821,7 @@ export function ExploreView({
                       transition={cardMotion.transition}
                       className="surface-panel rounded-2xl p-5 space-y-2 shadow-sm"
                     >
+                      <StudyNote id={'xref:'+xr.id} ml={locale==='ml'}/>
                       <div className="flex items-baseline justify-between gap-2">
                         <motion.button
                           type="button"
@@ -1974,7 +1996,7 @@ export function ExploreView({
                     const evPlate = TIMELINE_PLATE_MAP[ev.id];
                     return (
                       <article
-                        key={ev.id}
+                        id={'entry-'+ev.id} key={ev.id}
                         className="surface-panel rounded-2xl overflow-hidden shadow-sm grid sm:grid-cols-12 items-stretch"
                       >
                         {evPlate && (
@@ -2009,7 +2031,7 @@ export function ExploreView({
                             </h2>
                             <p className="text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed max-w-prose">
                               {locale === "ml" ? ev.descriptionMl : ev.descriptionEn}
-                            </p>
+                            </p><StudyNote ml={locale==='ml'} id={'event:'+ev.id}/>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
@@ -2018,7 +2040,7 @@ export function ExploreView({
                             </span>
                             {ev.verseRefs.map((vk) => (
                               <button
-                                key={vk}
+                                data-passage="" key={vk}
                                 type="button"
                                 onClick={() => openVerseKeyRef(vk)}
                                 className="font-mono-tabular font-semibold text-[#5948ca] dark:text-[#b7b0ff] hover:underline cursor-pointer"
@@ -2146,7 +2168,7 @@ export function ExploreView({
                       const topicPlate = TOPIC_PLATE_MAP[item.id] ?? EXPLORE_FEATURE_PLATES.archiveHero;
                       return (
                         <article
-                          key={item.id}
+                          id={'entry-'+item.id} key={item.id}
                           className="surface-panel rounded-2xl overflow-hidden shadow-sm flex flex-col"
                         >
                           <div className="relative h-40 sm:h-44 overflow-hidden border-b border-[#19223c]/10 dark:border-white/10">
@@ -2186,7 +2208,7 @@ export function ExploreView({
                               </p>
                               <p className="text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                                 {locale === "ml" ? item.summaryMl : item.summaryEn}
-                              </p>
+                              </p><StudyNote ml={locale==='ml'} id={'topic:'+item.id}/>
                               <p className="text-xs text-[#596680] dark:text-[#b0bed8] border-t border-[#19223c]/10 dark:border-white/10 pt-2.5">
                                 <strong className="text-[#19223c] dark:text-[#eef2ff]">
                                   {locale === "ml"
@@ -2201,7 +2223,7 @@ export function ExploreView({
                               <div className="flex flex-wrap gap-2">
                                 {item.keyVerses.map((vk) => (
                                   <button
-                                    key={vk}
+                                    data-passage="" key={vk}
                                     type="button"
                                     onClick={() => openVerseKeyRef(vk)}
                                     className="font-mono-tabular text-xs font-semibold text-[#56647e] dark:text-[#ccd4ec] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] hover:underline cursor-pointer"
@@ -2279,7 +2301,7 @@ export function ExploreView({
                         </h2>
                         <p className="text-sm text-[#56647e] dark:text-[#ccd4ec] leading-relaxed">
                           {locale === "ml" ? plate.captionMl : plate.captionEn}
-                        </p>
+                        </p><StudyNote ml={locale==='ml'} id={'image:'+plate.id}/>
                       </div>
                       <div className="border-t border-[#19223c]/10 dark:border-white/10 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#596680] dark:text-[#b0bed8]">
                         <span className="flex-1 min-w-[180px]">
@@ -2424,6 +2446,9 @@ export function ExploreView({
           {/* 8. SCRIPTURE QUIZZES */}
           {activeSection === "quizzes" && (
             <div className="space-y-5 max-w-4xl">
+              <div className="quiz-score"><strong aria-live="polite">{QUIZZES_DATA.filter(q=>quizAnswers[q.id]===q.correctIndex).length} {locale==='ml'?'ശരി':'correct'} · {Object.keys(quizAnswers).length}/{QUIZZES_DATA.length} {locale==='ml'?'ഉത്തരങ്ങൾ':'answered'}</strong>
+              <progress max={QUIZZES_DATA.length} value={Object.keys(quizAnswers).length}/>
+              <button disabled={!Object.keys(quizAnswers).length} onClick={()=>setQuizAnswers({})}>{locale==='ml'?'വീണ്ടും ശ്രമിക്കുക':'Try again'}</button></div>
               {QUIZZES_DATA.map((q, idx) => {
                 const chosen = quizAnswers[q.id];
                 const isCorrect = chosen === q.correctIndex;
@@ -2507,94 +2532,6 @@ export function ExploreView({
           )}
 
           {/* 9. BILINGUAL + MANGLISH GLOBAL SEARCH */}
-          {activeSection === "search" && (
-            <div className="grid gap-8 lg:grid-cols-12 items-start">
-              <section className="lg:col-span-7 space-y-3">
-                <BibleVerseSearchPanel
-                  locale={locale}
-                  query={searchQuery}
-                  onQueryChange={setSearchQuery}
-                  onOpenBibleRef={onOpenBibleRef}
-                  onOpenStudyMentor={onOpenStudyMentor}
-                />
-              </section>
-
-              <section className="lg:col-span-5 surface-panel rounded-2xl p-5 space-y-3.5 shadow-sm">
-                <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#596680] dark:text-[#b0bed8]">
-                  {locale === "ml" ? "പുസ്തകങ്ങളും പ്രൊഫൈലുകളും" : "Encyclopedia & Archive Matches"}
-                </h2>
-                {!searchResults ||
-                (searchResults.books.length === 0 &&
-                  searchResults.characters.length === 0 &&
-                  searchResults.places.length === 0) ? (
-                  <p className="text-xs text-[#596680] dark:text-[#b0bed8] leading-relaxed">
-                    {searchQuery.trim().length < 2
-                      ? locale === "ml"
-                        ? "പുസ്തകങ്ങൾ, വ്യക്തികൾ, സ്ഥലങ്ങൾ എന്നിവയും ഇവിടെ കാണാം."
-                        : "Books, biblical figures, and historic places matching your query will appear here."
-                      : locale === "ml"
-                        ? "സമാനമായ പുസ്തകങ്ങളോ വ്യക്തികളോ കണ്ടെത്തിയില്ല."
-                        : "No matching book, character, or place profiles."}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {searchResults.books.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => onOpenBibleRef(b.slug, 1)}
-                        className="block w-full rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
-                      >
-                        <span className="text-xs font-medium text-[#5948ca] dark:text-[#b7b0ff]">
-                          {locale === "ml" ? "പുസ്തകം · " : "Book · "}
-                        </span>
-                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
-                          {locale === "ml" ? b.nameMl : b.nameEn}
-                        </strong>
-                      </button>
-                    ))}
-                    {searchResults.characters.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedCharId(c.id);
-                          onChangeSection("characters");
-                        }}
-                        className="block w-full rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
-                      >
-                        <span className="text-xs font-medium text-[#5948ca] dark:text-[#b7b0ff]">
-                          {locale === "ml" ? "വ്യക്തി · " : "Character · "}
-                        </span>
-                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
-                          {locale === "ml" ? c.nameMl : c.nameEn}
-                        </strong>
-                      </button>
-                    ))}
-                    {searchResults.places.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedPlaceId(p.id);
-                          onChangeSection("places");
-                        }}
-                        className="block w-full rounded-xl border border-[#19223c]/10 dark:border-white/10 bg-[#f6f7fc] dark:bg-[#101931] p-3.5 text-left text-sm hover:border-[#5948ca] dark:hover:border-[#b7b0ff] cursor-pointer transition-colors"
-                      >
-                        <span className="text-xs font-medium text-[#2e6b58] dark:text-[#73c2a6]">
-                          {locale === "ml" ? "സ്ഥലം · " : "Place · "}
-                        </span>
-                        <strong className="text-[#19223c] dark:text-[#eef2ff]">
-                          {locale === "ml" ? p.ancientNameMl : p.ancientNameEn}
-                        </strong>{" "}
-                        <span className="text-[#596680] dark:text-[#b0bed8]">({p.modernName})</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
         </motion.div>
       </AnimatePresence>
       </div>

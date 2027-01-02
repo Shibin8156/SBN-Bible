@@ -1,3 +1,4 @@
+import {VoiceMicButton} from './VoiceMicButton'
 import { useEffect, useRef, useState, type UIEvent } from "react";
 import { BookOpen, GraduationCap, Loader2, Search, X } from "lucide-react";
 import type { Locale } from "../types/bible";
@@ -20,6 +21,7 @@ interface BibleVerseSearchPanelProps {
   onQueryChange: (next: string) => void;
   onOpenBibleRef: (bookSlug: string, chapter: number, verse?: number) => void;
   onOpenStudyMentor?: (verseKey: string) => void;
+  discovery?: boolean;
   compact?: boolean;
   autoFocus?: boolean;
 }
@@ -38,6 +40,7 @@ export function BibleVerseSearchPanel({
   onQueryChange,
   onOpenBibleRef,
   onOpenStudyMentor,
+  discovery=false,
   compact = false,
   autoFocus = false,
 }: BibleVerseSearchPanelProps) {
@@ -151,7 +154,7 @@ export function BibleVerseSearchPanel({
               data-testid="bible-verse-search-input"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={
+              placeholder={discovery ? (isMl?"ആളുകൾ, സ്ഥലങ്ങൾ, വിഷയങ്ങൾ, വാക്യങ്ങൾ":"Search people, places, topics or Bible verses") : 
                 isMl
                   ? "വാക്ക്, മംഗ്ലീഷ് (sneham, daivam), പകുതി വാക്ക്, അല്ലെങ്കിൽ John 3:16 തിരയുക..."
                   : "Search word (love), Manglish (sneham, daivam), partial phrase, or John 3:16..."
@@ -175,7 +178,7 @@ export function BibleVerseSearchPanel({
               </button>
             )}
           </div>
-
+          {discovery && <VoiceMicButton locale={locale} compact onTranscript={onQueryChange}/>}
           <div
             role="group"
             aria-label={isMl ? "ബൈബിൾ വിഭാഗം" : "Testament filter"}
@@ -200,7 +203,7 @@ export function BibleVerseSearchPanel({
         </div>
 
         {/* Quick Manglish / English Starters */}
-        {!hasActiveQuery && (
+        {!discovery && !hasActiveQuery && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-[#596680] dark:text-[#b0bed8] mr-1">
               {isMl ? "ഉദാഹരണങ്ങൾ:" : "Try Manglish or English:"}
@@ -244,7 +247,7 @@ export function BibleVerseSearchPanel({
       </div>
 
       {/* Results List */}
-      {!hasActiveQuery ? (
+      {!hasActiveQuery ? discovery ? null : (
         <p className="text-xs text-[#596680] dark:text-[#b0bed8]">
           {isMl
             ? "തിരഞ്ഞു തുടങ്ങാൻ കുറഞ്ഞത് 2 അക്ഷരങ്ങളെങ്കിലും നൽകുക (ഉദാ: sneham, love, സ്നേഹം, nalla idayan)."
