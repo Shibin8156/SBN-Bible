@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Languages, Moon, Sun, X } from "lucide-react";
 import type { ExploreSection, Locale, NavTab, ThemeMode } from "./types/bible";
@@ -25,6 +25,18 @@ import { HomeView, HomeNavigation } from "./components/HomeView";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 import { PWAInstallButton } from "./components/PWAInstallButton";
 import { lazyWithRetry, retryDynamicImport } from "./lib/lazy-import";
+import {
+  APP_BOOT_ID,
+  areAppRoutesEqual,
+  createSbnHistoryEntry,
+  detectInwardEdgeBackSwipe,
+  getHomeFallbackRoute,
+  isEdgeSwipeTouch,
+  isSbnHistoryEntry,
+  resolvePopStateTransition,
+  shouldPushOverlayOverPrevious,
+  type AppRouteState,
+} from "./lib/app-history";
 
 const loadBibleReaderModule = () => import("./components/BibleReaderView");
 
@@ -180,8 +192,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => window.location.hash === "#songs" ? "songs" : window.location.hash === "#explore" ? "explore" : window.location.hash === "#study" ? "study" : window.location.hash === "#reader" ? "bible" : "home");
   const [homeArkMode, setHomeArkMode] = useState<ArkMode>("ark");
   const activeArkMode = resolveActiveArkMode(activeTab, homeArkMode);
+  const handlingPopStateRef = useRef(false);
   useEffect(() => {
     const followReaderLink = () => {
+      if (handlingPopStateRef.current) return;
       if (window.location.hash === "#reader") setActiveTab("bible");
       else if (window.location.hash === "#songs") setActiveTab("songs");
       else if (window.location.hash === "#explore") setActiveTab("explore");
@@ -191,11 +205,6 @@ export default function App() {
     window.addEventListener("hashchange", followReaderLink);
     return () => window.removeEventListener("hashchange", followReaderLink);
   }, []);
-  useEffect(() => {
-    if ((activeTab !== "songs" && window.location.hash === "#songs") || (activeTab !== "explore" && window.location.hash === "#explore") || (activeTab !== "bible" && window.location.hash === "#reader") || (activeTab !== "study" && window.location.hash === "#study")) {
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-    }
-  }, [activeTab]);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Reader location (restored synchronously from last saved reading state — never resets to John 4)
@@ -269,6 +278,347 @@ export default function App() {
   }, []);
   const [sbnLiveInitialTab, setSbnLiveInitialTab] = useState<"cues" | "songs" | "bible">("cues");
   const [sbnLiveSetlist, setSbnLiveSetlist] = useState<SongSummary[]>(() => loadWorshipSetlist());
+
+  // Unified browser history back-navigation & root-exit guard (keeps mobile left/right back swipes inside the app)
+  const [readerOverlayKey, setReaderOverlayKey] = useState<string | null>(null);
+  const readerOverlayDismissRef = useRef<((targetOverlayKey?: string | null) => void) | null>(null);
+  const handleReaderOverlayChange = useCallback(
+    (overlayKey: string | null, dismiss: (targetOverlayKey?: string | null) => void) => {
+      readerOverlayDismissRef.current = dismiss;
+      setReaderOverlayKey(overlayKey);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (activeTab !== "bible") {
+      setReaderOverlayKey(null);
+      readerOverlayDismissRef.current = null;
+    }
+  }, [activeTab]);
+
+  const activeOverlayKey =
+    activeTab === "bible"
+      ? readerOverlayKey
+      : activeTab === "songs" && songsSearchModalOpen
+        ? "songs:search"
+        : null;
+
+  const currentRoute: AppRouteState = useMemo(
+    () => ({
+      tab: activeTab,
+      exploreSection,
+      homeArkMode,
+      sbnLiveOpen,
+      overlayKey: activeOverlayKey,
+    }),
+    [activeTab, exploreSection, homeArkMode, sbnLiveOpen, activeOverlayKey]
+  );
+
+  const historySeqRef = useRef(0);
+  const historyInitializedRef = useRef(false);
+  const pendingProgrammaticBackRef = useRef(0);
+  const lastCommittedRouteRef = useRef<AppRouteState>(currentRoute);
+
+  useEffect(() => {
+    if (isProjectorWindow || isRemoteWindow) return;
+
+    const cleanUrl = window.location.pathname + window.location.search;
+    if (!historyInitializedRef.current) {
+      historyInitializedRef.current = true;
+      const initialRoute = lastCommittedRouteRef.current;
+      const homeRoute = getHomeFallbackRoute(initialRoute);
+      if (
+        !isSbnHistoryEntry(window.history.state) ||
+        window.history.state.bootId !== APP_BOOT_ID
+      ) {
+        window.history.replaceState(
+          createSbnHistoryEntry(homeRoute, ++historySeqRef.current, { rootGuard: true }),
+          "",
+          cleanUrl
+        );
+        if (!areAppRoutesEqual(initialRoute, homeRoute)) {
+          window.history.pushState(
+            createSbnHistoryEntry(initialRoute, ++historySeqRef.current),
+            "",
+            cleanUrl
+          );
+        }
+      }
+    }
+
+    const armRootGuardOnInteraction = () => {
+      if (handlingPopStateRef.current) return;
+      if (isSbnHistoryEntry(window.history.state) && window.history.state.rootGuard) {
+        window.history.pushState(
+          createSbnHistoryEntry(lastCommittedRouteRef.current, ++historySeqRef.current),
+          "",
+          window.location.pathname + window.location.search
+        );
+      }
+    };
+
+    const onPopState = (event: PopStateEvent) => {
+      if (pendingProgrammaticBackRef.current > 0) {
+        pendingProgrammaticBackRef.current -= 1;
+        if (isSbnHistoryEntry(event.state) && event.state.rootGuard) {
+          const url = window.location.pathname + window.location.search;
+          window.history.pushState(
+            createSbnHistoryEntry(lastCommittedRouteRef.current, ++historySeqRef.current),
+            "",
+            url
+          );
+        }
+        return;
+      }
+
+      const res = resolvePopStateTransition(
+        lastCommittedRouteRef.current,
+        event.state,
+        window.location.hash
+      );
+      handlingPopStateRef.current = true;
+
+      if (res.dismissedOverlayKey) {
+        if (res.dismissedOverlayKey === "songs:search") {
+          setSongsSearchModalOpen(false);
+          setSongsOpenedBySearch(false);
+        } else if (res.dismissedOverlayKey.startsWith("bible:")) {
+          readerOverlayDismissRef.current?.(res.nextRoute.overlayKey ?? null);
+        }
+      }
+
+      const prevTab = lastCommittedRouteRef.current.tab;
+      lastCommittedRouteRef.current = res.nextRoute;
+
+      setActiveTab(res.nextRoute.tab);
+      setExploreSection(res.nextRoute.exploreSection);
+      setHomeArkMode(res.nextRoute.homeArkMode);
+      setSbnLiveOpen(res.nextRoute.sbnLiveOpen);
+      setReaderOverlayKey(res.nextRoute.overlayKey ?? null);
+
+      if (res.shouldRePushGuard) {
+        const url = window.location.pathname + window.location.search;
+        const guardHome = getHomeFallbackRoute(res.nextRoute);
+        if (!isSbnHistoryEntry(event.state) || !event.state.rootGuard) {
+          window.history.replaceState(
+            createSbnHistoryEntry(guardHome, ++historySeqRef.current, { rootGuard: true }),
+            "",
+            url
+          );
+        }
+        window.history.pushState(
+          createSbnHistoryEntry(res.nextRoute, ++historySeqRef.current),
+          "",
+          url
+        );
+      }
+
+      if (prevTab !== res.nextRoute.tab) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      window.setTimeout(() => {
+        handlingPopStateRef.current = false;
+      }, 0);
+    };
+
+    let edgeTouchStart: {
+      x: number;
+      y: number;
+      time: number;
+    } | null = null;
+
+    const hasHorizontalScrollableParent = (node: EventTarget | null) => {
+      let cur = node instanceof HTMLElement ? node : null;
+      while (cur && cur !== document.body) {
+        const style = window.getComputedStyle(cur);
+        if (
+          (style.overflowX === "auto" || style.overflowX === "scroll") &&
+          cur.scrollWidth > cur.clientWidth + 8
+        ) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
+    const onEdgeTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        edgeTouchStart = null;
+        return;
+      }
+      const touch = event.touches[0];
+      if (!isEdgeSwipeTouch(touch.clientX, window.innerWidth, 24)) {
+        edgeTouchStart = null;
+        return;
+      }
+      const target =
+        event.target instanceof Element
+          ? event.target
+          : event.target instanceof Node
+            ? event.target.parentElement
+            : null;
+      if (
+        target?.closest("input, textarea, select, [role='slider'], [data-no-back-swipe='true']") ||
+        hasHorizontalScrollableParent(target)
+      ) {
+        edgeTouchStart = null;
+        return;
+      }
+      edgeTouchStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    };
+
+    const onEdgeTouchCancel = () => {
+      edgeTouchStart = null;
+    };
+
+    const onEdgeTouchEnd = (event: TouchEvent) => {
+      const start = edgeTouchStart;
+      edgeTouchStart = null;
+      if (!start || event.defaultPrevented || event.changedTouches.length !== 1) return;
+      const touch = event.changedTouches[0];
+      if (
+        !detectInwardEdgeBackSwipe({
+          startX: start.x,
+          startY: start.y,
+          endX: touch.clientX,
+          endY: touch.clientY,
+          viewportWidth: window.innerWidth,
+          durationMs: Date.now() - start.time,
+        })
+      ) {
+        return;
+      }
+      const route = lastCommittedRouteRef.current;
+      const atRootHome =
+        route.tab === "home" &&
+        route.homeArkMode === "ark" &&
+        !route.sbnLiveOpen &&
+        !route.overlayKey;
+      if (!atRootHome) {
+        window.history.back();
+      }
+    };
+
+    window.addEventListener("pointerdown", armRootGuardOnInteraction, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("touchstart", armRootGuardOnInteraction, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("touchstart", onEdgeTouchStart, { passive: true });
+    window.addEventListener("touchcancel", onEdgeTouchCancel, { passive: true });
+    window.addEventListener("touchend", onEdgeTouchEnd, { passive: true });
+    window.addEventListener("keydown", armRootGuardOnInteraction, { capture: true });
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      window.removeEventListener("pointerdown", armRootGuardOnInteraction, { capture: true });
+      window.removeEventListener("touchstart", armRootGuardOnInteraction, { capture: true });
+      window.removeEventListener("touchstart", onEdgeTouchStart);
+      window.removeEventListener("touchcancel", onEdgeTouchCancel);
+      window.removeEventListener("touchend", onEdgeTouchEnd);
+      window.removeEventListener("keydown", armRootGuardOnInteraction, { capture: true });
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [isProjectorWindow, isRemoteWindow]);
+
+  useEffect(() => {
+    if (isProjectorWindow || isRemoteWindow || !historyInitializedRef.current) return;
+    if (handlingPopStateRef.current) {
+      lastCommittedRouteRef.current = currentRoute;
+      return;
+    }
+
+    const prev = lastCommittedRouteRef.current;
+    if (areAppRoutesEqual(prev, currentRoute)) return;
+
+    const cleanUrl = window.location.pathname + window.location.search;
+    const homeRoute = getHomeFallbackRoute(currentRoute);
+
+    if (
+      isSbnHistoryEntry(window.history.state) &&
+      window.history.state.rootGuard &&
+      !areAppRoutesEqual(currentRoute, homeRoute)
+    ) {
+      window.history.pushState(
+        createSbnHistoryEntry(homeRoute, ++historySeqRef.current),
+        "",
+        cleanUrl
+      );
+    }
+
+    const onlyOverlayChanged =
+      prev.tab === currentRoute.tab &&
+      Boolean(prev.sbnLiveOpen) === Boolean(currentRoute.sbnLiveOpen) &&
+      (prev.tab !== "explore" || prev.exploreSection === currentRoute.exploreSection) &&
+      (prev.tab !== "home" || prev.homeArkMode === currentRoute.homeArkMode);
+
+    const onlySbnLiveClosed =
+      prev.sbnLiveOpen &&
+      !currentRoute.sbnLiveOpen &&
+      prev.tab === currentRoute.tab &&
+      (prev.overlayKey ?? null) === (currentRoute.overlayKey ?? null) &&
+      (prev.tab !== "explore" || prev.exploreSection === currentRoute.exploreSection) &&
+      (prev.tab !== "home" || prev.homeArkMode === currentRoute.homeArkMode);
+
+    lastCommittedRouteRef.current = currentRoute;
+
+    if (onlyOverlayChanged) {
+      if (!prev.overlayKey && currentRoute.overlayKey) {
+        window.history.pushState(
+          createSbnHistoryEntry(currentRoute, ++historySeqRef.current),
+          "",
+          cleanUrl
+        );
+      } else if (prev.overlayKey && currentRoute.overlayKey) {
+        if (shouldPushOverlayOverPrevious(prev.overlayKey, currentRoute.overlayKey)) {
+          window.history.pushState(
+            createSbnHistoryEntry(currentRoute, ++historySeqRef.current),
+            "",
+            cleanUrl
+          );
+        } else {
+          window.history.replaceState(
+            createSbnHistoryEntry(currentRoute, ++historySeqRef.current),
+            "",
+            cleanUrl
+          );
+        }
+      } else if (prev.overlayKey && !currentRoute.overlayKey) {
+        if (
+          isSbnHistoryEntry(window.history.state) &&
+          window.history.state.overlayKey === prev.overlayKey
+        ) {
+          pendingProgrammaticBackRef.current += 1;
+          window.history.back();
+        }
+      }
+    } else if (
+      onlySbnLiveClosed &&
+      isSbnHistoryEntry(window.history.state) &&
+      window.history.state.sbnLiveOpen
+    ) {
+      pendingProgrammaticBackRef.current += 1;
+      window.history.back();
+    } else if (isSbnHistoryEntry(window.history.state) && window.history.state.overlayKey) {
+      window.history.replaceState(
+        createSbnHistoryEntry(currentRoute, ++historySeqRef.current),
+        "",
+        cleanUrl
+      );
+    } else {
+      window.history.pushState(
+        createSbnHistoryEntry(currentRoute, ++historySeqRef.current),
+        "",
+        cleanUrl
+      );
+    }
+  }, [currentRoute, isProjectorWindow, isRemoteWindow]);
 
   function handleOpenSbnLive(tab: "cues" | "songs" | "bible" = "cues") {
     setSbnLiveSetlist(loadWorshipSetlist());
@@ -677,6 +1027,7 @@ export default function App() {
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   onChromeHiddenChange={setReaderChromeHidden}
+                  onActiveOverlayChange={handleReaderOverlayChange}
                 />
               )}
 
@@ -810,7 +1161,6 @@ export default function App() {
             onMoveSetlistSong={handleMoveSbnLiveSong}
             onClose={() => {
               setSbnLiveOpen(false);
-              if (window.location.hash === "#live") history.replaceState(null, "", location.pathname + location.search);
             }}
           />
         </Suspense>

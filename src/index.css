@@ -27,6 +27,7 @@ html {
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  overscroll-behavior-x: none;
   overscroll-behavior-y: none;
 }
 
@@ -37,6 +38,7 @@ body {
   min-height: 100dvh;
   max-width: 100%;
   overflow-x: clip;
+  overscroll-behavior-x: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;

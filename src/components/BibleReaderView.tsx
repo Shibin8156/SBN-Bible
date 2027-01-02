@@ -26,6 +26,7 @@ import {
   prefetchBibleChapter,
 } from "../lib/local-api";
 import { buildNearbyPrefetchTargets } from "../lib/chapter-cache";
+import { isEdgeSwipeTouch } from "../lib/app-history";
 import { parseImportedBibleFile } from "../lib/bsi-bible-parser";
 import { ORIGINAL_WORDS_DATA } from "../data/original-words";
 import { CROSS_REFERENCES_DATA } from "../data/cross-references";
@@ -205,6 +206,10 @@ interface Props {
   onOpenMeasurementProfile?: (unitId: string, returnContext?: ReturnPassageContext) => void;
   onOpenPatterns?: () => void;
   onChromeHiddenChange?: (hidden: boolean) => void;
+  onActiveOverlayChange?: (
+    overlayKey: string | null,
+    dismiss: (targetOverlayKey?: string | null) => void
+  ) => void;
 }
 
 const VALID_TRANSLATION_ID_SET = new Set(TRANSLATIONS.map((t) => t.id));
@@ -229,6 +234,7 @@ export function BibleReaderView({
   onOpenMeasurementProfile,
   onOpenPatterns,
   onChromeHiddenChange,
+  onActiveOverlayChange,
 }: Props) {
   const { status: offlineStatus } = useOfflineBundles();
   const copy = UI_COPY[locale].reader;
@@ -558,6 +564,100 @@ export function BibleReaderView({
     showSettings ||
     showVerseSearch ||
     activeSceneModal !== null;
+
+  const activeOverlayKey = activeSceneModal !== null
+    ? "bible:scene"
+    : showImageStudio
+      ? "bible:image"
+      : showAudioSheet
+        ? "bible:audio"
+        : showVersionsSheet
+          ? "bible:versions"
+          : showBookPicker
+            ? "bible:books"
+            : showSettings
+              ? "bible:settings"
+              : studyOpen
+                ? "bible:study"
+                : showVerseSearch
+                  ? "bible:search"
+                  : showColorPanel
+                    ? "bible:colors"
+                    : showNoteEditor
+                      ? "bible:note"
+                      : showComparePanel
+                        ? "bible:compare"
+                        : showRelatedPanel
+                          ? "bible:related"
+                          : mobileEntityDetailOpen
+                            ? "bible:entity"
+                            : selectedVerses.length > 0
+                              ? "bible:selection"
+                              : null;
+
+  const dismissTopOverlay = useCallback(
+    (targetOverlayKey?: string | null) => {
+      if (targetOverlayKey === null) {
+        setActiveSceneModal(null);
+        setShowImageStudio(false);
+        setShowAudioSheet(false);
+        setShowVersionsSheet(false);
+        setShowBookPicker(false);
+        setShowSettings(false);
+        setStudyOpen(false);
+        setShowVerseSearch(false);
+        setShowColorPanel(false);
+        setShowNoteEditor(false);
+        setShowComparePanel(false);
+        setShowRelatedPanel(false);
+        setMobileEntityDetailOpen(false);
+        setSelectedVerses([]);
+        return;
+      }
+      if (targetOverlayKey === "bible:selection") {
+        setShowColorPanel(false);
+        setShowNoteEditor(false);
+        setShowComparePanel(false);
+        setShowRelatedPanel(false);
+        setMobileEntityDetailOpen(false);
+        return;
+      }
+      if (activeSceneModal !== null) setActiveSceneModal(null);
+      else if (showImageStudio) setShowImageStudio(false);
+      else if (showAudioSheet) setShowAudioSheet(false);
+      else if (showVersionsSheet) setShowVersionsSheet(false);
+      else if (showBookPicker) setShowBookPicker(false);
+      else if (showSettings) setShowSettings(false);
+      else if (studyOpen) setStudyOpen(false);
+      else if (showVerseSearch) setShowVerseSearch(false);
+      else if (showColorPanel) setShowColorPanel(false);
+      else if (showNoteEditor) setShowNoteEditor(false);
+      else if (showComparePanel) setShowComparePanel(false);
+      else if (showRelatedPanel) setShowRelatedPanel(false);
+      else if (mobileEntityDetailOpen) setMobileEntityDetailOpen(false);
+      else if (selectedVerses.length > 0) setSelectedVerses([]);
+    },
+    [
+      activeSceneModal,
+      showImageStudio,
+      showAudioSheet,
+      showVersionsSheet,
+      showBookPicker,
+      showSettings,
+      studyOpen,
+      showVerseSearch,
+      showColorPanel,
+      showNoteEditor,
+      showComparePanel,
+      showRelatedPanel,
+      mobileEntityDetailOpen,
+      selectedVerses.length,
+    ]
+  );
+
+  useEffect(() => {
+    onActiveOverlayChange?.(activeOverlayKey, dismissTopOverlay);
+  }, [activeOverlayKey, dismissTopOverlay, onActiveOverlayChange]);
 
   useEffect(() => {
     scrollHideStateRef.current = INITIAL_SCROLL_HIDE_STATE;
@@ -2429,12 +2529,21 @@ export function BibleReaderView({
       swipeStartRef.current = null;
       return;
     }
-    const target = e.target as HTMLElement | null;
+    const target =
+      e.target instanceof Element
+        ? e.target
+        : e.target instanceof Node
+          ? e.target.parentElement
+          : null;
     if (target?.closest("button, a, input, select, textarea")) {
       swipeStartRef.current = null;
       return;
     }
     const t = e.touches[0];
+    if (isEdgeSwipeTouch(t.clientX, window.innerWidth)) {
+      swipeStartRef.current = null;
+      return;
+    }
     swipeStartRef.current = { x: t.clientX, y: t.clientY };
   }
 

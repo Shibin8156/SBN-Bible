@@ -88,35 +88,33 @@ export function ReaderBottomCapsule({
   return (
     <div
       data-testid="reader-bottom-capsule"
+      data-speaking={speaking ? "true" : "false"}
+      data-loading={audioLoading ? "true" : "false"}
       aria-hidden={!visible} inert={!visible}
       className={`no-print md:hidden fixed bottom-[calc(12px+env(safe-area-inset-bottom))] inset-x-0 z-30 flex justify-center px-3 pointer-events-none transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         visible ? "translate-y-0" : "translate-y-[calc(100%+5.5rem)]"
       }`}
     >
-      <div className="pointer-events-auto flex items-center gap-2.5 max-w-full">
+      <div className="pointer-events-auto flex items-center gap-2 max-w-full">
         <button
           type="button"
           data-testid="reader-capsule-audio-btn"
+          data-speaking={speaking ? "true" : "false"}
           onClick={onTogglePlay}
           aria-label={speaking ? "Pause audio reading" : "Play audio reading"}
-          className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border backdrop-blur-2xl shadow-[0_10px_28px_-10px_rgba(18,16,14,0.42)] cursor-pointer transition-colors ${
-            speaking
-              ? "border-[#c43d3d]/60 bg-[#fff5f5]/95 dark:bg-[#2a1212]/95 text-[#b42323] dark:text-[#ff8a8a]"
-              : "border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#090e1d]/95 text-black dark:text-white hover:border-[#5948ca] dark:hover:border-[#b7b0ff]"
-          }`}
+          className="rc-audio-orb relative inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center cursor-pointer"
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 48 48"
-            className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"
+            className="pointer-events-none absolute inset-0 h-full w-full -rotate-90 z-10"
           >
             <circle
               cx="24"
               cy="24"
               r={ringRadius}
               fill="none"
-              stroke="currentColor"
-              strokeOpacity="0.12"
+              stroke="rgba(255,255,255,0.22)"
               strokeWidth="2.5"
             />
             {clamped > 0 && (
@@ -125,32 +123,35 @@ export function ReaderBottomCapsule({
                 cy="24"
                 r={ringRadius}
                 fill="none"
-                stroke={speaking ? "#c43d3d" : "#9a743b"}
-                strokeWidth="2.5"
+                stroke={speaking ? "#fde047" : "#ffffff"}
+                strokeWidth="2.75"
                 strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={ringOffset}
               />
             )}
           </svg>
-          {audioLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : speaking ? (
-            <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
-          ) : (
-            <Play className="h-4 w-4 translate-x-[1px] fill-current" aria-hidden="true" />
-          )}
+          <span className="rc-icon relative z-10 flex items-center justify-center">
+            {audioLoading ? (
+              <Loader2 className="h-[19px] w-[19px] animate-spin" aria-hidden="true" />
+            ) : speaking ? (
+              <Pause className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="h-[18px] w-[18px] translate-x-[1px] fill-current" aria-hidden="true" />
+            )}
+          </span>
         </button>
 
-        <div className="flex h-12 min-w-0 items-center gap-0.5 rounded-full border border-black/14 dark:border-white/18 bg-white/95 dark:bg-[#090e1d]/95 backdrop-blur-2xl px-1.5 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)]">
+        <div className="rc-dock-bar flex h-[52px] min-w-0 items-center">
           <button
             type="button"
+            data-testid="reader-capsule-prev-btn"
             disabled={!canPrev}
             onClick={onPrevChapter}
             aria-label={locale === "ml" ? "മുൻ അധ്യായം" : "Previous chapter"}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-black dark:text-white hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer transition-colors"
+            className="rc-key rc-key-prev inline-flex shrink-0 items-center justify-center disabled:opacity-35 cursor-pointer"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
@@ -158,21 +159,23 @@ export function ReaderBottomCapsule({
             data-testid="reader-capsule-chapter-btn"
             onClick={onOpenBooks}
             aria-label={locale === "ml" ? "പുസ്തകവും അധ്യായവും തിരഞ്ഞെടുക്കുക" : "Choose book and chapter"}
-            className="inline-flex h-9 min-w-0 items-center justify-center rounded-full px-3 text-[13px] sm:text-sm font-semibold text-black dark:text-white hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer transition-colors whitespace-nowrap"
+            className="rc-key rc-chapter-key inline-flex min-w-0 items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
-            <span className="truncate max-w-[155px] sm:max-w-[240px]">
+            <BookOpen className="rc-book-ico h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-[138px] min-[390px]:max-w-[168px]">
               {bookName} {chapter}
             </span>
           </button>
 
           <button
             type="button"
+            data-testid="reader-capsule-next-btn"
             disabled={!canNext}
             onClick={onNextChapter}
             aria-label={locale === "ml" ? "അടുത്ത അധ്യായം" : "Next chapter"}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-black dark:text-white hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer transition-colors"
+            className="rc-key rc-key-next inline-flex shrink-0 items-center justify-center disabled:opacity-35 cursor-pointer"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
@@ -180,9 +183,9 @@ export function ReaderBottomCapsule({
             data-testid="reader-capsule-sheet-btn"
             onClick={onOpenAudioSheet}
             aria-label={locale === "ml" ? "ഓഡിയോ കൺട്രോളുകൾ തുറക്കുക" : "Open audio player controls"}
-            className="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-full border-l border-[#19223c]/10 dark:border-white/10 text-[#56647e] dark:text-[#b0bed8] hover:text-[#5948ca] dark:hover:text-[#b7b0ff] cursor-pointer transition-colors"
+            className="rc-key rc-key-sheet inline-flex shrink-0 items-center justify-center cursor-pointer"
           >
-            <ChevronUp className="h-4 w-4" />
+            <ChevronUp className="rc-sheet-chev h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
