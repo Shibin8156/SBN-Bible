@@ -1014,6 +1014,10 @@ export default function App() {
                   highlightVerse={highlightVerse}
                   resumeVerse={resumeVerse}
                   onChangeLocation={(b, c, v) => handleOpenBible(b, c, v)}
+                  onGoHome={() => {
+                    setActiveTab("home");
+                    window.scrollTo(0, 0);
+                  }}
                   onTranslationChange={(tId) => setStudyTranslation(tId)}
                   onOpenStudyMentor={(keys, trans) => handleOpenStudy(keys.join(","), trans)}
                   onOpenOriginalLang={handleOpenOriginalLang}

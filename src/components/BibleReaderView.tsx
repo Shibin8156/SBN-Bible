@@ -11,6 +11,7 @@ import {
 import "./reader/reader.css";
 import galilee from "../assets/images/verse_wallpaper_galilee_dawn_1794923876043.jpg";
 import hills from "../assets/images/verse_wallpaper_shepherd_valley_1794939190073.jpg";
+import sbnBibleMarkUrl from "../assets/sbn-bible-mark.webp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { CanonBook, Locale, ThemeMode, VerseEntry } from "../types/bible";
@@ -143,6 +144,7 @@ import {
   Waypoints,
   Globe,
   GraduationCap,
+  House,
   Image as ImageIcon,
   Languages,
   Layers,
@@ -196,6 +198,7 @@ interface Props {
   highlightVerse?: number;
   resumeVerse?: number;
   onChangeLocation: (bookSlug: string, chapter: number, verse?: number) => void;
+  onGoHome?: () => void;
   onTranslationChange?: (translationId: string) => void;
   onOpenStudyMentor: (verseKeys: string[], translationId: string) => void;
   onOpenOriginalLang: (verseKey: string) => void;
@@ -224,6 +227,7 @@ export function BibleReaderView({
   highlightVerse,
   resumeVerse,
   onChangeLocation,
+  onGoHome,
   onTranslationChange,
   onOpenStudyMentor,
   onOpenOriginalLang,
@@ -2831,19 +2835,48 @@ export function BibleReaderView({
             <Languages/><strong>{primaryMeta.code}{secondaryCode && " + " + secondaryCode}</strong><ChevronDown/>
           </button>
           <div className="reader-tools" role="toolbar" aria-label={ml ? "വായനാ ഉപകരണങ്ങൾ" : "Reader tools"}>
-            <button
-              type="button"
-              data-tab="read"
-              data-tooltip={ml ? "വായന" : "Read"}
-              aria-label={ml ? "വായന" : "Read"}
-              title={ml ? "വായന" : "Read"}
-              aria-pressed={!compareId && !showVerseSearch && !studyOpen && !showSettings && !speaking}
-              onClick={() => { clearTools(); setCompareId(null); setShowSideNotes(false); setDistractionFree(true); }}
-            >
-              <span className="rt-icon-stage" aria-hidden="true">
-                <ReadIcon3D />
-              </span>
-            </button>
+            {isMobileView && onGoHome ? (
+              <button
+                type="button"
+                data-tab="home"
+                data-testid="reader-mobile-home-btn"
+                data-tooltip={ml ? "SBN ബൈബിൾ" : "SBN Bible"}
+                aria-label={ml ? "SBN ബൈബിൾ ഹോം പേജ്" : "SBN Bible Home"}
+                title={ml ? "SBN ബൈബിൾ ഹോം പേജ്" : "SBN Bible Home"}
+                onClick={() => {
+                  clearTools();
+                  onGoHome();
+                }}
+              >
+                <span className="rt-icon-stage rt-home-stage" aria-hidden="true">
+                  <img
+                    src={sbnBibleMarkUrl}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="rt-home-mark"
+                    decoding="async"
+                  />
+                  <span className="rt-home-badge">
+                    <House />
+                  </span>
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-tab="read"
+                data-tooltip={ml ? "വായന" : "Read"}
+                aria-label={ml ? "വായന" : "Read"}
+                title={ml ? "വായന" : "Read"}
+                aria-pressed={!compareId && !showVerseSearch && !studyOpen && !showSettings && !speaking}
+                onClick={() => { clearTools(); setCompareId(null); setShowSideNotes(false); setDistractionFree(true); }}
+              >
+                <span className="rt-icon-stage" aria-hidden="true">
+                  <ReadIcon3D />
+                </span>
+              </button>
+            )}
             <button
               type="button"
               data-tab="listen"
