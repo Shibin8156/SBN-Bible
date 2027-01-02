@@ -3003,7 +3003,7 @@ export function BibleReaderView({
 
       </div>
 
-      <article onTouchStart={handleTouchStartSwipe} onTouchEnd={handleTouchEndSwipe}
+      <div onTouchStart={handleTouchStartSwipe} onTouchEnd={handleTouchEndSwipe}
         className="reader-workspace" data-rails={hasRails}>
         {hasRails && <div className="reader-rail no-print">{outline}</div>}
         <div className={"reader-page " + (distractionFree && !compareId && !hasRails ? typographyTokens.columnMaxWidthClass : "")}>
@@ -3556,28 +3556,10 @@ export function BibleReaderView({
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
-
-            {/* License Attribution Footer */}
-            <footer
-              className="mt-5 border-t border-black/10 dark:border-white/12 pt-3 text-xs text-neutral-600 dark:text-neutral-400 space-y-1"
-              style={
-                hasCustomReaderColors
-                  ? {
-                      color: resolvedReaderColors.mutedTextColor,
-                      borderColor: resolvedReaderColors.borderColor,
-                    }
-                  : undefined
-              }
-            >
-              {activeIds.map((tId) => {
-                const meta = TRANSLATIONS.find((t) => t.id === tId);
-                return meta ? <p key={tId}>{meta.copyrightNotice}</p> : null;
-              })}
-            </footer>
-          </div>
+        </div>
 
         {hasRails && <div className="reader-rail no-print">{context}</div>}
-      </article>
+      </div>
 
       {studyOpen && <dialog ref={notesRef} className="reader-study" aria-label={notesLabel}
         onCancel={event => {event.preventDefault(); closeNotebook();}}
