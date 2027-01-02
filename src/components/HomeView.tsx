@@ -30,6 +30,7 @@ import atlasImage from "../assets/images/explore_geography_compass_1798279227633
 import languagesImage from "../assets/images/explore_languages_lexicon_1795367767810.jpg";
 import timelineImage from "../assets/images/explore_timeline_astrolabe_1798279225736.jpg";
 import templeReconImg from "../assets/images/reconstruction_second_temple_1794744526292.jpg";
+import sbnBibleMarkUrl from "../assets/sbn-bible-mark.webp";
 
 const SbnLiveShowcaseSection = lazyWithRetry(
   () => import("./SbnLiveShowcaseSection"),
@@ -144,7 +145,7 @@ export function HomeNavigation({
     <header className="ark-top" data-active={active} data-hidden={hidden} data-scrolled={scrolled}>
       <div className="ark-wrap ark-bar">
         <button className="ark-wordmark" onClick={() => onNavigate("home")}>
-          <span><BookOpenText size={25} strokeWidth={1.8}/></span>SBN Bible
+          <span><img src={sbnBibleMarkUrl} alt="" width={40} height={40} decoding="async" fetchPriority="high"/></span>SBN Bible
         </button>
         <div className="ark-controls" ref={controlsRef}>
           <button
